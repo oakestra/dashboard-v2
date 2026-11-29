@@ -13,8 +13,8 @@
     "build:demo": "node scripts/build-demo.mjs"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.8",
-    "@module-federation/runtime": "^2.9.3",
+    "@hookform/resolvers": "^7.0.9",
+    "@module-federation/runtime": "^2.9.4",
     "@oakestra/api": "workspace:*",
     "@oakestra/dashboard-sdk": "workspace:*",
     "@oakestra/module-applications": "workspace:*",
@@ -25,18 +25,18 @@
     "@oakestra/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "driver.js": "^1.14.0",
-    "lucide-react": "^1.78.0",
+    "lucide-react": "^1.81.0",
     "maplibre-gl": "^6.19.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.92.0",
-    "react-router": "^8.5.2",
+    "react-router": "^8.5.3",
     "semver": "^7.8.6",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@module-federation/vite": "^1.24.1",
+    "@module-federation/vite": "^1.25.1",
     "@oakestra/mocks": "workspace:*",
     "@oakestra/tsconfig": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
@@ -45,15 +45,15 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
     "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/semver": "^7.8.0",
     "@vitejs/plugin-react": "^6.3.0",
     "jsdom": "^31.0.0",
-    "msw": "^3.0.7",
+    "msw": "^3.0.8",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
-    "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   }
 }
