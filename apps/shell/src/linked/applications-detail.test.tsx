@@ -409,6 +409,25 @@ describe('application detail page (linked addon)', () => {
     expect(screen.getByRole('tabpanel', { name: 'Services' })).toBeVisible();
   });
 
+  it('lets the user leave the page while a contributed tab is mounted', async () => {
+    const contributions: Contributions = {
+      'application.detail.tabs': [
+        { id: 'generate', label: 'Generate', component: () => <p>generate panel</p> },
+      ],
+    };
+    const { user, router } = renderDetail([{ id: 'ext', label: 'Ext', routes: [], contributions }]);
+    await user.click(await screen.findByRole('tab', { name: 'Topology' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?tab=topology'));
+
+    await act(() => router.navigate('/applications'));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Applications' })).toBeVisible();
+    // A navigation from the tab's cleanup would land a tick later.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(router.state.location.pathname).toBe('/applications');
+    expect(router.state.location.search).toBe('');
+  });
+
   it('shows a not-found page for an unknown application', async () => {
     renderApp({ linked: linkedAddons, route: '/applications/nope', user: { username: 'alice' } });
 

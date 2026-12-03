@@ -33,7 +33,7 @@ import {
   Trash2Icon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { isNotFound, NotFound } from '../../components/NotFound';
@@ -76,16 +76,31 @@ export function ApplicationDetailPage() {
       { replace: true },
     );
   }, []);
+  const paramsRef = useRef(params);
+  useLayoutEffect(() => {
+    paramsRef.current = params;
+  });
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  // A tab's cleanup also runs when the user leaves the page, and setParams always navigates (back
+  // to this page). Wait until all cleanups have run and skip it if the page itself went away.
   const leaveTab = useCallback((value: string) => {
-    setParamsRef.current(
-      (previous) => {
-        if (previous.get('tab') !== value) return previous;
-        const next = new URLSearchParams(previous);
-        next.delete('tab');
-        return next;
-      },
-      { replace: true },
-    );
+    queueMicrotask(() => {
+      if (!mounted.current || paramsRef.current.get('tab') !== value) return;
+      setParamsRef.current(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          next.delete('tab');
+          return next;
+        },
+        { replace: true },
+      );
+    });
   }, []);
 
   const application = useQuery(seededApplicationQuery(api, useQueryClient(), appId));
