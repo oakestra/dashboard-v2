@@ -7,7 +7,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@microsoft/api-extractor": "^7.60.1",
+    "@microsoft/api-extractor": "^7.60.2",
     "@oakestra/tsconfig": "workspace:*",
     "@types/node": "^26.6.11",
     "typescript": "~6.0.3"
