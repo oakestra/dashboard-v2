@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 import { cn } from '../lib/utils';
 
 /** A keyboard hint such as `⌘K`. Decorative text: put the real shortcut in `aria-keyshortcuts`. */
