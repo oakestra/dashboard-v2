@@ -1,4 +1,4 @@
-import { useCurrentUser } from '@oakestra/dashboard-sdk';
+import { roleLabel, useCurrentUser } from '@oakestra/dashboard-sdk';
 import {
   Avatar,
   AvatarFallback,
@@ -41,7 +41,7 @@ const THEME_OPTIONS: readonly { value: ThemePreference; label: string; icon: typ
 ];
 
 function describeRoles(roles: readonly string[]): string {
-  return roles.length > 0 ? roles.join(', ').replaceAll('_', ' ') : 'No roles';
+  return roles.length > 0 ? roles.map(roleLabel).join(', ') : 'No roles';
 }
 
 /** The account entry at the bottom of the sidebar. Theme lives here because it is per account. */

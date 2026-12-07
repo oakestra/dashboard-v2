@@ -74,6 +74,16 @@ export function parseClusterLocation(value: string | null | undefined): ClusterL
   return radius === undefined ? { latitude, longitude } : { latitude, longitude, radius };
 }
 
+/** "48.14° N, 11.58° E" and the radius when the cluster states one; undefined when unparsable. */
+export function formatClusterLocation(value: string | null | undefined): string | undefined {
+  const location = parseClusterLocation(value);
+  if (!location) return undefined;
+  const lat = `${Math.abs(location.latitude).toFixed(2)}° ${location.latitude < 0 ? 'S' : 'N'}`;
+  const lng = `${Math.abs(location.longitude).toFixed(2)}° ${location.longitude < 0 ? 'W' : 'E'}`;
+  const radius = location.radius ? `, radius ${location.radius} km` : '';
+  return `${lat}, ${lng}${radius}`;
+}
+
 export type ClusterReportState = 'reporting' | 'silent' | 'never-reported';
 
 /**

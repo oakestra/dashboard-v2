@@ -477,8 +477,9 @@ in a group of their own named after the source `label`:
       const { addon, api } = ctx;
       if (!addon) return [];
       const jobs = await readCached(ctx, jobsQuery(api));
+      const tokens = searchTokens(query);
       return jobs
-        .filter((job) => job.name.toLowerCase().includes(query.toLowerCase()))
+        .filter((job) => matchesTokens(tokens, job.name))
         .map((job) => ({
           id: job.id,
           label: job.name,

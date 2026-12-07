@@ -69,29 +69,25 @@ export function ClusterDetailPage() {
   }
   if (cluster.isError) {
     return (
-      <div className="space-y-4">
-        <QueryErrorAlert
-          title="Could not load the cluster"
-          error={cluster.error}
-          onRetry={() => void cluster.refetch()}
-        />
-      </div>
+      <QueryErrorAlert
+        title="Could not load the cluster"
+        error={cluster.error}
+        onRetry={() => void cluster.refetch()}
+      />
     );
   }
   if (!cluster.data) {
     return (
-      <div className="space-y-4">
-        <EmptyState
-          icon={<SearchXIcon />}
-          title="Cluster not found"
-          description="This cluster does not exist or is no longer registered."
-          action={
-            <Button variant="outline" asChild>
-              <Link to={addonPath()}>All clusters</Link>
-            </Button>
-          }
-        />
-      </div>
+      <EmptyState
+        icon={<SearchXIcon />}
+        title="Cluster not found"
+        description="This cluster does not exist or is no longer registered."
+        action={
+          <Button variant="outline" asChild>
+            <Link to={addonPath()}>All clusters</Link>
+          </Button>
+        }
+      />
     );
   }
   return (
@@ -119,11 +115,7 @@ function ClusterDetail({ cluster }: { cluster: Cluster }) {
     usage.activeNodes !== undefined;
   const lastReport = formatRelativeTime(cluster.last_modified_timestamp);
 
-  const cpuHistory = cluster.cpu_history.map(({ timestamp, value }) => ({ timestamp, value }));
-  const memoryHistory = cluster.memory_history.map(({ timestamp, value }) => ({
-    timestamp,
-    value,
-  }));
+  const { cpu_history: cpuHistory, memory_history: memoryHistory } = cluster;
   const cores = cluster.total_cpu_cores;
   const cpuHint =
     cores === undefined

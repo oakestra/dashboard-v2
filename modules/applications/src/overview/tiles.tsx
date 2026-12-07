@@ -1,3 +1,4 @@
+import { isAbnormalTone } from '@oakestra/api';
 import { useAddonPath } from '@oakestra/dashboard-sdk';
 import { StatCard, plural } from '@oakestra/ui';
 import { ActivityIcon, BoxesIcon, BoxIcon } from 'lucide-react';
@@ -30,9 +31,7 @@ export function ServicesTile() {
   const addonPath = useAddonPath();
   const { services, attention, servicesLoading, error } = useOverviewData();
   const undeployed = attention.filter((item) => item.tone === 'neutral').length;
-  const problems = attention.filter(
-    (item) => item.tone === 'destructive' || item.tone === 'warning',
-  );
+  const problems = attention.filter((item) => isAbnormalTone(item.tone));
   return (
     <StatCard
       asChild

@@ -597,6 +597,7 @@ export default function FlowGraphImpl({
   // A phone-sized frame is only a few rows tall, and the buttons would cover the first nodes; pinch
   // and drag do the same there. Unmeasured (0) keeps them, as in tests.
   const showControls = frameWidth === 0 || frameWidth >= CONTROLS_MIN_WIDTH;
+  const bottomInset = showControls ? CONTROLS_INSET : 0;
   const fit = useMemo(
     () =>
       fitViewport(layout, frameWidth, {
@@ -606,14 +607,13 @@ export default function FlowGraphImpl({
           : minHeight,
         maxHeight: Math.max(maxHeight, reservesPanelHeight ? INSPECTOR_MIN_FRAME_HEIGHT : 0),
         // The zoom buttons sit over the bottom left corner; keep the graph clear of them.
-        bottomInset: showControls ? CONTROLS_INSET : 0,
+        bottomInset,
       }),
-    [layout, frameWidth, minHeight, maxHeight, showControls, reservesPanelHeight],
+    [layout, frameWidth, minHeight, maxHeight, bottomInset, reservesPanelHeight],
   );
   // While the panel floats over the right edge, the graph is fitted into what is left of the
   // frame, so the panel never hides the selection's neighbours. The frame keeps its height.
   const coveredRight = inspectorOverlay ? INSPECTOR_WIDTH + 2 * INSPECTOR_INSET : 0;
-  const bottomInset = showControls ? CONTROLS_INSET : 0;
   const view = useMemo(
     () =>
       coveredRight === 0 || frameWidth === 0

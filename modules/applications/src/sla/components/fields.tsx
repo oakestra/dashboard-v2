@@ -114,14 +114,12 @@ export function Section({
   }
 
   const header = (
-    <>
-      <span className="min-w-0">
-        <span className="block text-sm leading-snug font-semibold">{title}</span>
-        {description ? (
-          <span className="block text-xs text-muted-foreground">{description}</span>
-        ) : null}
-      </span>
-    </>
+    <span className="min-w-0">
+      <span className="block text-sm leading-snug font-semibold">{title}</span>
+      {description ? (
+        <span className="block text-xs text-muted-foreground">{description}</span>
+      ) : null}
+    </span>
   );
   if (!collapsible) {
     return (

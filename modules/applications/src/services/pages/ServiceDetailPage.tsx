@@ -1,7 +1,6 @@
-import type { Cluster, Instance } from '@oakestra/api';
+import type { Instance } from '@oakestra/api';
 import {
   clustersQuery,
-  Slot,
   useAddonPath,
   useCurrentUser,
   useOakestraApi,
@@ -15,7 +14,6 @@ import {
   EmptyState,
   PageHeader,
   Skeleton,
-  SourceTag,
   Tabs,
   TabsContent,
   TabsList,
@@ -42,9 +40,12 @@ import {
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
-import { ContributedTabContent } from '../../components/ContributedTabContent';
+import {
+  ContributedTabPanels,
+  ContributedTabTriggers,
+} from '../../components/ContributedTabContent';
 import { isNotFound, NotFound } from '../../components/NotFound';
-import { seededServiceQuery } from '../../queries';
+import { NO_CLUSTER_NAMES, seededServiceQuery, selectClusterNames } from '../../queries';
 import { useDeleteService, useDeployInstance, useUndeployInstance } from '../mutations';
 import { placementFailureStatus } from '../placement';
 import { InstanceItem } from '../components/InstanceItem';
@@ -64,15 +65,6 @@ const INSTANCE_SORT_OPTIONS: readonly DataListSortOption<Instance>[] = [
   { id: 'cpu', label: 'Highest CPU', value: (row) => row.cpu_percent ?? -1, desc: true },
   { id: 'memory', label: 'Highest memory', value: (row) => row.memory_percent ?? -1, desc: true },
 ];
-
-const NO_CLUSTER_NAMES: Readonly<Record<string, string>> = {};
-
-// The cluster list changes with every 30s poll (load figures), but the names rarely do. A plain
-// record rather than a Map, because TanStack Query structurally shares `select` results: the names
-// keep their identity, so a poll does not re-render the page.
-function selectClusterNames(clusters: readonly Cluster[]): Record<string, string> {
-  return Object.fromEntries(clusters.map((cluster) => [cluster._id, cluster.cluster_name]));
-}
 
 export function ServiceDetailPage() {
   const { appId = '', serviceId = '' } = useParams();
@@ -157,6 +149,7 @@ export function ServiceDetailPage() {
   const data = service.data;
   const waiting = data.instance_list.length === 0 && isTransitionalStatus(data.status);
   const placementFailure = placementFailureStatus(data);
+  const failure = placementFailure ? describeStatus(placementFailure) : undefined;
   const virtualization = formatVirtualization(data.virtualization);
   const image = data.image ?? data.code;
   const duplicateTo = addonPath(appId, 'services', data._id, 'duplicate');
@@ -244,18 +237,7 @@ export function ServiceDetailPage() {
             </Badge>
           </TabsTrigger>
           <TabsTrigger value="json">JSON</TabsTrigger>
-          <Slot
-            point="service.detail.tabs"
-            context={slotContext}
-            render={(extTab, _content, source) => (
-              <TabsTrigger value={`${source.id}:${extTab.id}`}>
-                {extTab.label}
-                {source.remote ? (
-                  <SourceTag name={source.displayName ?? source.id} version={source.version} />
-                ) : null}
-              </TabsTrigger>
-            )}
-          />
+          <ContributedTabTriggers point="service.detail.tabs" context={slotContext} />
         </TabsList>
         <TabsContent value="overview" className="min-w-0">
           <ServiceOverview
@@ -300,11 +282,11 @@ export function ServiceDetailPage() {
                   title="Waiting for the scheduler"
                   description="The instance appears here once it is placed on a node."
                 />
-              ) : placementFailure ? (
+              ) : failure ? (
                 <EmptyState
                   icon={<CircleAlertIcon />}
-                  title={describeStatus(placementFailure).label}
-                  description={`${describeStatus(placementFailure).hint}. The Overview tab shows why, cluster by cluster.`}
+                  title={failure.label}
+                  description={`${failure.hint}. The Overview tab shows why, cluster by cluster.`}
                   action={deployButton}
                 />
               ) : (
@@ -330,14 +312,10 @@ export function ServiceDetailPage() {
             maxHeightClassName="max-h-[32rem]"
           />
         </TabsContent>
-        <Slot
+        <ContributedTabPanels
           point="service.detail.tabs"
           context={slotContext}
-          render={(extTab, content, source) => (
-            <ContributedTabContent value={`${source.id}:${extTab.id}`} onRemoved={leaveTab}>
-              {content}
-            </ContributedTabContent>
-          )}
+          onRemoved={leaveTab}
         />
       </Tabs>
 

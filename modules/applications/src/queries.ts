@@ -1,10 +1,19 @@
-import type { Application, Service } from '@oakestra/api';
+import type { Application, Cluster, Service } from '@oakestra/api';
 import { platformQueryKeys, seedFromLists, type OakestraApi } from '@oakestra/dashboard-sdk';
 import { matchQuery, queryOptions, type QueryClient, type QueryKey } from '@tanstack/react-query';
 
 // Every key of this package sits under `platformQueryKeys.applications()` or `.services()`: the
 // lists are SDK platform queries other packages and the shell may share, and invalidating one
 // prefix also refreshes the details below it.
+
+export const NO_CLUSTER_NAMES: Readonly<Record<string, string>> = {};
+
+// The cluster list changes with every 30s poll (load figures), but the names rarely do. A plain
+// record rather than a Map, because TanStack Query structurally shares `select` results: the names
+// keep their identity, so a poll does not re-render the page.
+export function selectClusterNames(clusters: readonly Cluster[]): Record<string, string> {
+  return Object.fromEntries(clusters.map((cluster) => [cluster._id, cluster.cluster_name]));
+}
 
 /**
  * Newest first: ObjectIds start with their creation time, so they sort chronologically. Not a

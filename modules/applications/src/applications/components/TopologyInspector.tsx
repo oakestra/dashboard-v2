@@ -1,7 +1,8 @@
 import {
   clusterCpuPercent,
-  parseClusterLocation,
+  formatClusterLocation,
   schedulerDetail,
+  shortWorkerId,
   type Application,
   type Cluster,
   type Instance,
@@ -175,7 +176,7 @@ function InstanceRows({
               <div className="flex flex-wrap items-baseline gap-x-3 pl-[1.125rem] text-xs text-muted-foreground">
                 {instance.worker_id ? (
                   <span className="font-mono" title={instance.worker_id}>
-                    {shortWorker(instance.worker_id)}
+                    {shortWorkerId(instance.worker_id)}
                   </span>
                 ) : null}
                 {metrics ? (
@@ -233,23 +234,6 @@ function Relations({
       </ul>
     </InspectorSection>
   );
-}
-
-// Worker ids share a long prefix, so the tail is what tells them apart; the same rule as
-// `shortWorker` in modules/infrastructure/src/topology.ts, which the graph labels use.
-function shortWorker(workerId: string): string {
-  return workerId.length > 10 ? workerId.slice(-6) : workerId;
-}
-
-// Same wording as the infrastructure topology's panel (`describeLocation` in
-// modules/infrastructure/src/topology-details.ts); packages cannot import each other.
-function coordinates(location: string | undefined): string | undefined {
-  const parsed = parseClusterLocation(location);
-  if (!parsed) return undefined;
-  const lat = `${Math.abs(parsed.latitude).toFixed(2)}° ${parsed.latitude < 0 ? 'S' : 'N'}`;
-  const lng = `${Math.abs(parsed.longitude).toFixed(2)}° ${parsed.longitude < 0 ? 'W' : 'E'}`;
-  const radius = parsed.radius ? `, radius ${parsed.radius} km` : '';
-  return `${lat}, ${lng}${radius}`;
 }
 
 interface BodyProps {
@@ -379,7 +363,7 @@ function ClusterBody({
         </p>
       ) : null}
       <FactList>
-        <Fact label="Location">{coordinates(cluster?.cluster_location)}</Fact>
+        <Fact label="Location">{formatClusterLocation(cluster?.cluster_location)}</Fact>
         {cluster && reporting ? (
           <>
             <Fact label="Workers">{cluster.active_nodes ?? 0}</Fact>

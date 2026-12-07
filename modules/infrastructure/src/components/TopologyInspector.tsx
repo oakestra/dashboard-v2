@@ -1,4 +1,11 @@
-import { describeStatus, hasMetrics, isAbnormalTone, type Cluster } from '@oakestra/api';
+import {
+  describeStatus,
+  formatClusterLocation,
+  hasMetrics,
+  isAbnormalTone,
+  shortWorkerId,
+  type Cluster,
+} from '@oakestra/api';
 import { useAddonPath, useFeatureEnabled } from '@oakestra/dashboard-sdk';
 import {
   Button,
@@ -21,7 +28,6 @@ import { clusterPresentation, clusterUsage } from '../lib';
 import { ClusterStatusBadge } from './ClusterStatusBadge';
 import {
   clusterNodeId,
-  shortWorker,
   UNKNOWN_WORKER,
   workerNodeId,
   type InfraNodeRef,
@@ -29,7 +35,6 @@ import {
 } from '../topology';
 import {
   describeFailures,
-  describeLocation,
   failedOnCluster,
   sortWorkerInstances,
   summarizeRoot,
@@ -96,7 +101,7 @@ function ClusterBody({
   const failures = describeFailures(failedOnCluster(workers));
   const { cpuPercent, memoryPercent, memoryAvailableBytes, activeNodes, lastKnown } =
     clusterUsage(cluster);
-  const location = describeLocation(cluster);
+  const location = formatClusterLocation(cluster.cluster_location);
   const lastReport = cluster.last_modified_timestamp;
   const gauge = (name: string, value: number | undefined) =>
     value === undefined ? (
@@ -192,7 +197,7 @@ function WorkerBody({
             {cluster.cluster_name}
           </LinkButton>
         </Fact>
-        {known && workerId !== shortWorker(workerId) ? (
+        {known && workerId !== shortWorkerId(workerId) ? (
           <Fact label="Worker ID">
             <span className="flex items-start gap-1">
               <span className="font-mono text-xs break-all">{workerId}</span>

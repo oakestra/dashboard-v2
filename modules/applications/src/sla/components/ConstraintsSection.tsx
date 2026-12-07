@@ -1,9 +1,7 @@
 import { LocationMap } from '@oakestra/ui/location-map';
 import type { Cluster } from '@oakestra/api';
-import { useOakestraApi } from '@oakestra/dashboard-sdk';
+import { clustersQuery, useOakestraApi } from '@oakestra/dashboard-sdk';
 import {
-  Alert,
-  AlertDescription,
   Button,
   Checkbox,
   DropdownMenu,
@@ -13,13 +11,14 @@ import {
   Field,
   FieldError,
   FieldLabel,
+  JsonViewer,
   Label,
+  QueryErrorAlert,
 } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 
-import { clustersQuery } from '@oakestra/dashboard-sdk';
 import { defaultConstraint, type ServiceFormValues } from '../model/schema';
 import { FIELD_GAP, count, FormSelect, Section, TextField, useFieldError } from './fields';
 
@@ -175,11 +174,13 @@ export function ConstraintsSection() {
       summary={count(fields.length, 'constraint')}
     >
       {clusters.isError ? (
-        <Alert variant="destructive">
-          <AlertDescription>
-            Could not load the clusters, so cluster constraints cannot be picked from a list.
-          </AlertDescription>
-        </Alert>
+        <QueryErrorAlert
+          title="Could not load the clusters"
+          error={clusters.error}
+          onRetry={() => void clusters.refetch()}
+        >
+          {' Cluster constraints cannot be picked from a list.'}
+        </QueryErrorAlert>
       ) : null}
       <div>
         {fields.map((item, index) => (
@@ -239,11 +240,7 @@ export function ConstraintsSection() {
             {item.kind === 'direct' ? (
               <DirectFields index={index} clusters={clusters.data} />
             ) : null}
-            {item.kind === 'other' ? (
-              <pre className="bg-muted overflow-x-auto rounded-md p-3 text-xs">
-                {JSON.stringify(item.raw, null, 2)}
-              </pre>
-            ) : null}
+            {item.kind === 'other' ? <JsonViewer data={item.raw} title="Constraint" /> : null}
           </div>
         ))}
       </div>
@@ -254,7 +251,7 @@ export function ConstraintsSection() {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          {(['latency', 'geo', 'clusters', 'direct'] as const).map((kind) => (
+          {(Object.keys(HINTS) as (keyof typeof HINTS)[]).map((kind) => (
             <DropdownMenuItem key={kind} onSelect={() => append(defaultConstraint(kind))}>
               <span>
                 {TITLES[kind]}

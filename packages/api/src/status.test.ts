@@ -8,6 +8,7 @@ import {
   isWorkerPlacementFailure,
   schedulerDetail,
   serviceAttention,
+  shortWorkerId,
 } from './status.ts';
 
 function service(status: string | undefined, instances: string[] = []): Service {
@@ -19,6 +20,13 @@ function service(status: string | undefined, instances: string[] = []): Service 
     })),
   } as unknown as Service;
 }
+
+describe('shortWorkerId', () => {
+  it('keeps a short id and shortens a long one to its tail', () => {
+    expect(shortWorkerId('worker-1')).toBe('worker-1');
+    expect(shortWorkerId('65a1b2c3d4e5f60718293a4b')).toBe('293a4b');
+  });
+});
 
 describe('isPlacementFailure', () => {
   it.each([

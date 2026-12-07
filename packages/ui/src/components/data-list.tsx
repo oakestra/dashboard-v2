@@ -136,7 +136,7 @@ function DataList<TData extends object>({
     features: dataTableFeatures,
     columns,
     data: data ?? emptyRows,
-    getRowId: (row) => getRowId(row),
+    getRowId,
     state: { globalFilter, sorting, pagination },
     onGlobalFilterChange: setGlobalFilter,
     onPaginationChange: setPagination,

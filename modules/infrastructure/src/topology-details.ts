@@ -4,7 +4,7 @@ import {
   hasMetrics,
   instanceProblem,
   isAbnormalTone,
-  parseClusterLocation,
+  shortWorkerId,
   type Cluster,
 } from '@oakestra/api';
 import {
@@ -18,7 +18,6 @@ import {
 import { clusterPresentation, clusterUsage } from './lib';
 import {
   clusterNodeId,
-  shortWorker,
   UNKNOWN_WORKER,
   workerNodeId,
   type WorkerEntry,
@@ -65,16 +64,6 @@ export function rootHoverLines(summary: RootSummary): string[] {
   const lines = [`${summary.reporting} of ${summary.total} reporting`];
   if (summary.reporting > 0) lines.push(`${plural(summary.workers, 'worker')} on those clusters`);
   return lines;
-}
-
-/** "48.14° N, 11.58° E" and the radius when the cluster states one. */
-export function describeLocation(cluster: Cluster): string | undefined {
-  const location = parseClusterLocation(cluster.cluster_location);
-  if (!location) return undefined;
-  const lat = `${Math.abs(location.latitude).toFixed(2)}° ${location.latitude < 0 ? 'S' : 'N'}`;
-  const lng = `${Math.abs(location.longitude).toFixed(2)}° ${location.longitude < 0 ? 'W' : 'E'}`;
-  const radius = location.radius ? `, radius ${location.radius} km` : '';
-  return `${lat}, ${lng}${radius}`;
 }
 
 /**
@@ -224,7 +213,7 @@ export function sortWorkerInstances(instances: readonly WorkerInstance[]): Worke
 }
 
 export function workerTitle(workerId: string): string {
-  return workerId === UNKNOWN_WORKER ? 'Unknown worker' : shortWorker(workerId);
+  return workerId === UNKNOWN_WORKER ? 'Unknown worker' : shortWorkerId(workerId);
 }
 
 /** The worst instance on the worker that has something to say, e.g. a scheduler message. */

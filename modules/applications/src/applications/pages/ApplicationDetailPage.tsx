@@ -1,9 +1,4 @@
-import {
-  servicesByApplicationQuery,
-  Slot,
-  useAddonPath,
-  useOakestraApi,
-} from '@oakestra/dashboard-sdk';
+import { servicesByApplicationQuery, useAddonPath, useOakestraApi } from '@oakestra/dashboard-sdk';
 import {
   Alert,
   Button,
@@ -11,7 +6,6 @@ import {
   DropdownMenuSeparator,
   PageHeader,
   Skeleton,
-  SourceTag,
   StatusBadge,
   Tabs,
   TabsContent,
@@ -41,7 +35,10 @@ import { seededApplicationQuery } from '../../queries';
 import { useDeployAll } from '../../services/mutations';
 import { isUndeployed, usePollWhileTransitional } from '../../services/status';
 import { applicationHealth, describeServiceCounts } from '../health';
-import { ContributedTabContent } from '../../components/ContributedTabContent';
+import {
+  ContributedTabPanels,
+  ContributedTabTriggers,
+} from '../../components/ContributedTabContent';
 import { ApplicationTopology } from '../components/ApplicationTopology';
 import { ServicesList } from '../components/ServicesList';
 import { ApplicationFormDialog } from '../components/ApplicationFormDialog';
@@ -251,31 +248,16 @@ export function ApplicationDetailPage() {
         <TabsList>
           <TabsTrigger value="services">Services</TabsTrigger>
           <TabsTrigger value="topology">Topology</TabsTrigger>
-          <Slot
-            point="application.detail.tabs"
-            context={tabContext}
-            render={(extTab, _content, source) => (
-              <TabsTrigger value={`${source.id}:${extTab.id}`}>
-                {extTab.label}
-                {source.remote ? (
-                  <SourceTag name={source.displayName ?? source.id} version={source.version} />
-                ) : null}
-              </TabsTrigger>
-            )}
-          />
+          <ContributedTabTriggers point="application.detail.tabs" context={tabContext} />
         </TabsList>
         <TabsContent value="services">{servicesPanel}</TabsContent>
         <TabsContent value="topology">
           <ApplicationTopology application={app} />
         </TabsContent>
-        <Slot
+        <ContributedTabPanels
           point="application.detail.tabs"
           context={tabContext}
-          render={(extTab, content, source) => (
-            <ContributedTabContent value={`${source.id}:${extTab.id}`} onRemoved={leaveTab}>
-              {content}
-            </ContributedTabContent>
-          )}
+          onRemoved={leaveTab}
         />
       </Tabs>
 

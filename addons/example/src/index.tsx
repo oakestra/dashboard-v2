@@ -1,6 +1,11 @@
 import './addon.css';
 
-import { defineAddon, type CommandSource } from '@oakestra/dashboard-sdk';
+import {
+  defineAddon,
+  matchesTokens,
+  searchTokens,
+  type CommandSource,
+} from '@oakestra/dashboard-sdk';
 import { FlaskConicalIcon } from 'lucide-react';
 import { ADDON_ID } from 'virtual:oakestra-addon';
 
@@ -19,17 +24,19 @@ import {
 const SAMPLE_ITEMS = ['Alpha', 'Beta', 'Gamma'];
 
 // Real sources read through `ctx.queryClient`, see the `search` documentation.
-const searchSamples: CommandSource['search'] = (query, { addon }) =>
-  Promise.resolve(
+const searchSamples: CommandSource['search'] = (query, { addon }) => {
+  const tokens = searchTokens(query);
+  return Promise.resolve(
     addon
       ? SAMPLE_ITEMS.map((item) => ({
           id: item,
           label: `Sample ${item}`,
           description: 'Example item',
           path: addon.path('details', item),
-        })).filter(({ label }) => label.toLowerCase().includes(query.toLowerCase()))
+        })).filter(({ label }) => matchesTokens(tokens, label))
       : [],
   );
+};
 
 export default defineAddon({
   id: ADDON_ID,

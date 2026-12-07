@@ -1,7 +1,5 @@
 import { useSearchParam } from '@oakestra/dashboard-sdk';
 import {
-  Alert,
-  AlertDescription,
   Button,
   CollectionSearch,
   EmptyState,
@@ -88,14 +86,15 @@ function Loaded({ data, onCreate }: { data: BoardData; onCreate: () => void }) {
       </div>
 
       {data.stale ? (
-        <Alert variant="warning" role="status">
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-            <span>Could not refresh, so this may be out of date.</span>
-            <Button variant="outline" size="sm" onClick={data.retry}>
-              Try again
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <QueryErrorAlert
+          variant="warning"
+          role="status"
+          title="Could not refresh"
+          error={data.error}
+          onRetry={data.retry}
+        >
+          {' The board may be out of date.'}
+        </QueryErrorAlert>
       ) : null}
 
       {clusters.length === 0 ? (

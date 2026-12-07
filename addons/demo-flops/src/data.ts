@@ -210,10 +210,6 @@ export const PROJECTS: readonly FlProject[] = [
   },
 ];
 
-export function findProject(id: string | undefined): FlProject | undefined {
-  return PROJECTS.find((project) => project.id === id);
-}
-
 export function projectForApplication(applicationName: string): FlProject | undefined {
   return PROJECTS.find((project) => project.application === applicationName);
 }

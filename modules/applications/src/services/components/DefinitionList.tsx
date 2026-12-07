@@ -1,3 +1,4 @@
+import { Fact, FactList } from '@oakestra/ui';
 import type { ReactNode } from 'react';
 
 export interface DefinitionItem {
@@ -20,13 +21,12 @@ export function DefinitionList({
   // A fixed label column at every width keeps pairs apart on phones, where stacked label and value
   // would be as far from each other as from the next pair.
   return (
-    <dl className="grid grid-cols-[minmax(6rem,max-content)_1fr] gap-x-6 gap-y-1.5 text-sm">
+    <FactList className="grid-cols-[minmax(6rem,max-content)_1fr] gap-x-6">
       {shown.map((item) => (
-        <div key={item.label} className="contents">
-          <dt className="text-muted-foreground">{item.label}</dt>
-          <dd className="min-w-0 break-words">{item.value}</dd>
-        </div>
+        <Fact key={item.label} label={item.label}>
+          {item.value}
+        </Fact>
       ))}
-    </dl>
+    </FactList>
   );
 }

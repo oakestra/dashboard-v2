@@ -1,17 +1,15 @@
 import type { Application, Cluster, Service } from '@oakestra/api';
 import {
   addonQueryKey,
-  applicationsQuery,
   clustersQuery,
-  profileQuery,
   servicesByApplicationQuery,
-  useCurrentUser,
   useOakestraApi,
   type OakestraApi,
 } from '@oakestra/dashboard-sdk';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
+import { useMyApplications } from '../use-my-applications';
 import type { BoardEntry } from './lib';
 
 const REFRESH_MS = 10_000;
@@ -75,29 +73,19 @@ export interface BoardData {
 
 /**
  * The current user's applications with their services, and every cluster, refreshed together. The
- * applications come from the same queries as `useMyApplications` (the profile for the `_id`, then
- * the per-user list), so both views share their cache entries; the services take one request per
+ * applications come from `useMyApplications`, so both views share their cache entries; the services take one request per
  * application, because there is no per-user list of them.
  */
 export function useBoardData(): BoardData {
   const api = useOakestraApi();
   const queryClient = useQueryClient();
-  const user = useCurrentUser();
-  const username = user?.username ?? null;
 
   // Polls by itself, see `clustersQuery`.
   const clusters = useQuery({ ...clustersQuery(api), ...SILENT });
 
-  const profile = useQuery({
-    ...profileQuery(api, username ?? ''),
-    ...SILENT,
-    enabled: username !== null,
-  });
-  const userId = profile.data?._id;
-  const applications = useQuery({
-    ...applicationsQuery(api, userId ?? ''),
-    ...LIVE,
-    enabled: userId !== undefined,
+  const { profile, applications } = useMyApplications({
+    silent: true,
+    refetchInterval: REFRESH_MS,
   });
   const list = applications.data ?? NO_APPLICATIONS;
   const services = useQuery({

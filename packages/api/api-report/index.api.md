@@ -382,6 +382,9 @@ export function describeError(error: unknown): string;
 export function describeStatus(status: string | undefined, detail?: string): StatusDescription;
 
 // @public
+export function formatClusterLocation(value: string | null | undefined): string | undefined;
+
+// @public
 export function hasMetrics(instance: Instance): boolean;
 
 // @public (undocumented)
@@ -2847,6 +2850,9 @@ export const serviceSchema: z.ZodObject<{
     }[] | null | undefined>>;
     next_instance_progressive_number: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
 }, z.core.$loose>;
+
+// @public
+export function shortWorkerId(workerId: string): string;
 
 // @public (undocumented)
 export type SlaApplication = z.infer<typeof slaApplicationSchema>;

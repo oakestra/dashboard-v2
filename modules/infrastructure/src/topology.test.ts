@@ -5,7 +5,6 @@ import {
   buildInfrastructureTopology,
   parseInfraNodeId,
   restNodeId,
-  shortWorker,
   undrawnWorkers,
   workerNodeId,
 } from './topology';
@@ -151,13 +150,6 @@ describe('buildInfrastructureTopology', () => {
       variant: 'dashed',
     });
     expect(nodes.find((node) => node.id === 'cluster:s')?.description).toBe('Silent');
-  });
-});
-
-describe('shortWorker', () => {
-  it('keeps short ids whole and shortens long ones to the tail', () => {
-    expect(shortWorker('worker-1')).toBe('worker-1');
-    expect(shortWorker('65a1b2c3d4e5f60718293a4b')).toBe('293a4b');
   });
 });
 

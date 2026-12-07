@@ -38,7 +38,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { isNotFound, NotFound } from '../../components/NotFound';
-import { seededServiceQuery } from '../../queries';
+import { seededServiceQuery, selectClusterNames } from '../../queries';
 import { useUndeployInstance } from '../mutations';
 import { DefinitionList } from '../components/DefinitionList';
 import { LogsCard } from '../components/LogsCard';
@@ -49,6 +49,7 @@ import {
   hasMetrics,
   instanceHost,
   instanceProblem,
+  isAbnormalTone,
   usePollWhileTransitional,
 } from '../status';
 
@@ -67,7 +68,7 @@ export function InstanceDetailPage() {
     ...seededServiceQuery(api, useQueryClient(), serviceId),
     refetchInterval,
   });
-  const clusters = useQuery(clustersQuery(api));
+  const clusterNames = useQuery({ ...clustersQuery(api), select: selectClusterNames }).data;
   const navigate = useNavigate();
   const undeploy = useUndeployInstance();
   const [confirming, setConfirming] = useState(false);
@@ -75,8 +76,9 @@ export function InstanceDetailPage() {
   const instance = service.data?.instance_list.find(
     (candidate) => String(candidate.instance_number) === instanceNumber,
   );
-  const cluster = clusters.data?.find((candidate) => candidate._id === instance?.cluster_id);
-  const clusterName = cluster?.cluster_name ?? instance?.cluster_id;
+  const clusterName =
+    (instance?.cluster_id ? clusterNames?.[instance.cluster_id] : undefined) ??
+    instance?.cluster_id;
 
   const locations = useMemo(() => {
     const location = toMapLocation(
@@ -137,6 +139,8 @@ export function InstanceDetailPage() {
   const { tone: statusTone } = describeStatus(instance.status);
   const problem = instanceProblem(instance);
   const measured = hasMetrics(instance);
+  const cpuLabel = measured ? formatPercent(instance.cpu_percent) : '-';
+  const memoryLabel = measured ? formatBytes(instance.memory_percent) : '-';
   const canOpenCluster = infrastructureEnabled && permissions.hasAnyRole(INFRASTRUCTURE_ROLES);
   const clusterValue =
     clusterName && instance.cluster_id ? (
@@ -169,26 +173,14 @@ export function InstanceDetailPage() {
       />
 
       {problem ? (
-        <Alert
-          variant={
-            statusTone === 'destructive' || statusTone === 'warning' ? statusTone : 'default'
-          }
-        >
+        <Alert variant={isAbnormalTone(statusTone) ? statusTone : 'default'}>
           <AlertDescription>{problem}</AlertDescription>
         </Alert>
       ) : null}
 
       <StatGroup>
-        <StatCard
-          label="CPU"
-          value={measured ? formatPercent(instance.cpu_percent) : '-'}
-          icon={<CpuIcon />}
-        />
-        <StatCard
-          label="Memory"
-          value={measured ? formatBytes(instance.memory_percent) : '-'}
-          icon={<MemoryStickIcon />}
-        />
+        <StatCard label="CPU" value={cpuLabel} icon={<CpuIcon />} />
+        <StatCard label="Memory" value={memoryLabel} icon={<MemoryStickIcon />} />
         <StatCard
           label="Disk"
           value={instance.disk === undefined ? '-' : formatBytes(instance.disk)}
@@ -230,18 +222,14 @@ export function InstanceDetailPage() {
         <div>
           <div className="mb-2 flex items-baseline justify-between text-sm">
             <h3 className="font-semibold">CPU</h3>
-            <span className="tabular-nums">
-              {measured ? formatPercent(instance.cpu_percent) : '-'}
-            </span>
+            <span className="tabular-nums">{cpuLabel}</span>
           </div>
           <TimeSeriesChart title="CPU usage" unit="percent" data={instance.cpu_history} />
         </div>
         <div>
           <div className="mb-2 flex items-baseline justify-between text-sm">
             <h3 className="font-semibold">Memory</h3>
-            <span className="tabular-nums">
-              {measured ? formatBytes(instance.memory_percent) : '-'}
-            </span>
+            <span className="tabular-nums">{memoryLabel}</span>
           </div>
           <TimeSeriesChart
             title="Memory usage"

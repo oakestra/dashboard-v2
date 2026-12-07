@@ -2,6 +2,7 @@ import {
   compareTones,
   describeStatus,
   isPlacementFailure,
+  shortWorkerId,
   type Cluster,
   type Instance,
   type Service,
@@ -17,12 +18,6 @@ const CLUSTER_NODE_PREFIX = 'cluster:';
 export const UNKNOWN_WORKER = 'unknown';
 const WORKER_NODE_PREFIX = 'worker:';
 const REST_NODE_PREFIX = 'rest:';
-
-// Worker ids are long hex strings whose tail tells them apart, while a hand-picked short id is
-// shown whole. The applications inspector repeats this rule.
-export function shortWorker(workerId: string): string {
-  return workerId.length > 10 ? workerId.slice(-6) : workerId;
-}
 
 export const clusterNodeId = (clusterId: string) => `${CLUSTER_NODE_PREFIX}${clusterId}`;
 
@@ -215,7 +210,7 @@ export function buildInfrastructureTopology(
       const id = workerNodeId(cluster._id, workerId);
       nodes.push({
         id,
-        label: known ? shortWorker(workerId) : 'Unknown worker',
+        label: known ? shortWorkerId(workerId) : 'Unknown worker',
         kind: 'item',
         // The label is a six-character id, and a row of full-width boxes is mostly whitespace.
         width: 'narrow',

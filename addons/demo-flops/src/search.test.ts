@@ -1,17 +1,10 @@
-import { QueryClient } from '@tanstack/react-query';
+import { createCommandContext } from '@oakestra/dashboard-sdk/testing';
 import { describe, expect, it } from 'vitest';
 
 import { searchProjects } from './search';
 
 function context() {
-  return {
-    queryClient: new QueryClient(),
-    addon: {
-      addonId: 'flops',
-      basePath: '/addons/flops',
-      path: (...segments: string[]) => `/addons/flops/${segments.join('/')}`,
-    },
-  } as never;
+  return createCommandContext({ addon: { addonId: 'flops', basePath: '/addons/flops' } });
 }
 
 describe('searchProjects', () => {

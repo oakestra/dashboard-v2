@@ -161,6 +161,14 @@ export function isUndeployed(service: Service): boolean {
   return service.instance_list.length === 0 && !isTransitionalStatus(service.status);
 }
 
+/**
+ * Worker ids are long hex strings whose tail tells them apart, while a hand-picked short id is
+ * shown whole. Both topologies label workers with it.
+ */
+export function shortWorkerId(workerId: string): string {
+  return workerId.length > 10 ? workerId.slice(-6) : workerId;
+}
+
 /** `ip:port`, or just the IP when the instance exposes no port. */
 export function instanceHost(instance: Instance): string | undefined {
   const { host_ip, host_port } = instance;

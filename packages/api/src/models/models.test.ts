@@ -3,7 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import samples from '../__fixtures__/backend-samples.json' with { type: 'json' };
 import { applicationSchema } from './application.ts';
 import { decodeTokenClaims, InvalidTokenError } from './auth.ts';
-import { clusterReportState, clusterSchema, parseClusterLocation } from './cluster.ts';
+import {
+  clusterReportState,
+  clusterSchema,
+  formatClusterLocation,
+  parseClusterLocation,
+} from './cluster.ts';
 import { lenientArray, numeric, timestamp } from './common.ts';
 import { organizationSchema } from './organization.ts';
 import { serviceSchema } from './service.ts';
@@ -147,6 +152,16 @@ describe('parseClusterLocation', () => {
     ['1,2,3,4', null],
   ])('%j -> %j', (input, expected) => {
     expect(parseClusterLocation(input)).toEqual(expected);
+  });
+});
+
+describe('formatClusterLocation', () => {
+  it.each([
+    ['48.137,11.582', '48.14° N, 11.58° E'],
+    ['-33.87,-151.21,25', '33.87° S, 151.21° W, radius 25 km'],
+    ['', undefined],
+  ])('%j -> %j', (input, expected) => {
+    expect(formatClusterLocation(input)).toBe(expected);
   });
 });
 

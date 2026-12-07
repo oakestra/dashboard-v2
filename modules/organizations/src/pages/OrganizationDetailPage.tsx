@@ -207,6 +207,12 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
     setMembers.mutate(member, closeOnFailure ? { onSettled: done } : { onSuccess: done });
   const selfName = me?.username;
   const isSelf = (row: MemberRow) => row.name !== null && row.name === selfName;
+  const addButton = (
+    <Button onClick={() => setAdding(true)} disabled={usersLoading || usersFailed}>
+      <PlusIcon aria-hidden />
+      Add member
+    </Button>
+  );
 
   return (
     <div className="space-y-6">
@@ -224,23 +230,20 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
         }
         actions={
           <>
-            <Button onClick={() => setAdding(true)} disabled={usersLoading || usersFailed}>
-              <PlusIcon aria-hidden />
-              Add member
-            </Button>
+            {addButton}
             {isRoot ? null : (
-              <Button variant="outline" onClick={() => setRenaming(true)}>
-                <PencilIcon aria-hidden />
-                Rename
-              </Button>
-            )}
-            {isRoot ? null : (
-              <RowMenu label="More actions" size="icon">
-                <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
-                  <Trash2Icon aria-hidden />
-                  Delete organization
-                </DropdownMenuItem>
-              </RowMenu>
+              <>
+                <Button variant="outline" onClick={() => setRenaming(true)}>
+                  <PencilIcon aria-hidden />
+                  Rename
+                </Button>
+                <RowMenu label="More actions" size="icon">
+                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+                    <Trash2Icon aria-hidden />
+                    Delete organization
+                  </DropdownMenuItem>
+                </RowMenu>
+              </>
             )}
           </>
         }
@@ -297,12 +300,7 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
             icon={<UsersIcon />}
             title="No members"
             description="Add users to give them roles in this organization."
-            action={
-              <Button onClick={() => setAdding(true)} disabled={usersLoading || usersFailed}>
-                <PlusIcon aria-hidden />
-                Add member
-              </Button>
-            }
+            action={addButton}
           />
         }
       />

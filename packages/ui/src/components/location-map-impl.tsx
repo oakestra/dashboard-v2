@@ -1,4 +1,4 @@
-import { Component, useEffect, useMemo, type ReactNode } from 'react';
+import { Component, useEffect, useMemo, useRef, type ReactNode } from 'react';
 
 import { cn } from '../lib/utils';
 import {
@@ -74,9 +74,20 @@ function FitBounds({ locations }: { locations: readonly MapLocation[] }) {
   // Depends on the map instance only: `isLoaded` flips during a theme switch, and refitting then
   // would throw away whatever the user panned to.
   const { map } = useMap();
+  // Callers rebuild `locations` on every poll. Refitting on that would reset the user's pan every
+  // 30 s, so only a change in geometry refits.
+  const geometry = locations
+    .map(({ lat, lng, radiusKm }) => `${lat},${lng},${radiusKm ?? ''}`)
+    .join('|');
+  const latest = useRef(locations);
+  // Must stay above the fit effect: effects run in order, and that one reads the ref.
+  useEffect(() => {
+    latest.current = locations;
+  });
 
   useEffect(() => {
     if (!map) return;
+    const locations = latest.current;
     const [first] = locations;
     if (!first) {
       map.jumpTo({ center: WORLD_CENTER, zoom: WORLD_ZOOM });
@@ -85,7 +96,7 @@ function FitBounds({ locations }: { locations: readonly MapLocation[] }) {
     } else {
       map.fitBounds(boundsOf(locations), { padding: 32, maxZoom: 10, duration: 0 });
     }
-  }, [map, locations]);
+  }, [map, geometry]);
 
   return null;
 }
@@ -103,13 +114,10 @@ function LocationCircle({
 }) {
   const data = useMemo(() => circlePolygon(lat, lng, radiusKm), [lat, lng, radiusKm]);
   const color = CIRCLE_COLORS[tone];
-  return (
-    <MapGeoJSON
-      data={data}
-      fillPaint={{ 'fill-color': color, 'fill-opacity': 0.15 }}
-      linePaint={{ 'line-color': color, 'line-width': 1.5 }}
-    />
-  );
+  // MapGeoJSON reapplies paint properties whenever these objects change identity.
+  const fillPaint = useMemo(() => ({ 'fill-color': color, 'fill-opacity': 0.15 }), [color]);
+  const linePaint = useMemo(() => ({ 'line-color': color, 'line-width': 1.5 }), [color]);
+  return <MapGeoJSON data={data} fillPaint={fillPaint} linePaint={linePaint} />;
 }
 
 export interface MarkerLinkProps {

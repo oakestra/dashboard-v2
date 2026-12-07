@@ -186,7 +186,8 @@ features/<name>/
 - **Shared status helpers** (`describeStatus`, `serviceAttention`, `summarizeStatuses`,
   `isPlacementFailure`, `isWorkerPlacementFailure`, `schedulerDetail`, `instanceProblem`,
   `hasMetrics`, `clusterReportState`, `clusterStateLabel`, `clusterCpuPercent`, tones and
-  `compareTones`) live in `@oakestra/api`
+  `compareTones`, plus the labels both topologies share, `shortWorkerId` and
+  `formatClusterLocation`) live in `@oakestra/api`
   (`status.ts`, `models/cluster.ts`), so packages and the SDK do not each keep a copy.
   `modules/applications/src/services/status.ts` re-exports them and adds only React.
 - **Data:** components get the API with `useOakestraApi()` from the SDK, exactly like addons, and

@@ -11,7 +11,7 @@ import {
   YAxis,
   type ChartConfig,
 } from './chart';
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 
 import { formatBytes, formatPercent } from '../lib/format';
 import { cn } from '../lib/utils';
@@ -133,13 +133,24 @@ export function TimeSeriesChart({
   const format = typeof unit === 'function' ? unit : formatters[unit];
   // SVG gradient ids are document-global, so every chart needs its own.
   const gradientId = `ts-fill-${useId().replace(/:/g, '')}`;
-  // Recharts wants a numeric x value to scale a time axis properly.
-  const points = data.map((point) => ({ time: point.timestamp.getTime(), value: point.value }));
-  const config = { value: { label: title, color } } satisfies ChartConfig;
+  // Pages with a chart re-render on every poll, but `data` keeps its identity until the samples
+  // change, so points and ticks are memoized on it.
+  const { points, valueTicks, ticks, formatTick } = useMemo(() => {
+    // Recharts wants a numeric x value to scale a time axis properly.
+    const points = data.map((point) => ({ time: point.timestamp.getTime(), value: point.value }));
+    const valueTicks =
+      unit === 'bytes' ? byteTicks(Math.max(...points.map((point) => point.value))) : undefined;
+    const { ticks, format: formatTick } = timeTicks(
+      points.at(0)?.time ?? 0,
+      points.at(-1)?.time ?? 0,
+    );
+    return { points, valueTicks, ticks, formatTick };
+  }, [data, unit]);
+  const config = useMemo(
+    () => ({ value: { label: title, color } }) satisfies ChartConfig,
+    [title, color],
+  );
   const last = points.at(-1);
-  const valueTicks =
-    unit === 'bytes' ? byteTicks(Math.max(...points.map((point) => point.value))) : undefined;
-  const { ticks, format: formatTick } = timeTicks(points.at(0)?.time ?? 0, last?.time ?? 0);
 
   const axes = (
     <>
