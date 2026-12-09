@@ -1,7 +1,12 @@
 import type { CurrentUser, Widget } from '@oakestra/dashboard-sdk';
 import { describe, expect, it } from 'vitest';
 
-import { createContributionRegistry, selectContributions, sourceKey } from './registry';
+import {
+  createContributionRegistry,
+  selectContributions,
+  sourceKey,
+  type ContributionRegistryState,
+} from './registry';
 
 const Noop = () => null;
 const admin: CurrentUser = { username: 'a', roles: ['Admin'], organization: null };
@@ -87,6 +92,31 @@ describe('selectContributions', () => {
   it('sorts by order and then by registration', () => {
     const ids = selectContributions(setup(), 'home.widgets', admin).map(({ item }) => item.id);
     expect(ids).toEqual(['first', 'second', 'admin-only', 'late']);
+  });
+
+  it('orders tied remote addons by name, whatever order they finished loading in', () => {
+    const remote = (id: string, displayName: string) => ({
+      kind: 'addon' as const,
+      id,
+      label: `addon "${id}"`,
+      remote: true,
+      displayName,
+      addon: { addonId: id, version: '1.0.0', basePath: `/addons/${id}` },
+    });
+    const registry = createContributionRegistry();
+    const register: ContributionRegistryState['register'] = (source, contributions) =>
+      registry.getState().register(source, contributions);
+    register(remote('zeta', 'Zeta'), { 'home.widgets': [widget('zeta-1'), widget('zeta-2')] });
+    register(remote('b-alpha', 'alpha'), { 'home.widgets': [widget('alpha')] });
+    register(remote('a-alpha', 'Alpha'), { 'home.widgets': [widget('alpha-dup')] });
+    register({ ...remote('linked', 'Z'), remote: false }, { 'home.widgets': [widget('linked')] });
+    register({ kind: 'core', id: 'core', label: 'core' }, { 'home.widgets': [widget('core')] });
+    register(remote('ordered', 'Ordered'), { 'home.widgets': [widget('first', { order: 1 })] });
+
+    const ids = selectContributions(registry.getState().sources, 'home.widgets', admin).map(
+      ({ item }) => item.id,
+    );
+    expect(ids).toEqual(['first', 'linked', 'core', 'alpha-dup', 'alpha', 'zeta-1', 'zeta-2']);
   });
 
   it('filters by role', () => {
