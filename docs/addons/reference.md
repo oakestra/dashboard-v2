@@ -195,10 +195,10 @@ The ids are also exported at runtime as `EXTENSION_POINT_IDS`.
 | `order` | `number`          | Optional. Lower comes first. Items without `order` come after all items with one.                |
 | `roles` | `readonly Role[]` | Optional. Only users with at least one of these roles see the item. Empty or missing: everyone.  |
 
-Ordering: items are sorted by `order`. Items with the same `order` (or without one) keep the order
-in which their source was registered: built-in modules first, then addons in the order they
-finished loading. Built-in tabs such as "Services" or "Overview" are fixed parts of their page
-and always come first.
+Ordering: items are sorted by `order`. On a tie (or without one), items built into the dashboard
+come first, then addons by their `label`, or their name if they have none. An addon's own items
+keep the order it declares them in. Built-in tabs such as "Services" or "Overview" are fixed parts
+of their page and always come first.
 
 ### `NavItem` (`nav.items`)
 

@@ -105,8 +105,36 @@ export function selectContributions<P extends ExtensionPointId>(
       result.push({ item, source, sequence });
     }
   }
-  result.sort((a, b) => compareOrder(a.item.order, b.item.order) || a.sequence - b.sequence);
+  result.sort(
+    (a, b) =>
+      compareOrder(a.item.order, b.item.order) ||
+      compareRemote(a.source, b.source) ||
+      a.sequence - b.sequence,
+  );
   return result.map(({ item, source }) => ({ item, source }));
+}
+
+const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+
+/**
+ * Remote addons register whenever their module finishes downloading, so their sequence would
+ * reshuffle ties on every reload. They go after everything built into the shell, sorted by display
+ * name and then id. Two items from one source compare equal and keep their declared order.
+ */
+function compareRemote(a: ContributionSource, b: ContributionSource): number {
+  const aName = remoteName(a);
+  const bName = remoteName(b);
+  if (aName === undefined || bName === undefined) {
+    if (aName === bName) return 0;
+    return aName === undefined ? -1 : 1;
+  }
+  if (a.id === b.id) return 0;
+  return collator.compare(aName, bName) || (a.id < b.id ? -1 : 1);
+}
+
+function remoteName(source: ContributionSource): string | undefined {
+  if (source.kind !== 'addon' || !source.remote) return undefined;
+  return source.displayName ?? source.id;
 }
 
 type VisibilityCheck = (context: object, user: CurrentUser | null) => unknown;
