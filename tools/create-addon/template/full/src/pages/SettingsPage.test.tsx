@@ -29,9 +29,7 @@ describe('SettingsPage', () => {
     });
     const { events, notify } = setup(backend);
 
-    const interval = await screen.findByLabelText('Refresh interval');
-    await events.clear(interval);
-    await events.type(interval, '60');
+    await events.click(await screen.findByRole('radio', { name: '1 min' }));
     await events.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
@@ -46,7 +44,8 @@ describe('SettingsPage', () => {
 
   it('checks the values before anything is sent', async () => {
     const { events, backend } = setup();
-    const interval = await screen.findByLabelText('Refresh interval');
+    await events.click(await screen.findByRole('radio', { name: 'Custom' }));
+    const interval = screen.getByRole('textbox', { name: 'Refresh interval: custom value' });
     await events.clear(interval);
     await events.type(interval, '5');
     await events.click(screen.getByRole('button', { name: 'Save changes' }));

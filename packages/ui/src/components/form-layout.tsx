@@ -136,8 +136,9 @@ function FormLayout({ outline = 'auto', className, children, ...props }: FormLay
       <div
         data-slot="form-layout"
         className={cn(
-          'grid min-w-0 items-start gap-6',
-          outline !== false && 'xl:grid-cols-[minmax(0,1fr)_11rem]',
+          // The rail's column exists only while the outline renders: with fewer sections than it
+          // asks for, an empty column would stop the form short of the save bar's right edge.
+          'grid min-w-0 items-start gap-6 xl:has-[>[data-slot=section-outline]]:grid-cols-[minmax(0,1fr)_11rem]',
           className,
         )}
         {...props}

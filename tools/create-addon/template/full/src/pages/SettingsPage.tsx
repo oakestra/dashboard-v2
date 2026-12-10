@@ -1,7 +1,7 @@
 import { useAddonClient, useAddonMutation } from '@oakestra/dashboard-sdk';
 import { FormSection, Page, QueryState } from '@oakestra/ui';
 import {
-  NumberField,
+  PresetField,
   SettingsForm,
   SwitchField,
   TextField,
@@ -10,8 +10,6 @@ import {
 import { useQuery } from '@tanstack/react-query';
 
 import { settingsKey, settingsQuery, settingsSchema, type Settings } from '../queries';
-
-const DEFAULT_REFRESH_SECONDS = 30;
 
 // Admins only: the route declares `roles: ['Admin']`.
 export function SettingsPage() {
@@ -48,13 +46,16 @@ function SettingsBody({
   return (
     <SettingsForm form={form} errorTitle="Could not save the settings">
       <FormSection id="display" title="Display">
-        <NumberField
+        <PresetField
           name="refreshSeconds"
           label="Refresh interval"
           description="How often the cluster list asks for new figures."
           unit="seconds"
-          resetTo={DEFAULT_REFRESH_SECONDS}
-          resetLabel={`Reset to default (${DEFAULT_REFRESH_SECONDS})`}
+          presets={[
+            { value: 10, label: '10 s' },
+            { value: 30, label: '30 s' },
+            { value: 60, label: '1 min' },
+          ]}
         />
         <SwitchField
           name="highlightInactive"

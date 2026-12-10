@@ -168,6 +168,28 @@ export interface PasswordFieldProps extends BoundFieldProps, Omit<React_2.Compon
     controlWidth?: SettingRowProps['controlWidth'];
 }
 
+// @public
+export function PresetField(input: PresetFieldProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface PresetFieldProps extends BoundFieldProps {
+    customInputLabel?: string;
+    // (undocumented)
+    customLabel?: string;
+    format?: (value: number) => string;
+    parse?: (text: string) => number | null;
+    // (undocumented)
+    placeholder?: string;
+    presets: readonly PresetOption[];
+    unit?: string;
+}
+
+// @public (undocumented)
+export interface PresetOption {
+    label: string;
+    value: number | null;
+}
+
 // @public (undocumented)
 export interface SchemaForm<TInput extends FieldValues = FieldValues, TOutput = TInput> extends UseFormReturn<TInput, unknown, TOutput> {
     discard: () => void;
@@ -241,11 +263,12 @@ export function SliderField(input: SliderFieldProps): React_2.JSX.Element;
 export interface SliderFieldProps extends BoundFieldProps {
     format?: (value: number) => string;
     // (undocumented)
-    max: number;
-    // (undocumented)
-    min: number;
+    max?: number;
+    min?: number;
     // (undocumented)
     step?: number;
+    steps?: readonly number[];
+    tick?: (value: number) => string;
 }
 
 // @public (undocumented)

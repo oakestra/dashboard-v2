@@ -27,3 +27,20 @@ it('saves a changed draft and reports invalid values on their field', async () =
   );
   expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
 });
+
+it('offers the usual round timeouts and takes any other under Custom', async () => {
+  const user = userEvent.setup();
+  renderInHost(<SettingsPage />, { user: { username: 'Admin', roles: ['Admin'] } });
+
+  expect(screen.getByRole('radio', { name: '30 min' })).toBeChecked();
+  await user.click(screen.getByRole('radio', { name: 'Custom' }));
+  const minutes = screen.getByRole('textbox', { name: 'Round timeout: custom value' });
+  await user.clear(minutes);
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Enter a number of minutes.')).toBeInTheDocument();
+
+  await user.type(minutes, '45');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.getByText('No unsaved changes')).toBeInTheDocument());
+  expect(screen.getByRole('textbox', { name: 'Round timeout: custom value' })).toHaveValue('45');
+});

@@ -9,6 +9,7 @@ import {
   FormDialog,
   ListField,
   NumberField,
+  PresetField,
   SecretField,
   SegmentedField,
   SelectField,
@@ -24,6 +25,7 @@ const settingsSchema = z.object({
   jobs: z.number({ error: 'Enter a number.' }).min(1, 'At least one job.'),
   memory: z.number().min(256),
   interval: z.number({ error: 'Enter a number.' }).min(30, 'At least 30 seconds.'),
+  timeout: z.number({ error: 'Enter the minutes.' }).min(1, 'At least one minute.').nullable(),
   triage: z.enum(['off', 'suggest', 'apply']),
   dryRun: z.boolean(),
   cluster: z.string(),
@@ -39,6 +41,7 @@ const savedSettings: z.infer<typeof settingsSchema> = {
   jobs: 2,
   memory: 2048,
   interval: 300,
+  timeout: 30,
   triage: 'suggest',
   dryRun: false,
   cluster: '',
@@ -78,10 +81,9 @@ function SettingsPage({ readOnly = false, fail = false }: { readOnly?: boolean; 
           <SliderField
             name="memory"
             label="Memory per job"
-            min={256}
-            max={8192}
-            step={256}
-            format={(value) => `${value} MB`}
+            steps={[512, 1024, 2048, 4096, 8192, 16384]}
+            format={(mb) => (mb < 1024 ? `${mb} MB` : `${mb / 1024} GB`)}
+            tick={(mb) => (mb < 1024 ? `${mb}M` : `${mb / 1024}G`)}
           />
           <SelectField
             name="cluster"
@@ -106,6 +108,18 @@ function SettingsPage({ readOnly = false, fail = false }: { readOnly?: boolean; 
             ]}
           />
           <NumberField name="interval" label="Poll interval" unit="seconds" />
+          <PresetField
+            name="timeout"
+            label="Job timeout"
+            description="A job that runs longer is stopped."
+            unit="min"
+            presets={[
+              { value: null, label: 'None' },
+              { value: 10, label: '10 min' },
+              { value: 30, label: '30 min' },
+              { value: 60, label: '1 h' },
+            ]}
+          />
           <SwitchField
             name="dryRun"
             label="Dry run"

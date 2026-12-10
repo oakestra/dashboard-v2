@@ -376,7 +376,10 @@ copy of small stateless pieces (`cn`, `Button`, `Table`), which is harmless.
   returning the save's promise, `onSaved`, `mapServerField`), `Form`, `SettingsForm` (sections,
   outline, failure alert, save bar; `readOnly`), `FormDialog`, `FormSaveBar`, `FormServerAlert`
   and the bound fields (`TextField`, `TextareaField`, `NumberField`, `SelectField`,
-  `SwitchField`, `CheckboxField`, `ChoiceField`, `SegmentedField`, `SliderField`, `SecretField`,
+  `SwitchField`, `CheckboxField`, `ChoiceField`, `SegmentedField`, `SliderField` (a range, or with
+  `steps` a fixed list of evenly spaced values, drawn by the root's `StepSlider`), `PresetField` (a
+  number with two to four usual values as segments and "Custom" for any other; a preset may be
+  `null`, and an empty Custom is `NaN` so the schema rejects it), `SecretField`,
   `PasswordField`, `ListField`, `CheckboxGroupField`; `layout` `row` in settings, `stack` in dialogs; `resetTo`, `hideLabel`: the label is read out but not shown, for a field in a repeated row whose
   neighbours name it). `ListField` holds plain strings; a repeating group of objects is a
   `useFieldArray` with bound fields inside `Form` (`modules/applications/src/sla/components/rows.tsx`

@@ -10,9 +10,11 @@ import {
   CheckboxGroupField,
   ChoiceField,
   NumberField,
+  PresetField,
   SecretField,
   SegmentedField,
   SelectField,
+  SliderField,
   SwitchField,
   TextField,
 } from './fields';
@@ -408,5 +410,176 @@ describe('optional fields', () => {
     render(<Optional />);
     expect(screen.getByRole('textbox', { name: 'Note (optional)' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Name' })).toBeInTheDocument();
+  });
+});
+
+describe('PresetField', () => {
+  const limitSchema = z.object({
+    limit: z.number({ error: 'Enter an amount such as 500k.' }).min(1).nullable(),
+  });
+  const shorthand = (text: string) => {
+    const match = /^([\d.]+)\s*([km]?)$/i.exec(text.replaceAll(',', '').trim());
+    if (!match) return null;
+    const scale = { '': 1, k: 1_000, m: 1_000_000 }[match[2]!.toLowerCase()] ?? 1;
+    return Number(match[1]) * scale;
+  };
+
+  function Limit({
+    limit = 1_000_000,
+    onSubmit = vi.fn(),
+    readOnly,
+  }: {
+    limit?: number | null;
+    onSubmit?: (values: { limit: number | null }) => unknown;
+    readOnly?: boolean;
+  }) {
+    const form = useSchemaForm({ schema: limitSchema, values: { limit }, onSubmit });
+    return (
+      <SettingsForm form={form} readOnly={readOnly}>
+        <FormSection id="limits" title="Limits">
+          <PresetField
+            name="limit"
+            label="Tokens per user"
+            unit="tokens"
+            presets={[
+              { value: null, label: 'Unlimited' },
+              { value: 100_000, label: '100K' },
+              { value: 1_000_000, label: '1M' },
+            ]}
+            parse={shorthand}
+            format={(value) => value.toLocaleString('en-US')}
+          />
+        </FormSection>
+      </SettingsForm>
+    );
+  }
+
+  const segment = (name: string) => screen.getByRole('radio', { name });
+  const customInput = () =>
+    screen.queryByRole('textbox', { name: 'Tokens per user: custom value' });
+
+  it('marks the preset the value equals and saves another one on a click', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<Limit onSubmit={onSubmit} />);
+    expect(screen.getByRole('radiogroup', { name: 'Tokens per user' })).toBeInTheDocument();
+    expect(segment('1M')).toBeChecked();
+    expect(customInput()).not.toBeInTheDocument();
+
+    await user.click(segment('Unlimited'));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ limit: null }));
+  });
+
+  it('opens on Custom for a value that is no preset', () => {
+    render(<Limit limit={2_500_000} />);
+    expect(segment('Custom')).toBeChecked();
+    expect(customInput()).toHaveValue('2,500,000');
+  });
+
+  it('starts Custom from the current number and keeps it open while typing passes a preset', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<Limit onSubmit={onSubmit} />);
+    await user.click(segment('Custom'));
+    const input = customInput()!;
+    expect(input).toHaveValue('1,000,000');
+    expect(input).toHaveFocus();
+    // Choosing Custom alone changes nothing.
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+
+    await user.clear(input);
+    await user.type(input, '100000');
+    expect(segment('Custom')).toBeChecked();
+    await user.clear(input);
+    await user.type(input, '1.5m');
+    await user.tab();
+    expect(input).toHaveValue('1,500,000');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ limit: 1_500_000 }));
+  });
+
+  it('refuses an empty or unreadable custom value instead of saving a preset', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<Limit limit={null} onSubmit={onSubmit} />);
+    await user.click(segment('Custom'));
+    const input = customInput()!;
+    expect(input).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Enter an amount such as 500k.')).toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+
+    await user.type(input, 'lots');
+    await user.tab();
+    // Text that is no number stays, so it can be corrected.
+    expect(input).toHaveValue('lots');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the saved preset on Discard', async () => {
+    const user = userEvent.setup();
+    render(<Limit />);
+    await user.click(segment('Custom'));
+    await user.clear(customInput()!);
+    await user.type(customInput()!, '42');
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(segment('1M')).toBeChecked());
+    expect(customInput()).not.toBeInTheDocument();
+  });
+
+  it('reads as text for people who may not change it', () => {
+    const { unmount } = render(<Limit readOnly />);
+    expect(screen.getByText('1M')).toBeInTheDocument();
+    unmount();
+    render(<Limit limit={2_500_000} readOnly />);
+    expect(screen.getByText('2,500,000 tokens')).toBeInTheDocument();
+  });
+});
+
+describe('SliderField with steps', () => {
+  const STEPS = [512, 1024, 2048, 4096];
+  const megabytes = (mb: number) => `${mb} MB`;
+
+  function Memory({ memory, onSubmit = vi.fn() }: { memory: number; onSubmit?: () => unknown }) {
+    const form = useSchemaForm({
+      schema: z.object({ memory: z.number() }),
+      values: { memory },
+      onSubmit,
+    });
+    return (
+      <SettingsForm form={form}>
+        <FormSection id="capacity" title="Capacity">
+          <SliderField name="memory" label="Memory" steps={STEPS} format={megabytes} />
+        </FormSection>
+      </SettingsForm>
+    );
+  }
+
+  it('moves one step per key press and announces the value as text', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<Memory memory={1024} onSubmit={onSubmit} />);
+    const thumb = screen.getByRole('slider', { name: 'Memory' });
+    expect(thumb).toHaveAttribute('aria-valuetext', '1024 MB');
+    thumb.focus();
+    await user.keyboard('{ArrowRight}{ArrowRight}');
+    expect(thumb).toHaveAttribute('aria-valuetext', '4096 MB');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ memory: 4096 }));
+  });
+
+  it('keeps a saved value that is no step until the thumb moves', async () => {
+    const user = userEvent.setup();
+    render(<Memory memory={1500} />);
+    const thumb = screen.getByRole('slider', { name: 'Memory' });
+    // Shown at the nearest step, announced as what is saved.
+    expect(thumb).toHaveAttribute('aria-valuenow', '1');
+    expect(thumb).toHaveAttribute('aria-valuetext', '1500 MB');
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    thumb.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(thumb).toHaveAttribute('aria-valuetext', '2048 MB');
   });
 });

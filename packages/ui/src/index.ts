@@ -346,7 +346,7 @@ export {
 export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './components/popover';
 export { Progress } from './components/progress';
 export { Kbd } from './components/kbd';
-export { Slider, type SliderProps } from './components/slider';
+export { Slider, StepSlider, type SliderProps, type StepSliderProps } from './components/slider';
 export { PointerGauge, type PointerGaugeProps } from './components/pointer-gauge';
 export { SourceTag, type SourceTagProps } from './components/source-tag';
 export { ScrollArea, ScrollBar } from './components/scroll-area';

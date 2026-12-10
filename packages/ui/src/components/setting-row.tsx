@@ -22,8 +22,12 @@ interface SettingRowProps extends Omit<React.ComponentProps<'div'>, 'children'> 
    * control gets the full width under the label, for textareas and long inputs.
    */
   control?: 'end' | 'below';
-  /** Width of an `end` control. `auto` is the control's own width, right for switches. */
-  controlWidth?: 'auto' | 'sm' | 'md' | 'lg';
+  /**
+   * Width of an `end` control. `auto` is the control's own width at every row width, right for
+   * switches. `fit` is also the control's own width, but it drops below the label in a narrow row
+   * and never takes more than two thirds of a wide one: for a group that may wrap.
+   */
+  controlWidth?: 'auto' | 'fit' | 'sm' | 'md' | 'lg';
   /** A readout next to the label, such as the current value of a slider. */
   meta?: React.ReactNode;
   /** The value differs from what is saved: shows "Unsaved". */
@@ -43,6 +47,7 @@ interface SettingRowProps extends Omit<React.ComponentProps<'div'>, 'children'> 
 
 const controlWidthClassName = {
   auto: '',
+  fit: '@md/setting-row:max-w-[66%]',
   sm: '@md/setting-row:w-32',
   md: '@md/setting-row:w-56',
   lg: '@md/setting-row:w-80',

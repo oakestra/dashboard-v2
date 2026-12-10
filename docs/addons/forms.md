@@ -173,7 +173,8 @@ How it behaves:
 | `CheckboxField`  | A yes that reads as agreement or a list of independent flags.                     | `boolean`                  |
 | `ChoiceField`    | One of a few options that each need a sentence (radio buttons with descriptions). | `string`                   |
 | `SegmentedField` | Two to five short, exclusive choices: "Off", "Suggest", "Apply".                  | `string`                   |
-| `SliderField`    | A number in a range where the rough value matters; `format` shows it.             | `number`                   |
+| `PresetField`    | A number that is usually one of a few values, with "Custom" for any other.        | `number` or `null`         |
+| `SliderField`    | A number in a range where the rough value matters, or one of a list of `steps`.   | `number`                   |
 | `SecretField`    | A token or key. With `stored` it is write-only (see [Secrets](#secrets)).         | `string` or `SecretChange` |
 | `PasswordField`  | The user's own password. Password managers may fill it.                           | `string`                   |
 | `ListField`      | A list of strings, one input each: arguments, hosts.                              | `string[]`                 |
@@ -210,6 +211,59 @@ Some details:
 />
 <ListField name="args" label="Arguments" itemLabel="argument" mono />
 ```
+
+With `steps`, `SliderField` offers a fixed list of values instead of a range. Each step gets the
+same room on the track, so a scale that doubles (512 MB to 16 GB) stays usable, and a short label
+under each step can be clicked. A saved value that is not a step shows at the nearest one and is
+kept until the thumb moves.
+
+```tsx
+<SliderField
+  name="memory"
+  label="Memory per job"
+  steps={[512, 1024, 2048, 4096, 8192, 16384]}
+  format={(mb) => (mb < 1024 ? `${mb} MB` : `${mb / 1024} GB`)}
+  // Short enough to sit under a step.
+  tick={(mb) => (mb < 1024 ? `${mb}M` : `${mb / 1024}G`)}
+/>
+```
+
+Which one for a number with usual values:
+
+- Two to four usual values, any other allowed: `PresetField`.
+- Five to about eight values on an ordered scale, and only those: `SliderField` with `steps`.
+- Any number, no usual values: `NumberField`.
+
+`PresetField` is for a number with a few usual values: a limit, a timeout, a memory size. The
+usual values are segments, and the last segment, "Custom", opens an input for any other number.
+Use it instead of a number input with shortcut buttons next to it: the active default is visible,
+and the common case is one click.
+
+```tsx
+<PresetField
+  name="limit"
+  label="Tokens per user"
+  unit="tokens"
+  presets={[
+    { value: null, label: 'Unlimited' },
+    { value: 100_000, label: '100K' },
+    { value: 1_000_000, label: '1M' },
+  ]}
+  // Optional: accept "1.5M" in the custom input, and write numbers with separators.
+  parse={parseTokens}
+  format={(value) => value.toLocaleString('en-US')}
+/>
+```
+
+- Give it two to four presets with short labels. With more, use a `SelectField` or a
+  `NumberField`.
+- A preset may have the value `null` for a state that is not a number ("Unlimited", "Automatic").
+  The schema is then `z.number().nullable()`.
+- A saved value that is no preset opens on Custom. Choosing Custom starts from the number on
+  screen, so it changes nothing until the user types.
+- While Custom is chosen and its input is empty or not a number, the value is `NaN`, which
+  `z.number()` rejects. Say what to enter in the schema:
+  `z.number({ error: 'Enter an amount such as 500k.' })`.
 
 ### Read-only
 
@@ -456,7 +510,7 @@ state, for pages with a handful of fields or forms whose state lives elsewhere. 
 the root, so you do not load the form library:
 
 - `SettingRow` is one row: `label`, `description`, `error`, `control` (`end` or `below`),
-  `controlWidth` (`auto`, `sm`, `md`, `lg`), `dirty` (shows "Unsaved"), `onReset` with
+  `controlWidth` (`auto`, `fit` for a group that may wrap, `sm`, `md`, `lg`), `dirty` (shows "Unsaved"), `onReset` with
   `resetLabel`, `readOnlyValue`, and the control as its child.
 - `FormSection` and `FormLayout` frame the rows and add the outline, exactly as above.
 - `SaveBar` is the bar: `dirtyCount`, `errorCount`, `onShowErrors`, `pending`, `onDiscard`,

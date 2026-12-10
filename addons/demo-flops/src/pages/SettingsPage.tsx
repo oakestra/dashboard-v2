@@ -2,6 +2,7 @@ import { useNotify } from '@oakestra/dashboard-sdk';
 import { FormSection, Page } from '@oakestra/ui';
 import {
   NumberField,
+  PresetField,
   SelectField,
   SettingsForm,
   SwitchField,
@@ -16,7 +17,7 @@ const settingsSchema = z.object({
     .number({ error: 'Enter a number.' })
     .int('Enter a whole number.')
     .min(1, 'A round needs at least one learner.'),
-  roundTimeout: z.number({ error: 'Enter a number.' }).min(1, 'At least one minute.'),
+  roundTimeout: z.number({ error: 'Enter a number of minutes.' }).min(1, 'At least one minute.'),
   keepCheckpoints: z.boolean(),
 });
 type Settings = z.infer<typeof settingsSchema>;
@@ -66,11 +67,16 @@ export function SettingsPage() {
           />
         </FormSection>
         <FormSection id="rounds" title="Rounds">
-          <NumberField
+          <PresetField
             name="roundTimeout"
             label="Round timeout"
             description="A round that takes longer is aggregated without the missing learners."
             unit="minutes"
+            presets={[
+              { value: 15, label: '15 min' },
+              { value: 30, label: '30 min' },
+              { value: 60, label: '1 hour' },
+            ]}
           />
           <SwitchField
             name="keepCheckpoints"

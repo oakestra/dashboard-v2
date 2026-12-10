@@ -1400,7 +1400,7 @@ export function SettingRow(input: SettingRowProps): React_2.JSX.Element;
 export interface SettingRowProps extends Omit<React_2.ComponentProps<'div'>, 'children'> {
     children: React_2.ReactElement | ((control: SettingControlProps) => React_2.ReactNode);
     control?: 'end' | 'below';
-    controlWidth?: 'auto' | 'sm' | 'md' | 'lg';
+    controlWidth?: 'auto' | 'fit' | 'sm' | 'md' | 'lg';
     // (undocumented)
     description?: React_2.ReactNode;
     dirty?: boolean;
@@ -1715,6 +1715,31 @@ export interface StatusDotProps extends React_2.ComponentProps<'span'> {
 
 // @public
 export type StatusTone = 'success' | 'warning' | 'info' | 'destructive' | 'neutral';
+
+// @public
+export function StepSlider(input: StepSliderProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface StepSliderProps {
+    // (undocumented)
+    'aria-describedby'?: string;
+    // (undocumented)
+    className?: string;
+    // (undocumented)
+    disabled?: boolean;
+    format?: (value: number) => string;
+    // (undocumented)
+    id?: string;
+    label?: string;
+    // (undocumented)
+    onBlur?: React_2.FocusEventHandler<HTMLElement>;
+    // (undocumented)
+    onValueChange: (value: number) => void;
+    steps: readonly number[];
+    tick?: (value: number) => string;
+    // (undocumented)
+    value: number;
+}
 
 // @public
 export function StoredSecretInput(input: StoredSecretInputProps): React_2.JSX.Element;

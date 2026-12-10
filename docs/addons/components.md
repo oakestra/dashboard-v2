@@ -193,6 +193,7 @@ Layout parts, from `@oakestra/ui`:
 - `RadioGroup`, `RadioGroupItem`: one of a few options.
 - `Switch`: an on and off setting.
 - `Slider`: a number in a range.
+- `StepSlider`: a slider over a fixed list of values, evenly spaced, with a label under each.
 - `Toggle`, `toggleVariants`, `ToggleGroup`, `ToggleGroupItem`: a pressed state, and a set of
   exclusive or combinable choices as buttons.
 - `Button`, `buttonVariants`: every button and button-like link. `loading` shows a spinner and
@@ -212,7 +213,8 @@ Bound parts, from `@oakestra/ui/form`:
   buttons with descriptions, or as a short segmented switch.
 - `SwitchField`, `CheckboxField`, `CheckboxGroupField`: on or off, a yes, and several of a few
   options.
-- `SliderField`: a number in a range.
+- `SliderField`: a number in a range, or with `steps` one of a fixed list of values.
+- `PresetField`: a number with a few usual values as segments and "Custom" for any other.
 - `ListField`: a list of strings with one input each.
 - `SecretField`, `PasswordField`: secrets and the user's own password.
 - `countDirty`, `countErrors`, `focusFirstInvalid`: the helpers behind the save bar, for a form

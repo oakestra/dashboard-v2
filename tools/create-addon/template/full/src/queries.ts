@@ -13,7 +13,7 @@ export type Cluster = Awaited<ReturnType<OakestraApi['clusters']['list']>>[numbe
  */
 export const settingsSchema = z.object({
   refreshSeconds: z
-    .number({ error: 'Enter a number.' })
+    .number({ error: 'Enter a number of seconds.' })
     .int('Enter a whole number.')
     .min(10, 'At least 10 seconds.'),
   highlightInactive: z.boolean(),

@@ -20,6 +20,7 @@ import {
   SelectValue,
   SettingRow,
   Slider,
+  StepSlider,
   StoredSecretInput,
   Switch,
   Textarea,
@@ -32,8 +33,9 @@ import {
   type SettingRowProps,
 } from '@oakestra/ui';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { useRef, useState } from 'react';
 import type * as React from 'react';
-import { useController, type ControllerRenderProps } from 'react-hook-form';
+import { useController, useFormState, type ControllerRenderProps } from 'react-hook-form';
 
 import { useFormUi, type FieldLayout } from './form';
 
@@ -569,19 +571,254 @@ function SegmentedField({ options, ...shell }: SegmentedFieldProps) {
   );
 }
 
-interface SliderFieldProps extends BoundFieldProps {
-  min: number;
-  max: number;
-  step?: number;
-  /** Turns the number into what a person reads: `(value) => formatMegabytes(value)`. */
-  format?: (value: number) => string;
+interface PresetOption {
+  /** `null` is a value of its own, such as "Unlimited" or "Automatic". */
+  value: number | null;
+  /** Short, it sits in a segment: "1M", "30 min", "Unlimited". */
+  label: string;
 }
 
-function SliderField({ min, max, step, format = String, ...shell }: SliderFieldProps) {
-  const show = (value: unknown) => (typeof value === 'number' ? format(value) : '-');
+interface PresetFieldProps extends BoundFieldProps {
+  /** Two to four values people usually want. The last segment, "Custom", is added by the field. */
+  presets: readonly PresetOption[];
+  customLabel?: string;
+  /** Shown after the custom input and in read-only text: "tokens", "MB". */
+  unit?: string;
+  placeholder?: string;
+  /**
+   * Turns what was typed into the number, `null` when it is not one. The default takes a plain
+   * number; pass your own to accept shorthand such as "1.5M".
+   */
+  parse?: (text: string) => number | null;
+  /** The number as the custom input and read-only text show it. Must be something `parse` reads. */
+  format?: (value: number) => string;
+  /** Names the custom input for screen readers. Defaults to "<label>: custom value". */
+  customInputLabel?: string;
+}
+
+const CUSTOM = 'custom';
+
+const parsePlainNumber = (text: string): number | null => {
+  const value = Number(text.replaceAll(',', ''));
+  return Number.isFinite(value) ? value : null;
+};
+
+/**
+ * A number that is usually one of a few values and sometimes any other: the usual ones are
+ * segments, "Custom" opens an input. While Custom is chosen and the input is empty or not a
+ * number, the value is `NaN`, never `null`: `null` may be a preset ("Unlimited"), and an empty
+ * input must not save as that. `z.number()` rejects `NaN`, so the schema's message shows.
+ */
+function PresetField({
+  presets,
+  customLabel = 'Custom',
+  unit,
+  placeholder,
+  parse = parsePlainNumber,
+  format = String,
+  customInputLabel,
+  ...shell
+}: PresetFieldProps) {
+  const presetIndex = (value: unknown) => presets.findIndex((preset) => preset.value === value);
+  const show = (value: unknown) => {
+    const preset = presets[presetIndex(value)];
+    if (preset) return preset.label;
+    if (typeof value !== 'number' || Number.isNaN(value)) return '-';
+    return unit ? `${format(value)} ${unit}` : format(value);
+  };
+  const inputLabel =
+    customInputLabel ??
+    (typeof shell.label === 'string' ? `${shell.label}: custom value` : 'Custom value');
   return (
-    <FieldShell {...shell} controlWidth="md" meta={show} readOnlyText={show}>
+    <FieldShell {...shell} controlWidth="fit" readOnlyText={show}>
+      {(field, control) => (
+        <PresetControl
+          field={field}
+          control={control}
+          presets={presets}
+          customLabel={customLabel}
+          unit={unit}
+          placeholder={placeholder}
+          parse={parse}
+          format={format}
+          inputLabel={inputLabel}
+        />
+      )}
+    </FieldShell>
+  );
+}
+
+function PresetControl({
+  field,
+  control,
+  presets,
+  customLabel,
+  unit,
+  placeholder,
+  parse,
+  format,
+  inputLabel,
+}: {
+  field: ControllerRenderProps;
+  control: SettingControlProps;
+  presets: readonly PresetOption[];
+  customLabel: string;
+  unit?: string;
+  placeholder?: string;
+  parse: (text: string) => number | null;
+  format: (value: number) => string;
+  inputLabel: string;
+}) {
+  const { form } = useFormUi();
+  const { isDirty } = useFormState({ control: form.control, name: field.name });
+  const value: unknown = field.value;
+  const index = presets.findIndex((preset) => preset.value === value);
+  // Custom stays open while the typed number happens to equal a preset: the input must not
+  // vanish under the cursor on the way from 1,000,000 to 10,000,000.
+  const [customOpen, setCustomOpen] = useState(false);
+  // The text as typed, kept while it differs from how `format` would write the value ("1.5m").
+  const [draft, setDraft] = useState<string | null>(null);
+  // Discard and a finished save put the field back; the choice then follows the value again.
+  const [wasDirty, setWasDirty] = useState(isDirty);
+  if (wasDirty !== isDirty) {
+    setWasDirty(isDirty);
+    if (!isDirty) {
+      setCustomOpen(false);
+      setDraft(null);
+    }
+  }
+  const focusInput = useRef(false);
+  const lastNumber = useRef<number | null>(null);
+  const isNumber = typeof value === 'number' && !Number.isNaN(value);
+
+  const custom = customOpen || index === -1;
+  const text = draft ?? (isNumber ? format(value) : '');
+
+  return (
+    // Right-aligned beside the label of a settings row, left-aligned where the row has stacked
+    // or the field sits in a dialog; the input wraps below the segments when both do not fit.
+    <div className="flex flex-wrap items-center gap-2 @md/setting-row:justify-end">
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        id={control.id}
+        aria-labelledby={`${control.id}-label`}
+        aria-describedby={control['aria-describedby']}
+        disabled={control.disabled}
+        value={custom ? CUSTOM : String(index)}
+        // Radix reports "" when the active item is clicked again; one choice always stays set.
+        onValueChange={(next) => {
+          if (!next) return;
+          setDraft(null);
+          if (isNumber) lastNumber.current = value;
+          if (next === CUSTOM) {
+            setCustomOpen(true);
+            focusInput.current = true;
+            // Custom starts from the number on screen, so choosing it changes nothing yet. Coming
+            // from a preset without a number ("Unlimited") it starts from the last one seen.
+            if (!isNumber) field.onChange(lastNumber.current ?? Number.NaN);
+            return;
+          }
+          setCustomOpen(false);
+          field.onChange(presets[Number(next)]?.value ?? null);
+        }}
+        onBlur={field.onBlur}
+      >
+        {presets.map((preset, i) => (
+          <ToggleGroupItem key={preset.label} value={String(i)} className="flex-none px-3">
+            {preset.label}
+          </ToggleGroupItem>
+        ))}
+        <ToggleGroupItem value={CUSTOM} className="flex-none px-3">
+          {customLabel}
+        </ToggleGroupItem>
+      </ToggleGroup>
+      {custom ? (
+        <div className="flex items-center gap-2">
+          <Input
+            ref={(element) => {
+              field.ref(element);
+              if (element && focusInput.current) {
+                focusInput.current = false;
+                element.focus();
+                element.select();
+              }
+            }}
+            name={field.name}
+            aria-label={inputLabel}
+            aria-describedby={control['aria-describedby']}
+            aria-invalid={control['aria-invalid']}
+            disabled={control.disabled}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder={placeholder}
+            className="w-32 text-right tabular-nums"
+            value={text}
+            onChange={(event) => {
+              const typed = event.target.value;
+              setDraft(typed);
+              field.onChange(typed.trim() === '' ? Number.NaN : (parse(typed) ?? Number.NaN));
+            }}
+            onBlur={() => {
+              // A number is rewritten the standard way; text that is none stays to be fixed.
+              if (isNumber) setDraft(null);
+              field.onBlur();
+            }}
+          />
+          {unit ? <span className="shrink-0 text-sm text-muted-foreground">{unit}</span> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+interface SliderFieldProps extends BoundFieldProps {
+  /** The range of a continuous slider. Not needed with `steps`. */
+  min?: number;
+  max?: number;
+  step?: number;
+  /**
+   * A fixed list of values instead of a range, spaced evenly whatever their size: memory from
+   * 512 MB to 16 GB. For more usual values than fit the segments of a `PresetField`.
+   */
+  steps?: readonly number[];
+  /** Turns the number into what a person reads: `(value) => formatMegabytes(value)`. */
+  format?: (value: number) => string;
+  /** With `steps`: the short form under each step, "2G". Defaults to `format`. */
+  tick?: (value: number) => string;
+}
+
+function SliderField({
+  min = 0,
+  max = 100,
+  step,
+  steps,
+  format = String,
+  tick,
+  ...shell
+}: SliderFieldProps) {
+  const show = (value: unknown) => (typeof value === 'number' ? format(value) : '-');
+  const label = typeof shell.label === 'string' ? shell.label : undefined;
+  return (
+    // The step labels need the room, a plain track does not.
+    <FieldShell {...shell} controlWidth={steps ? 'lg' : 'md'} meta={show} readOnlyText={show}>
       {(field, control) => {
+        if (steps) {
+          return (
+            <StepSlider
+              id={control.id}
+              aria-describedby={control['aria-describedby']}
+              disabled={control.disabled}
+              steps={steps}
+              value={typeof field.value === 'number' ? field.value : (steps[0] ?? 0)}
+              label={label}
+              format={format}
+              tick={tick}
+              onValueChange={field.onChange}
+              onBlur={field.onBlur}
+            />
+          );
+        }
         const value = typeof field.value === 'number' ? field.value : min;
         return (
           <Slider
@@ -592,7 +829,7 @@ function SliderField({ min, max, step, format = String, ...shell }: SliderFieldP
             max={max}
             step={step}
             value={[value]}
-            thumbLabel={typeof shell.label === 'string' ? shell.label : undefined}
+            thumbLabel={label}
             thumbValueText={format(value)}
             onValueChange={([next]) => field.onChange(next)}
             onBlur={field.onBlur}
@@ -790,6 +1027,7 @@ export {
   ListField,
   NumberField,
   PasswordField,
+  PresetField,
   SecretField,
   SegmentedField,
   SelectField,
@@ -806,6 +1044,8 @@ export type {
   ListFieldProps,
   NumberFieldProps,
   PasswordFieldProps,
+  PresetFieldProps,
+  PresetOption,
   SecretFieldProps,
   SegmentedFieldProps,
   SelectFieldProps,
