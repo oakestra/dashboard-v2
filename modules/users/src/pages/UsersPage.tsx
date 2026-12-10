@@ -119,7 +119,7 @@ function UserItem({
   menu: ReactNode;
 }) {
   return (
-    <Item className="rounded-none py-3">
+    <Item className="min-h-18 rounded-none py-3">
       <ItemMedia>
         <Avatar aria-hidden>
           <AvatarFallback className="text-xs font-medium">{initials(user.name)}</AvatarFallback>

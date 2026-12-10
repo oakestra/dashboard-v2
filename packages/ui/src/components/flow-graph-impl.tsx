@@ -198,7 +198,7 @@ function Glyph({ data }: { data: NodeData }) {
 function MeterRows({ meters, className }: { meters: readonly FlowMeter[]; className?: string }) {
   return meters.map((meter) => (
     // The row height is METER_ROW in flow-layout.ts, which reserves the room.
-    <div key={meter.label} className={cn('flex h-[18px] items-center gap-2 text-xs', className)}>
+    <div key={meter.label} className={cn('flex h-5 items-center gap-2 text-xs', className)}>
       <span aria-hidden className="w-12 shrink-0 text-muted-foreground">
         {meter.label}
       </span>

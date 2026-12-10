@@ -560,7 +560,7 @@ gaps between columns and runs along dagre's lanes, never through a node. Edges f
 a trunk per gap; labels sit near the target, or on the edge's own lane when several edges merge
 into one target. Edges within a column or against the columns get no route and fall back to a
 step line. The frame's height follows the graph (`fitViewport` in `flow-viewport.ts`): the zoom that fits
-the frame's width, never below 0.6 so text stays readable (the rest is a pan away, starting at the
+the frame's width, never below 0.8 so text stays readable (the rest is a pan away, starting at the
 first column), bounded by `minHeight`/`maxHeight` (160/600). Callers set width and frame look in
 `className`, never a height. A ResizeObserver refits when the frame changes width; status
 updates never move the camera.
