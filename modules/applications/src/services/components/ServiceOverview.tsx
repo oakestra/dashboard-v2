@@ -94,7 +94,7 @@ function InstancePreview({ service, appId, clusterNames, onShowInstances }: Over
           ? `Showing ${rows.length} of ${service.instance_list.length}.`
           : undefined
       }
-      action={
+      actions={
         service.instance_list.length > 0 ? (
           <Button variant="outline" size="sm" onClick={onShowInstances}>
             View all

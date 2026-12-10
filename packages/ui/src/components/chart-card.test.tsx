@@ -1,0 +1,37 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { ChartCard } from './chart-card';
+
+describe('ChartCard', () => {
+  it('renders the chart in an area of the default height', () => {
+    const { container } = render(<ChartCard title="Load">chart</ChartCard>);
+    expect(screen.getByText('chart')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="chart-card-area"]')).toHaveStyle({
+      height: '240px',
+    });
+  });
+
+  it('shows the empty label at the requested height', () => {
+    const { container } = render(
+      <ChartCard title="Load" empty height={120}>
+        chart
+      </ChartCard>,
+    );
+    expect(screen.getByText('No data yet')).toBeInTheDocument();
+    expect(screen.queryByText('chart')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-slot="chart-card-area"]')).toHaveStyle({
+      height: '120px',
+    });
+  });
+
+  it('prefers the skeleton over the empty text while loading', () => {
+    render(
+      <ChartCard title="Load" loading empty emptyLabel="Nothing">
+        chart
+      </ChartCard>,
+    );
+    expect(screen.queryByText('Nothing')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Load' })).toHaveAttribute('aria-busy', 'true');
+  });
+});

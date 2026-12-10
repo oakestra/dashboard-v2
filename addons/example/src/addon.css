@@ -7,9 +7,23 @@
  * shell's own responsive classes and could hide its sidebar. Tailwind also picks up class-like words
  * in comments, so that happens easily. Prefixed classes never match shell markup, and the shell's
  * classes never match ours.
+ *
+ * addon-theme.css is Tailwind's theme without its colour palette, heavy shadows and oversized
+ * text, so only the dashboard's tokens from theme.css are there to pick from.
  */
-@import 'tailwindcss/theme.css' layer(theme) prefix(ex);
+@import '@oakestra/ui/addon-theme.css' layer(theme) prefix(ex);
 @import 'tailwindcss/utilities.css' layer(utilities);
 @import '@oakestra/ui/theme.css';
+
+/*
+ * The banner on ExamplePage is the e2e suite's proof that this stylesheet arrived: it needs a
+ * colour the shell never generates. addon-theme.css has no palette, so the probe brings its three
+ * shades itself (Tailwind's fuchsia values). A real addon uses the tokens instead.
+ */
+@theme {
+  --color-fuchsia-50: oklch(97.7% 0.017 320.058);
+  --color-fuchsia-600: oklch(59.1% 0.293 322.896);
+  --color-fuchsia-900: oklch(40.1% 0.17 325.612);
+}
 
 @source './';

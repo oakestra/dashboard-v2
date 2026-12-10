@@ -1,3 +1,4 @@
+import type { Instance } from '@oakestra/api';
 import { LocationMap, toMapLocation } from '@oakestra/ui/location-map';
 import { TimeSeriesChart } from '@oakestra/ui/chart';
 import { parseClusterLocation } from '@oakestra/api';
@@ -14,13 +15,13 @@ import {
   Button,
   ConfirmDialog,
   EmptyState,
-  PageHeader,
+  NotFoundState,
+  Page,
+  QueryState,
   SectionCard,
-  Skeleton,
   StatCard,
   StatGroup,
   CopyButton,
-  QueryErrorAlert,
   formatBytes,
   formatPercent,
   formatRelativeTime,
@@ -37,7 +38,6 @@ import {
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import { isNotFound, NotFound } from '../../components/NotFound';
 import { seededServiceQuery, selectClusterNames } from '../../queries';
 import { useUndeployInstance } from '../mutations';
 import { DefinitionList } from '../components/DefinitionList';
@@ -60,8 +60,6 @@ const REFRESH_MS = 15_000;
 export function InstanceDetailPage() {
   const { appId = '', serviceId = '', instanceNumber = '' } = useParams();
   const api = useOakestraApi();
-  const permissions = usePermissions();
-  const infrastructureEnabled = useFeatureEnabled('infrastructure');
   const addonPath = useAddonPath();
   const refetchInterval = usePollWhileTransitional(REFRESH_MS);
   const service = useQuery({
@@ -90,44 +88,95 @@ export function InstanceDetailPage() {
 
   const back = addonPath(appId, 'services', serviceId);
 
-  if (service.isPending) {
-    return (
-      <div className="space-y-4" data-testid="instance-loading">
-        <Skeleton className="h-10 w-72" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
-  }
-  if (isNotFound(service.error)) {
-    return (
-      <NotFound
-        title="Service not found"
-        description="It may have been deleted."
-        back={addonPath(appId)}
-        backLabel="Back to the application"
-      />
-    );
-  }
-  if (service.isError) {
-    return (
-      <QueryErrorAlert
-        title="Could not load the instance"
-        error={service.error}
-        onRetry={() => void service.refetch()}
-      />
-    );
-  }
-  if (!instance) {
-    return (
-      <NotFound
-        title="Instance not found"
-        description="It may have been undeployed."
-        back={back}
-        backLabel="Back to the service"
-      />
-    );
-  }
+  return (
+    <Page
+      title={
+        instance
+          ? `${service.data?.microservice_name ?? ''} #${instance.instance_number}`
+          : undefined
+      }
+      fallbackTitle="Instance"
+      pending={service.isPending}
+      meta={
+        instance ? (
+          <StatusBadge status={instance.status} detail={instanceProblem(instance)} />
+        ) : null
+      }
+      actions={
+        instance ? (
+          <Button variant="outline" onClick={() => setConfirming(true)}>
+            <SquareIcon aria-hidden /> Undeploy
+          </Button>
+        ) : null
+      }
+    >
+      <QueryState
+        query={service}
+        errorTitle="Could not load the instance"
+        notFound={{
+          title: 'Service not found',
+          description: 'It may have been deleted.',
+          back: { href: addonPath(appId), label: 'Back to the application' },
+        }}
+      >
+        {(loaded) =>
+          instance ? (
+            <>
+              <InstanceBody
+                serviceName={loaded.microservice_name}
+                instance={instance}
+                clusterName={clusterName}
+                locations={locations}
+                updatedAt={service.dataUpdatedAt}
+              />
+              <ConfirmDialog
+                open={confirming}
+                onOpenChange={setConfirming}
+                title={`Undeploy instance ${instance.instance_number}?`}
+                description="The instance is stopped and removed. The service stays."
+                confirmLabel="Undeploy"
+                destructive
+                pending={undeploy.isPending}
+                onConfirm={() =>
+                  undeploy.mutate(
+                    { serviceId, instanceNumber: instance.instance_number },
+                    {
+                      onSuccess: () => void navigate(back, { replace: true }),
+                      onSettled: () => setConfirming(false),
+                    },
+                  )
+                }
+              />
+            </>
+          ) : (
+            <NotFoundState
+              title="Instance not found"
+              back={{ href: back, label: 'Back to the service' }}
+            >
+              It may have been undeployed.
+            </NotFoundState>
+          )
+        }
+      </QueryState>
+    </Page>
+  );
+}
 
+function InstanceBody({
+  serviceName,
+  instance,
+  clusterName,
+  locations,
+  updatedAt,
+}: {
+  serviceName: string;
+  instance: Instance;
+  clusterName: string | undefined;
+  locations: NonNullable<ReturnType<typeof toMapLocation>>[];
+  updatedAt: number;
+}) {
+  const permissions = usePermissions();
+  const infrastructureEnabled = useFeatureEnabled('infrastructure');
   const host = instanceHost(instance);
   const mono = (value: string | undefined) =>
     value ? (
@@ -157,21 +206,7 @@ export function InstanceDetailPage() {
     ) : undefined;
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title={
-          <span className="flex flex-wrap items-center gap-3">
-            {service.data.microservice_name} #{instance.instance_number}
-            <StatusBadge status={instance.status} detail={problem} />
-          </span>
-        }
-        actions={
-          <Button variant="outline" onClick={() => setConfirming(true)}>
-            <SquareIcon aria-hidden /> Undeploy
-          </Button>
-        }
-      />
-
+    <>
       {problem ? (
         <Alert variant={isAbnormalTone(statusTone) ? statusTone : 'default'}>
           <AlertDescription>{problem}</AlertDescription>
@@ -242,27 +277,9 @@ export function InstanceDetailPage() {
 
       <LogsCard
         logs={instance.logs}
-        filename={`${service.data.microservice_name}-${instance.instance_number}.log`}
-        updatedAt={service.dataUpdatedAt}
+        filename={`${serviceName}-${instance.instance_number}.log`}
+        updatedAt={updatedAt}
       />
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={`Undeploy instance ${instance.instance_number}?`}
-        description="The instance is stopped and removed. The service stays."
-        confirmLabel="Undeploy"
-        destructive
-        pending={undeploy.isPending}
-        onConfirm={() =>
-          undeploy.mutate(
-            { serviceId, instanceNumber: instance.instance_number },
-            {
-              onSuccess: () => void navigate(back, { replace: true }),
-              onSettled: () => setConfirming(false),
-            },
-          )
-        }
-      />
-    </div>
+    </>
   );
 }

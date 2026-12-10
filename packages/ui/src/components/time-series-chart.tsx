@@ -245,3 +245,4 @@ export function TimeSeriesChart({
     </figure>
   );
 }
+export type { TimeSeriesChartProps };

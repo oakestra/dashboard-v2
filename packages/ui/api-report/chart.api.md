@@ -22,11 +22,31 @@ export { Area }
 
 export { AreaChart }
 
+// @public
+export function assignSeriesColors(keys: readonly string[]): Record<string, string>;
+
 export { Bar }
 
 export { BarChart }
 
 export { CartesianGrid }
+
+// @public (undocumented)
+export const CHART_COLOR_COUNT = 8;
+
+// @public
+export function ChartCard(input: ChartCardProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface ChartCardProps extends Omit<WidgetFrameProps, 'loading' | 'footer' | 'children'> {
+    children?: React_2.ReactNode;
+    empty?: boolean;
+    // (undocumented)
+    emptyLabel?: React_2.ReactNode;
+    height?: number;
+    // (undocumented)
+    loading?: boolean;
+}
 
 // @public (undocumented)
 export type ChartConfig = {
@@ -43,63 +63,100 @@ export type ChartConfig = {
 };
 
 // @public (undocumented)
-export function ChartContainer(input: React_2.ComponentProps<'div'> & {
-    config: ChartConfig;
+export function ChartContainer(input: ChartContainerProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface ChartContainerProps extends React_2.ComponentProps<'div'> {
+    // (undocumented)
     children: React_2.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>['children'];
+    // (undocumented)
+    config: ChartConfig;
     initialDimension?: {
         width: number;
         height: number;
     };
-}): React_2.JSX.Element;
+}
 
 // @public (undocumented)
 export const ChartLegend: React_2.MemoExoticComponent<(outsideProps: RechartsPrimitive.LegendProps) => React_2.ReactPortal | null>;
 
 // @public (undocumented)
-export function ChartLegendContent(input: {
+export function ChartLegendContent(input: ChartLegendContentProps): React_2.JSX.Element | null;
+
+// @public (undocumented)
+export interface ChartLegendContentProps {
+    // (undocumented)
     className?: string;
+    // (undocumented)
     hideIcon?: boolean;
+    // (undocumented)
+    nameKey?: string;
+    // (undocumented)
     payload?: readonly {
         value?: unknown;
         dataKey?: unknown;
         color?: string;
         type?: string;
     }[];
+    // (undocumented)
     verticalAlign?: 'top' | 'bottom' | 'middle';
-    nameKey?: string;
-}): React_2.JSX.Element | null;
+}
 
 // @public (undocumented)
-export const ChartStyle: (input: {
-    id: string;
+export const ChartStyle: (input: ChartStyleProps) => React_2.JSX.Element | null;
+
+// @public (undocumented)
+export interface ChartStyleProps {
+    // (undocumented)
     config: ChartConfig;
-}) => React_2.JSX.Element | null;
+    // (undocumented)
+    id: string;
+}
 
 // @public (undocumented)
 export const ChartTooltip: typeof RechartsPrimitive.Tooltip;
 
 // @public (undocumented)
-export function ChartTooltipContent(input: {
+export function ChartTooltipContent(input: ChartTooltipContentProps): React_2.JSX.Element | null;
+
+// @public (undocumented)
+export interface ChartTooltipContentProps {
+    // (undocumented)
     active?: boolean;
-    payload?: readonly TooltipEntry[];
+    // (undocumented)
     className?: string;
-    indicator?: 'line' | 'dot' | 'dashed';
-    hideLabel?: boolean;
-    hideIndicator?: boolean;
-    label?: React_2.ReactNode;
-    labelFormatter?: (label: React_2.ReactNode, payload: readonly TooltipEntry[]) => React_2.ReactNode;
-    labelClassName?: string;
-    formatter?: (value: unknown, name: string, item: TooltipEntry, index: number, payload: Record<string, unknown> | undefined) => React_2.ReactNode;
+    // (undocumented)
     color?: string;
-    nameKey?: string;
+    // (undocumented)
+    formatter?: (value: unknown, name: string, item: TooltipEntry, index: number, payload: Record<string, unknown> | undefined) => React_2.ReactNode;
+    // (undocumented)
+    hideIndicator?: boolean;
+    // (undocumented)
+    hideLabel?: boolean;
+    // (undocumented)
+    indicator?: 'line' | 'dot' | 'dashed';
+    // (undocumented)
+    label?: React_2.ReactNode;
+    // (undocumented)
+    labelClassName?: string;
+    // (undocumented)
+    labelFormatter?: (label: React_2.ReactNode, payload: readonly TooltipEntry[]) => React_2.ReactNode;
+    // (undocumented)
     labelKey?: string;
-}): React_2.JSX.Element | null;
+    // (undocumented)
+    nameKey?: string;
+    // (undocumented)
+    payload?: readonly TooltipEntry[];
+}
 
 export { Line }
 
 export { LineChart }
 
 export { ReferenceLine }
+
+// @public
+export function seriesColor(index: number): string;
 
 // @public (undocumented)
 const THEMES: {
@@ -111,7 +168,7 @@ const THEMES: {
 export function TimeSeriesChart(input: TimeSeriesChartProps): JSX.Element;
 
 // @public (undocumented)
-interface TimeSeriesChartProps {
+export interface TimeSeriesChartProps {
     // (undocumented)
     className?: string;
     color?: string;
@@ -152,6 +209,24 @@ interface TooltipEntry {
     type?: string;
     // (undocumented)
     value?: unknown;
+}
+
+// @public
+export function useChartColors(): string[];
+
+// @public (undocumented)
+interface WidgetFrameProps extends Omit<React_2.ComponentProps<'section'>, 'title'> {
+    actions?: React_2.ReactNode;
+    // (undocumented)
+    contentClassName?: string;
+    // (undocumented)
+    description?: React_2.ReactNode;
+    // (undocumented)
+    footer?: React_2.ReactNode;
+    headingLevel?: 2 | 3 | 4 | 5 | 6;
+    loading?: boolean;
+    // (undocumented)
+    title: React_2.ReactNode;
 }
 
 export { XAxis }

@@ -334,7 +334,7 @@ describe('<AddonRouteHost>', () => {
     const router = renderAt('/addons/flops/broken', registry).router;
 
     expect(screen.getByTestId('contribution-error')).toHaveTextContent(
-      'Page from addon "flops" failed to render.',
+      'Page from flops failed to render.',
     );
 
     await act(() => router.navigate('/addons/flops'));

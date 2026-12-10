@@ -146,7 +146,7 @@ describe('overview widgets of the linked packages', () => {
     await user.click(button);
     const dialog = await screen.findByRole('dialog', { name: 'New application' });
     await user.type(within(dialog).getByLabelText('Name'), 'fresh');
-    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Create application' }));
 
     const created = await waitFor(() => {
       const app = mockStore.data.applications.find((a) => a.application_name === 'fresh');

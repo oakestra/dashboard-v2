@@ -154,7 +154,7 @@ localStorage.setItem('oakestra.example.throw', '1');
 ```
 
 Reload the Overview page. Only the **Crash test** card changes: it shows a short inline message
-("... failed to render. The rest of this page keeps working.") with a **Reload** button and
+("... failed to render. The rest of this page keeps working.") with a **Try again** button and
 collapsed **Error details**. Reload retries the component, which fails again until you remove
 the flag. Remove the flag with
 `localStorage.removeItem('oakestra.example.throw')`.

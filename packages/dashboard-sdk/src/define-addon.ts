@@ -35,13 +35,26 @@ export interface AddonRoute {
    * after it throws, the shell shows the last matched path segment instead.
    */
   crumb?: string | ComponentType<AddonCrumbProps>;
+}
+
+/**
+ * Where the addon keeps its settings. The page itself is one of the addon's `routes`, built with
+ * `SettingsForm` from `@oakestra/ui/form`; declaring it here lets the shell link to it from the
+ * Settings page, the addon manager and the command palette, so people find it without knowing the
+ * addon's own navigation.
+ */
+export interface AddonSettings {
+  /** Path of the settings route, relative to the addon base path, e.g. `settings`. */
+  path: string;
+  /** Name of the entry in lists. Defaults to the addon's `label`. */
+  label?: string;
+  /** One sentence on what can be set there. */
+  description?: string;
   /**
-   * Lets the page use the whole width next to the sidebar instead of the shell's centered column,
-   * for pages that are mostly a canvas, editor or split view. Applies to the route's children
-   * too; the deepest matched route that sets it decides, so a child can set `false` again.
-   * Shells that predate this field ignore it and show the page in the centered column.
+   * Who gets the links. Missing or empty means everyone. This only hides links: put the same
+   * `roles` on the route, which is what keeps a typed URL out.
    */
-  fullWidth?: boolean;
+  roles?: readonly Role[];
 }
 
 export interface AddonDefinition {
@@ -54,6 +67,8 @@ export interface AddonDefinition {
   label?: string;
   routes?: readonly AddonRoute[];
   contributions?: Contributions;
+  /** Shells that predate this field ignore it; the addon's own nav item still leads there. */
+  settings?: AddonSettings;
 }
 
 /**

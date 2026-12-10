@@ -25,18 +25,18 @@ import {
   ItemDescription,
   ItemMedia,
   ItemTitle,
-  PageHeader,
-  Skeleton,
-  QueryErrorAlert,
+  NotFoundState,
+  Page,
+  QueryState,
   plural,
   RowMenu,
   initials,
 } from '@oakestra/ui';
 import { DataList, type DataListSortOption } from '@oakestra/ui/data-table';
 import { useQuery } from '@tanstack/react-query';
-import { BuildingIcon, PencilIcon, PlusIcon, Trash2Icon, UsersIcon } from 'lucide-react';
+import { PencilIcon, PlusIcon, Trash2Icon, UsersIcon } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 
 import {
   useDeleteOrganization,
@@ -116,51 +116,33 @@ export function OrganizationDetailPage() {
   const users = useQuery(usersQuery(api));
   const organization = organizations.data?.find((candidate) => candidate._id === orgId);
 
-  if (organizations.isPending) {
+  if (organizations.isSuccess && organization) {
     return (
-      <div className="space-y-6" data-testid="organization-loading">
-        <div className="space-y-2">
-          <Skeleton className="h-8 w-56" />
-          <Skeleton className="h-4 w-80 max-w-full" />
-        </div>
-        <div className="space-y-2">
-          {Array.from({ length: 4 }, (_, index) => (
-            <Skeleton key={index} className="h-10 w-full" />
-          ))}
-        </div>
-      </div>
-    );
-  }
-  if (organizations.isError) {
-    return (
-      <QueryErrorAlert
-        title="Could not load the organization"
-        error={organizations.error}
-        onRetry={() => void organizations.refetch()}
-      />
-    );
-  }
-  if (!organization) {
-    return (
-      <EmptyState
-        icon={<BuildingIcon />}
-        title="Organization not found"
-        description="It may have been deleted."
-        action={
-          <Button asChild variant="outline">
-            <Link to={addonPath()}>Back to organizations</Link>
-          </Button>
-        }
+      <Members
+        organization={organization}
+        users={users.data ?? []}
+        usersFailed={users.isError}
+        usersLoading={users.isPending}
       />
     );
   }
   return (
-    <Members
-      organization={organization}
-      users={users.data ?? []}
-      usersFailed={users.isError}
-      usersLoading={users.isPending}
-    />
+    <Page title={undefined} fallbackTitle="Organization" pending={organizations.isPending}>
+      <QueryState
+        query={organizations}
+        errorTitle="Could not load the organization"
+        skeleton="list"
+      >
+        {() => (
+          <NotFoundState
+            title="Organization not found"
+            back={{ href: addonPath(), label: 'Back to organizations' }}
+          >
+            It may have been deleted.
+          </NotFoundState>
+        )}
+      </QueryState>
+    </Page>
   );
 }
 
@@ -215,42 +197,41 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
   );
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={organization.name}
-        description={
-          isRoot ? (
-            <span className="flex flex-wrap items-center gap-2">
-              {/* Next to the title would put the badge inside the h1 and into its accessible name. */}
-              <Badge variant="neutral">Default</Badge>
-              Default organization for users who log in without one. It cannot be renamed or
-              deleted.
-            </span>
-          ) : undefined
-        }
-        actions={
-          <>
-            {addButton}
-            {isRoot ? null : (
-              <>
-                <Button variant="outline" onClick={() => setRenaming(true)}>
-                  <PencilIcon aria-hidden />
-                  Rename
-                </Button>
-                <RowMenu label="More actions" size="icon">
-                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
-                    <Trash2Icon aria-hidden />
-                    Delete organization
-                  </DropdownMenuItem>
-                </RowMenu>
-              </>
-            )}
-          </>
-        }
-      />
-      <p className="text-muted-foreground -mt-4 text-sm tabular-nums" data-testid="member-summary">
-        {summary}
-      </p>
+    <Page
+      title={organization.name}
+      meta={
+        <>
+          {isRoot ? <Badge variant="neutral">Default</Badge> : null}
+          <span className="tabular-nums" data-testid="member-summary">
+            {summary}
+          </span>
+        </>
+      }
+      description={
+        isRoot
+          ? 'Default organization for users who log in without one. It cannot be renamed or deleted.'
+          : undefined
+      }
+      actions={
+        <>
+          {addButton}
+          {isRoot ? null : (
+            <>
+              <Button variant="outline" onClick={() => setRenaming(true)}>
+                <PencilIcon aria-hidden />
+                Rename
+              </Button>
+              <RowMenu label="More actions" size="icon">
+                <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+                  <Trash2Icon aria-hidden />
+                  Delete organization
+                </DropdownMenuItem>
+              </RowMenu>
+            </>
+          )}
+        </>
+      }
+    >
       {usersFailed ? (
         <Alert variant="destructive">
           <AlertDescription>
@@ -264,7 +245,7 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
         noun="member"
         data={rows}
         getRowId={(row) => row.user_id}
-        isLoading={usersLoading}
+        loading={usersLoading}
         searchValue={searchValue}
         sortOptions={SORT_OPTIONS}
         searchPlaceholder="Search members"
@@ -300,7 +281,7 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
             icon={<UsersIcon />}
             title="No members"
             description="Add users to give them roles in this organization."
-            action={addButton}
+            actions={addButton}
           />
         }
       />
@@ -310,7 +291,7 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
           title="Rename organization"
           description="Members keep their roles. Users log in with the organization name, so tell them about the new one."
           initialName={organization.name}
-          submitLabel="Rename"
+          submitLabel="Save changes"
           pendingLabel="Saving..."
           mutation={rename}
           onClose={() => setRenaming(false)}
@@ -396,6 +377,6 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
           );
         }}
       />
-    </div>
+    </Page>
   );
 }

@@ -20,10 +20,10 @@ import {
   type IConfigFile,
 } from '@microsoft/api-extractor';
 
-import { publishedPackages, repoRoot } from './packages.ts';
+import { repoRoot, typedPackages } from './packages.ts';
 
 const update = process.argv.includes('--update');
-const packages = publishedPackages();
+const packages = typedPackages();
 
 execFileSync(
   'pnpm',
@@ -43,13 +43,21 @@ const tempRoot = mkdtempSync(join(tmpdir(), 'oakestra-api-report-'));
  * instead, the files a consumer gets. They are reached through the importer's own node_modules
  * symlink and `preserveSymlinks` keeps that path, so the import counts as an external package and
  * the SDK report names `@oakestra/api` instead of inlining its types.
+ *
+ * A package that imports itself by name (`@oakestra/ui/form` takes the root's contexts from
+ * `@oakestra/ui`) has no such symlink in its own node_modules, so that import goes through the
+ * shell's, which depends on every published package.
  */
 function compilerOptionsFor(consumerDir: string) {
+  const linkedFrom = (pkgName: string) =>
+    existsSync(join(consumerDir, 'node_modules', pkgName))
+      ? consumerDir
+      : join(repoRoot, 'apps/shell');
   const paths = Object.fromEntries(
     packages.flatMap((pkg) =>
       pkg.entries.map((entry) => [
         entry.name === 'index' ? pkg.name : `${pkg.name}/${entry.name}`,
-        [join(consumerDir, 'node_modules', pkg.name, entry.types)],
+        [join(linkedFrom(pkg.name), 'node_modules', pkg.name, entry.types)],
       ]),
     ),
   );

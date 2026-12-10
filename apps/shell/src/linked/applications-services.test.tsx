@@ -206,8 +206,9 @@ describe('placement explanation', () => {
     expect(panel).not.toHaveTextContent('No cluster can fit');
 
     await user.click(screen.getByRole('tab', { name: /Instances/ }));
+    // The tab lives in the URL, so the switch lands with the navigation, not with the click.
+    expect(await screen.findByRole('heading', { name: 'No capacity' })).toBeVisible();
     expect(screen.queryByTestId('placement-panel')).not.toBeInTheDocument();
-    expect(await screen.findByText('No capacity', { selector: 'h3, div' })).toBeVisible();
   });
 
   it('keeps the duplicate and retry actions', async () => {
@@ -386,11 +387,39 @@ describe('instance detail page (linked addon)', () => {
 
     renderService(`/applications/${appId}/services/nope/instances/0`);
     expect(await screen.findByText('Service not found')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to the application' })).toHaveAttribute(
+      'href',
+      `/applications/${appId}`,
+    );
   });
 
   it('says so when the instance does not exist', async () => {
     renderService(`${base()}/instances/42`);
     expect(await screen.findByText('Instance not found')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to the service' })).toHaveAttribute(
+      'href',
+      base(),
+    );
+  });
+
+  it('runs service.detail.actions with the service and its application', async () => {
+    const run = vi.fn();
+    const { user } = renderService(base(), {
+      'service.detail.actions': [{ id: 'trace', label: 'Trace requests', run }],
+    });
+    await screen.findByRole('heading', { name: /frontend/ });
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.at(-1)).toHaveTextContent('Trace requests');
+    expect(items.at(-2)).toHaveTextContent('Delete');
+
+    await user.click(screen.getByRole('menuitem', { name: 'Trace requests' }));
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    expect(run.mock.calls[0]?.[0]).toMatchObject({
+      applicationId: frontend().applicationID,
+      serviceId: frontend()._id,
+    });
   });
 
   describe('tabs of remote addons', () => {
@@ -453,7 +482,7 @@ describe('instance detail page (linked addon)', () => {
       await user.click(await screen.findByRole('tab', { name: /Rounds/ }));
 
       const error = await screen.findByTestId('contribution-error');
-      expect(error).toHaveTextContent('Rounds from addon "flops" failed to render.');
+      expect(error).toHaveTextContent('Rounds from Flops failed to render.');
       expect(error).toHaveAttribute('data-source', 'addon:flops');
 
       await user.click(screen.getByRole('tab', { name: 'Overview' }));

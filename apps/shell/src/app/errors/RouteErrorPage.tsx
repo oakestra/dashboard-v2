@@ -1,51 +1,27 @@
-import { Button } from '@oakestra/ui';
-import { LockIcon, RotateCwIcon, SearchXIcon, TriangleAlertIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { isRouteErrorResponse, Link, useRouteError } from 'react-router';
+import { Button, CrashState, ForbiddenState, NotFoundState, PageLink } from '@oakestra/ui';
+import { RotateCwIcon } from 'lucide-react';
+import { isRouteErrorResponse, useRouteError } from 'react-router';
 
 import { describeError } from '../../core/api/errors';
-import { ErrorState } from './ErrorState';
 
-interface Described {
-  title: string;
-  message: string;
-  retry: boolean;
-  icon: ReactNode;
-}
-
-function forbidden(message: string): Described {
-  return { title: 'Access denied', message, retry: false, icon: <LockIcon /> };
-}
-
-function describe(error: unknown): Described {
-  if (isRouteErrorResponse(error)) {
-    const detail = typeof error.data === 'string' && error.data ? error.data : error.statusText;
-    if (error.status === 403) return forbidden(detail || 'You cannot view this page.');
-    if (error.status === 404) {
-      return {
-        title: 'Page not found',
-        message: detail || 'This page does not exist.',
-        retry: false,
-        icon: <SearchXIcon />,
-      };
-    }
-    return {
-      title: 'Something went wrong',
-      message: `${error.status} ${detail}`,
-      retry: true,
-      icon: <TriangleAlertIcon />,
-    };
-  }
-  return {
-    title: 'Something went wrong',
-    message: describeError(error),
-    retry: true,
-    icon: <TriangleAlertIcon />,
-  };
-}
+const START = { href: '/', label: 'Back to start' };
 
 export function RouteErrorPage() {
-  return <ErrorView {...describe(useRouteError())} />;
+  const error = useRouteError();
+  if (isRouteErrorResponse(error)) {
+    const detail = typeof error.data === 'string' && error.data ? error.data : error.statusText;
+    if (error.status === 403)
+      return <ForbiddenPage message={detail || 'You cannot view this page.'} />;
+    if (error.status === 404) {
+      return (
+        <NotFoundState standalone role="alert" data-testid="route-error" back={START}>
+          {detail || 'This page does not exist.'}
+        </NotFoundState>
+      );
+    }
+    return <Crashed message={`${error.status} ${detail}`} />;
+  }
+  return <Crashed message={describeError(error)} />;
 }
 
 /**
@@ -53,32 +29,42 @@ export function RouteErrorPage() {
  * loader: role-restricted addon routes, which the data router never sees.
  */
 export function ForbiddenPage({ message }: { message: string }) {
-  return <ErrorView {...forbidden(message)} />;
-}
-
-function ErrorView({ title, message, retry, icon }: Described) {
   return (
-    <ErrorState
+    <ForbiddenState
+      standalone
       role="alert"
       data-testid="route-error"
-      icon={icon}
-      tone={retry ? 'destructive' : 'neutral'}
-      title={title}
+      actions={
+        <Button asChild>
+          <PageLink href={START.href}>{START.label}</PageLink>
+        </Button>
+      }
+    >
+      {message}
+    </ForbiddenState>
+  );
+}
+
+function Crashed({ message }: { message: string }) {
+  return (
+    <CrashState
+      standalone
+      data-testid="route-error"
+      title="Something went wrong"
       actions={
         <>
-          {retry ? (
-            <Button size="sm" onClick={() => window.location.reload()}>
-              <RotateCwIcon aria-hidden />
-              Reload
-            </Button>
-          ) : null}
-          <Button asChild size="sm" variant={retry ? 'outline' : 'default'}>
-            <Link to="/">Back to home</Link>
+          {/* A loader or render error: only loading the page again runs it once more. */}
+          <Button onClick={() => window.location.reload()}>
+            <RotateCwIcon aria-hidden />
+            Reload page
+          </Button>
+          <Button asChild variant="outline">
+            <PageLink href={START.href}>{START.label}</PageLink>
           </Button>
         </>
       }
     >
-      <p>{message}</p>
-    </ErrorState>
+      {message}
+    </CrashState>
   );
 }

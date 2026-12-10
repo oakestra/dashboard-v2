@@ -1,9 +1,12 @@
-import { PageHeader, SectionCard } from '@oakestra/ui';
+import { Page, SectionCard } from '@oakestra/ui';
 
 export function MethodologyPage() {
   return (
-    <div className="co:space-y-6">
-      <PageHeader title="Methodology" description="How the numbers on these pages are made." />
+    <Page
+      width="readable"
+      title="Methodology"
+      description="How the numbers on these pages are made."
+    >
       <SectionCard title="These are estimates">
         <div className="co:space-y-3 co:text-sm">
           <p>
@@ -30,6 +33,6 @@ export function MethodologyPage() {
           </p>
         </div>
       </SectionCard>
-    </div>
+    </Page>
   );
 }

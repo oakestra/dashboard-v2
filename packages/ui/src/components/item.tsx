@@ -45,13 +45,17 @@ const itemVariants = cva(
   },
 );
 
+interface ItemProps extends React.ComponentProps<'div'>, VariantProps<typeof itemVariants> {
+  asChild?: boolean;
+}
+
 function Item({
   className,
   variant = 'default',
   size = 'default',
   asChild = false,
   ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof itemVariants> & { asChild?: boolean }) {
+}: ItemProps) {
   const Comp = asChild ? Slot.Root : 'div';
   return (
     <Comp
@@ -78,11 +82,10 @@ const itemMediaVariants = cva(
   },
 );
 
-function ItemMedia({
-  className,
-  variant = 'default',
-  ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof itemMediaVariants>) {
+interface ItemMediaProps
+  extends React.ComponentProps<'div'>, VariantProps<typeof itemMediaVariants> {}
+
+function ItemMedia({ className, variant = 'default', ...props }: ItemMediaProps) {
   return (
     <div
       data-slot="item-media"
@@ -172,3 +175,4 @@ export {
   ItemHeader,
   ItemFooter,
 };
+export type { ItemProps, ItemMediaProps };

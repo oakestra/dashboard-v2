@@ -3,10 +3,11 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-  PageHeader,
-  SectionCard,
+  LinkList,
+  LinkListItem,
+  Page,
+  PageSection,
 } from '@oakestra/ui';
-import { ExternalLinkIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 
@@ -28,37 +29,25 @@ export function HelpPage() {
   }, [linkedId]);
 
   return (
-    <div className="space-y-5">
-      <PageHeader title="Help" />
-
-      <SectionCard title="Get in touch" description={CONTACT_TEXT} flush>
-        <ul className="divide-y border-t">
+    <Page title="Help" width="readable">
+      <PageSection title="Get in touch" description={CONTACT_TEXT}>
+        <LinkList>
           {HELP_LINKS.map((link) => (
-            <li key={link.id}>
-              <a
-                href={link.href}
-                target="_blank"
-                rel="noreferrer"
-                className="group hover:bg-muted/60 focus-visible:bg-muted/60 flex items-center gap-3 px-4 py-2 outline-none"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{link.label}</span>
-                  <span className="text-muted-foreground block text-xs">{link.description}</span>
-                </span>
-                <ExternalLinkIcon
-                  aria-hidden
-                  className="text-muted-foreground/60 group-hover:text-foreground size-4 shrink-0"
-                />
-              </a>
-            </li>
+            <LinkListItem
+              key={link.id}
+              href={link.href}
+              title={link.label}
+              description={link.description}
+              external
+            />
           ))}
-        </ul>
-      </SectionCard>
+        </LinkList>
+      </PageSection>
 
-      <SectionCard title="Frequently asked questions" flush>
+      <PageSection title="Frequently asked questions">
         <Accordion
           type="single"
-          className="border-t"
+          className="overflow-hidden rounded-lg border"
           collapsible
           value={open}
           onValueChange={(value) => setChosen({ hash, value })}
@@ -77,7 +66,7 @@ export function HelpPage() {
             </AccordionItem>
           ))}
         </Accordion>
-      </SectionCard>
-    </div>
+      </PageSection>
+    </Page>
   );
 }

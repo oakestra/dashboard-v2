@@ -34,7 +34,7 @@ export function ApplicationTab({ applicationId }: ApplicationContext) {
     <SectionCard
       title={project.name}
       description={project.description}
-      action={
+      actions={
         <StatusBadge tone={STATUS_TONE[project.status]}>{STATUS_LABEL[project.status]}</StatusBadge>
       }
     >

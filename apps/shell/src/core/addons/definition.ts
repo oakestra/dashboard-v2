@@ -117,6 +117,16 @@ const commandAction = contributionBase
   })
   .refine(hasOneTarget, oneTarget);
 
+const detailAction = contributionBase
+  .extend({
+    label: z.string().min(1),
+    icon: reactComponent.optional(),
+    destructive: z.boolean().optional(),
+    path: commandPath.optional(),
+    run: callable.optional(),
+  })
+  .refine(hasOneTarget, oneTarget);
+
 const commandSource = contributionBase.extend({
   label: z.string().min(1),
   minQueryLength: z.number().int().min(1).optional(),
@@ -131,6 +141,9 @@ const pointSchemas = {
   'cluster.widgets': widget,
   'command.actions': commandAction,
   'command.sources': commandSource,
+  'application.detail.actions': detailAction,
+  'service.detail.actions': detailAction,
+  'cluster.detail.actions': detailAction,
 } satisfies Record<ExtensionPointId, z.ZodType>;
 
 const contributionsSchema = z.object(
@@ -154,15 +167,23 @@ const routeSchema: z.ZodType<AddonRoute> = z.lazy(() =>
     roles: z.array(z.string()).optional(),
     // A label, or a component that renders one from the route params (e.g. a fetched name).
     crumb: z.union([z.string().min(1), crumbComponent]).optional(),
-    fullWidth: z.boolean().optional(),
   }),
 );
+
+const settingsSchema = z.object({
+  // The shell builds links from it, so it gets the same limits as a command's path.
+  path: commandPath,
+  label: z.string().min(1).optional(),
+  description: z.string().optional(),
+  roles: z.array(z.string()).optional(),
+});
 
 const definitionSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1).optional(),
   routes: z.array(routeSchema).optional(),
   contributions: contributionsSchema.optional(),
+  settings: settingsSchema.optional(),
 });
 
 export class AddonDefinitionError extends Error {

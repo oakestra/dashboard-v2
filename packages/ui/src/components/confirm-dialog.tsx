@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './alert-dialog';
+import { Alert, AlertDescription } from './alert';
 import { Button } from './button';
 
 interface ConfirmDialogProps {
@@ -21,6 +22,13 @@ interface ConfirmDialogProps {
   destructive?: boolean;
   /** Disables both buttons and keeps the dialog open while the action runs. */
   pending?: boolean;
+  /** Label of the confirm button while `pending`, such as "Deleting...". */
+  pendingLabel?: string;
+  /**
+   * Why the action failed. For callers that keep the dialog open on failure so the user can read
+   * the reason and retry, instead of closing it and toasting.
+   */
+  error?: React.ReactNode;
   onConfirm: () => void;
 }
 
@@ -33,6 +41,8 @@ function ConfirmDialog({
   cancelLabel = 'Cancel',
   destructive = false,
   pending = false,
+  pendingLabel = 'Working...',
+  error,
   onConfirm,
 }: ConfirmDialogProps) {
   return (
@@ -48,6 +58,11 @@ function ConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}
         </AlertDialogHeader>
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           {/* A plain Button, not AlertDialogAction: the latter closes the dialog on click, but the
@@ -57,7 +72,7 @@ function ConfirmDialog({
             disabled={pending}
             onClick={onConfirm}
           >
-            {pending ? 'Working...' : confirmLabel}
+            {pending ? pendingLabel : confirmLabel}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

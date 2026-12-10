@@ -1,6 +1,6 @@
-import { PageHeader, StatusDot, cn } from '@oakestra/ui';
+import { Page, StatusDot, TabNav, TabNavLink } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
-import { NavLink, Outlet } from 'react-router';
+import { Outlet } from 'react-router';
 
 import { useAddonsAdminApi } from '../../../core/addons/addons-admin';
 import { installedAddonsQuery, marketplaceAddonsQuery } from '../api/queries';
@@ -31,39 +31,30 @@ export function AddonManagerLayout() {
   useInstallOutcomeToasts(installed.data);
   useReviewOutcomes();
 
+  const tabs = (
+    <TabNav aria-label="Addon sections">
+      {TABS.map((tab) => (
+        <TabNavLink key={tab.to} href={tab.to}>
+          {tab.label}
+          {counts[tab.to] !== undefined ? (
+            <span className="text-muted-foreground text-xs font-normal tabular-nums">
+              {counts[tab.to]}
+            </span>
+          ) : null}
+          {tab.to === INSTALLED_PATH && hasProblem ? (
+            <span className="inline-flex align-middle">
+              <StatusDot tone="warning" />
+              <span className="sr-only">Some addons need attention</span>
+            </span>
+          ) : null}
+        </TabNavLink>
+      ))}
+    </TabNav>
+  );
+
   return (
-    <div className="space-y-4">
-      <PageHeader title="Addons" />
-      <nav aria-label="Addon sections" className="flex gap-1 border-b">
-        {TABS.map((tab) => (
-          <NavLink
-            key={tab.to}
-            to={tab.to}
-            className={({ isActive }) =>
-              cn(
-                '-mb-px border-b-2 px-3 py-1.5 text-sm font-medium',
-                isActive
-                  ? 'border-primary text-foreground'
-                  : 'text-muted-foreground hover:text-foreground border-transparent',
-              )
-            }
-          >
-            {tab.label}
-            {counts[tab.to] !== undefined ? (
-              <span className="text-muted-foreground ml-1.5 text-xs font-normal tabular-nums">
-                {counts[tab.to]}
-              </span>
-            ) : null}
-            {tab.to === INSTALLED_PATH && hasProblem ? (
-              <span className="ml-1.5 inline-flex align-middle">
-                <StatusDot tone="warning" />
-                <span className="sr-only">Some addons need attention</span>
-              </span>
-            ) : null}
-          </NavLink>
-        ))}
-      </nav>
+    <Page title="Addons" tabs={tabs}>
       <Outlet />
-    </div>
+    </Page>
   );
 }

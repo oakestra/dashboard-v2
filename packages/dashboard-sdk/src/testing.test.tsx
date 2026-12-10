@@ -3,6 +3,8 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import { Link, useLocation, useMatches, useParams } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { useContributions } from './contributions';
+
 import {
   addonQueryKey,
   useAddonBasePath,
@@ -84,6 +86,27 @@ describe('renderInHost', () => {
     );
     screen.getByText('next').click();
     return waitFor(() => expect(screen.getByText(/\/addons\/test-addon\/next$/)).toBeTruthy());
+  });
+});
+
+describe('contributions in a test host', () => {
+  function Actions() {
+    const entries = useContributions('command.actions');
+    return <p>{entries.map((entry) => entry.item.label).join(', ')}</p>;
+  }
+
+  it('serves data points to useContributions, with roles and order applied', () => {
+    renderInHost(<Actions />, {
+      user: { username: 'alice', roles: ['Application_Provider'] },
+      contributions: {
+        'command.actions': [
+          { id: 'b', label: 'Second', path: 'b', order: 2 },
+          { id: 'admin', label: 'Admins only', path: 'x', roles: ['Admin'] },
+          { id: 'a', label: 'First', path: 'a', order: 1 },
+        ],
+      },
+    });
+    expect(screen.getByText('First, Second')).toBeTruthy();
   });
 });
 

@@ -1,0 +1,54 @@
+// Subpath entry for the React Hook Form layer, separate from the root so the root stays usable
+// without a form library. Everything stateful it needs from the root (section registry, leave
+// guard, heading levels) is imported through `@oakestra/ui` by package name, never by a relative
+// path: the root is its own shared module, and a second copy of its contexts would not see the
+// providers the page rendered.
+export {
+  countDirty,
+  countErrors,
+  focusFirstInvalid,
+  useSchemaForm,
+  type SchemaForm,
+  type SchemaFormOptions,
+} from './form/schema-form';
+export {
+  Form,
+  FormDialog,
+  FormSaveBar,
+  FormServerAlert,
+  SettingsForm,
+  type FieldLayout,
+  type FormDialogProps,
+  type FormProps,
+  type FormSaveBarProps,
+  type FormServerAlertProps,
+  type SettingsFormProps,
+} from './form/form';
+export {
+  CheckboxField,
+  CheckboxGroupField,
+  ChoiceField,
+  ListField,
+  NumberField,
+  PasswordField,
+  SecretField,
+  SegmentedField,
+  SelectField,
+  SliderField,
+  SwitchField,
+  TextField,
+  TextareaField,
+  type BoundFieldProps,
+  type CheckboxGroupFieldProps,
+  type ChoiceFieldProps,
+  type FieldOption,
+  type ListFieldProps,
+  type NumberFieldProps,
+  type PasswordFieldProps,
+  type SecretFieldProps,
+  type SegmentedFieldProps,
+  type SelectFieldProps,
+  type SliderFieldProps,
+  type TextFieldProps,
+  type TextareaFieldProps,
+} from './form/fields';

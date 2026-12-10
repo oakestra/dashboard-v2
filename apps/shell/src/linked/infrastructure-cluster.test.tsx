@@ -1,6 +1,6 @@
 import type { Contributions } from '@oakestra/dashboard-sdk';
-import { act, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 import { linkedAddons } from '../app/modules';
 import { addonSource } from '../core/addons/ui-addons';
@@ -99,6 +99,41 @@ describe('infrastructure cluster page (linked addon)', () => {
 
     expect(await screen.findByText('Probe widget')).toBeVisible();
     expect(await screen.findByText(`widget for ${cluster._id}`)).toBeVisible();
+  });
+
+  it('has a menu only for contributed cluster.detail.actions', async () => {
+    const cluster = activeCluster();
+    const { services, user, router } = renderApp({
+      linked: linkedAddons,
+      route: `/infrastructure/clusters/${cluster._id}`,
+    });
+    await screen.findByRole('heading', { name: cluster.cluster_name });
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+
+    const run = vi.fn((ctx: { clusterId: string; navigate: (path: string) => void }) =>
+      ctx.navigate(`/addons/flops/clusters/${ctx.clusterId}`),
+    );
+    act(() =>
+      services.contributions
+        .getState()
+        .register(
+          addonSource(
+            { name: 'flops', version: '1.2.0', basePath: '/addons/flops', origin: 'manager' },
+            'Flops',
+          ),
+          { 'cluster.detail.actions': [{ id: 'drain', label: 'Drain', destructive: true, run }] },
+        ),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'More actions' }));
+    const drain = await screen.findByRole('menuitem', { name: /Drain/ });
+    expect(drain).toHaveAttribute('data-variant', 'destructive');
+    expect(drain).toHaveTextContent('DrainFlopsv1.2.0');
+    await user.click(drain);
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/addons/flops/clusters/${cluster._id}`),
+    );
   });
 
   it('marks cluster widgets of remote addons, not those of first-party packages', async () => {

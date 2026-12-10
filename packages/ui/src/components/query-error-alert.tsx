@@ -41,3 +41,4 @@ export function QueryErrorAlert({
     </Alert>
   );
 }
+export type { QueryErrorAlertProps };

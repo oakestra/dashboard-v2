@@ -78,3 +78,4 @@ export function JsonViewer({
     </Collapsible>
   );
 }
+export type { JsonViewerProps };

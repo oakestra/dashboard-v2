@@ -51,9 +51,9 @@ export interface DataListProps<TData extends object> {
     globalFilter?: string;
     // (undocumented)
     hideSearch?: boolean;
-    isLoading?: boolean;
     label: string;
     layout?: 'list' | 'grid';
+    loading?: boolean;
     // (undocumented)
     loadingItems?: number;
     noResultsState?: React_2.ReactNode;
@@ -143,8 +143,8 @@ export interface DataTableProps<TData extends object> {
     initialPageSize?: number;
     // (undocumented)
     initialSorting?: SortingState;
-    isLoading?: boolean;
     label: string;
+    loading?: boolean;
     // (undocumented)
     loadingRows?: number;
     noResultsState?: React_2.ReactNode;

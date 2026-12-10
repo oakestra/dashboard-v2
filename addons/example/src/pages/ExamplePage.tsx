@@ -33,6 +33,7 @@ export function ExamplePage() {
           this color, so it only renders correctly if the addon's own CSS was loaded. */}
       <div
         data-testid="example-banner"
+        // oakestra-style-ignore default-palette
         className="ex:rounded-md ex:border-l-4 ex:border-fuchsia-600 ex:bg-fuchsia-50 ex:px-4 ex:py-2 ex:text-sm ex:text-fuchsia-900"
       >
         Example addon page, rendered by a remote loaded at runtime.

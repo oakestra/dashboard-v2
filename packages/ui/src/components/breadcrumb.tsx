@@ -30,13 +30,11 @@ function BreadcrumbItem({ className, ...props }: React.ComponentProps<'li'>) {
   );
 }
 
-function BreadcrumbLink({
-  asChild,
-  className,
-  ...props
-}: React.ComponentProps<'a'> & {
+interface BreadcrumbLinkProps extends React.ComponentProps<'a'> {
   asChild?: boolean;
-}) {
+}
+
+function BreadcrumbLink({ asChild, className, ...props }: BreadcrumbLinkProps) {
   const Comp = asChild ? Slot.Root : 'a';
 
   return (
@@ -99,3 +97,4 @@ export {
   BreadcrumbSeparator,
   BreadcrumbEllipsis,
 };
+export type { BreadcrumbLinkProps };

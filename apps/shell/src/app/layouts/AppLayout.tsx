@@ -7,15 +7,13 @@ import {
   SidebarInset,
   SidebarProvider,
   SidebarRail,
+  PageSkeleton,
   SidebarTrigger,
   cn,
 } from '@oakestra/ui';
-import { useCurrentUser } from '@oakestra/dashboard-sdk';
+import { useCurrentUser, usePreference } from '@oakestra/dashboard-sdk';
 import { lazy, Suspense } from 'react';
-import { Link, Outlet, useMatches } from 'react-router';
-
-import { isAddonPageMatch, useAddonFullWidth } from '../../core/addons/addon-crumbs';
-import { pageFullWidth, type RouteHandle } from '../../core/router/route-handle';
+import { Link, Outlet } from 'react-router';
 
 import { OakestraLogo } from '../../components/OakestraLogo';
 import { AddonIssuesNotice } from './AddonIssuesNotice';
@@ -23,6 +21,7 @@ import { AppNav, AppNavFooter } from './AppNav';
 import { Breadcrumbs } from './Breadcrumbs';
 import { CommandPalette } from './CommandPalette';
 import { OrganizationBadge } from './OrganizationBadge';
+import { ShellPageChrome } from './ShellPageChrome';
 import { usePageScroll } from './use-page-scroll';
 import { UserMenu } from './UserMenu';
 
@@ -33,28 +32,20 @@ const DemoBar =
     ? lazy(() => import('../../demo/DemoBar').then((m) => ({ default: m.DemoBar })))
     : null;
 
-/** Whether the current page asked for the full width, with an addon page's own routes included. */
-function useFullWidth(): boolean {
-  const matches = useMatches();
-  const addonMatch = matches.find(isAddonPageMatch);
-  const addonValues = useAddonFullWidth(addonMatch);
-  return pageFullWidth(
-    matches.flatMap((match) =>
-      match === addonMatch ? addonValues : [(match.handle as RouteHandle | undefined)?.fullWidth],
-    ),
-  );
-}
-
 export function AppLayout() {
   // requireAuth guarantees a user when the layout mounts. When the session ends, the page is
   // unmounted right away instead of re-rendering without a user until the redirect to /login
   // lands, so pages below can rely on useCurrentUser() being set.
   const signedIn = useCurrentUser() !== null;
-  const fullWidth = useFullWidth();
   const panel = usePageScroll();
+  // Controlled so the choice survives a reload: SidebarProvider only writes a cookie, which nothing
+  // reads back without server rendering.
+  const [sidebarOpen, setSidebarOpen] = usePreference('sidebar.open', true, {
+    isValid: (value): value is boolean => typeof value === 'boolean',
+  });
 
   return (
-    <SidebarProvider>
+    <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen}>
       {/* The sidebar is about ten tab stops long, a keyboard user should not walk it on every page. */}
       <a
         href="#page-content"
@@ -99,7 +90,10 @@ export function AppLayout() {
             <DemoBar />
           </Suspense>
         ) : null}
-        <header className="bg-background/85 sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b px-4 backdrop-blur md:px-6">
+        {/* z-20: rows put their controls on z-10 above the stretched link (stretchedLinkClassName), and
+            the page column below isolates its stacking context, so nothing in a page can paint
+            over this header while scrolling. */}
+        <header className="bg-background/85 h-app-header sticky top-0 z-20 flex shrink-0 items-center gap-2 border-b px-4 backdrop-blur md:px-6">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
           <Breadcrumbs />
@@ -108,20 +102,27 @@ export function AppLayout() {
             <OrganizationBadge />
           </div>
         </header>
-        {/* SidebarInset already is the <main> landmark. Pages share one gutter, and one width
-            unless a route asks for all of it (`fullWidth`). */}
+        {/* SidebarInset already is the <main> landmark. Pages share one gutter. `Page` caps its own
+            width (`width="full"` escapes the cap), so this column has none; whatever is not a
+            `Page` (a page of an older addon, the addon notice) is held to the same column by the
+            variant below. */}
         <div
           id="page-content"
           tabIndex={-1}
           data-testid="page-content"
-          data-width={fullWidth ? 'full' : 'default'}
           className={cn(
-            'mx-auto w-full min-w-0 flex-1 px-4 py-6 outline-none md:px-8 md:py-8',
-            !fullWidth && 'max-w-7xl',
+            // The gutters are variables so page parts can reach the panel edge or stick below the
+            // header (`--oak-gutter-x`, `--oak-header-height`) without repeating numbers.
+            'isolate mx-auto flex w-full min-w-0 flex-1 flex-col px-(--oak-gutter-x) py-(--oak-gutter-y) outline-none',
+            '[&>:not([data-slot=page])]:mx-auto [&>:not([data-slot=page])]:w-full [&>:not([data-slot=page])]:max-w-page',
           )}
         >
-          <AddonIssuesNotice />
-          <Suspense fallback={null}>{signedIn ? <Outlet /> : null}</Suspense>
+          <ShellPageChrome>
+            <AddonIssuesNotice />
+            {/* A skeleton of a page instead of nothing: the chunk of a lazy route takes a moment,
+                and an empty panel reads as broken. */}
+            <Suspense fallback={<PageSkeleton />}>{signedIn ? <Outlet /> : null}</Suspense>
+          </ShellPageChrome>
         </div>
       </SidebarInset>
     </SidebarProvider>

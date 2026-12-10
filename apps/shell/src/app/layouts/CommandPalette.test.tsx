@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { authModule } from '../../features/auth';
+import { setEntry } from '../../core/addons/addon-registry';
 import { addonSource } from '../../core/addons/ui-addons';
 import type { CoreModule } from '../../core/modules';
 import { notify } from '../../core/notify/notify';
@@ -382,6 +383,42 @@ describe('<CommandPalette>', () => {
     await user.click(action);
     await waitFor(() => expect(addonRun).toHaveBeenCalledOnce());
     expect(addonRun.mock.calls[0]?.[0].addon?.path('x')).toBe('/addons/flops/x');
+  });
+
+  it('finds the settings of an addon and opens them', async () => {
+    const { user, services, router } = renderPalette();
+    await screen.findByRole('heading', { name: 'Other page' });
+    act(() => {
+      setEntry(services.addons, {
+        name: 'flops',
+        version: '3.0.0',
+        sdk: '^0.1.0',
+        entry: 'http://x/mf-manifest.json',
+        origin: 'manager',
+        basePath: '/addons/flops',
+        state: 'loaded',
+        definition: { id: 'flops', label: 'FLOps', settings: { path: 'settings' } },
+      });
+      setEntry(services.addons, {
+        name: 'carbon',
+        version: '1.0.0',
+        sdk: '^0.1.0',
+        entry: 'http://x/mf-manifest.json',
+        origin: 'manager',
+        basePath: '/addons/carbon',
+        state: 'loaded',
+        definition: { id: 'carbon', settings: { path: 'settings', label: 'Carbon Settings' } },
+      });
+    });
+
+    await openPalette();
+    await user.type(await paletteInput(), 'settings');
+    expect(await option(/^Carbon Settings(?! settings)/)).toBeVisible();
+    const entry = await option(/FLOps settings/);
+    expect(within(entry).getByText('FLOps')).toBeVisible();
+
+    await user.click(entry);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/addons/flops/settings'));
   });
 
   it('survives an addon icon that throws', async () => {

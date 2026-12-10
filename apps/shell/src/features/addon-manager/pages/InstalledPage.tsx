@@ -10,6 +10,7 @@ import {
   ItemDescription,
   ItemTitle,
   QueryErrorAlert,
+  Stack,
   plural,
   stretchedLinkClassName,
 } from '@oakestra/ui';
@@ -209,7 +210,7 @@ export function InstalledPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <Stack gap="lg">
       {installed.isError ? (
         <QueryErrorAlert
           data-testid="installed-error"
@@ -230,7 +231,7 @@ export function InstalledPage() {
           noun="addon"
           data={addons}
           getRowId={(addon) => addon._id}
-          isLoading={installed.isPending}
+          loading={installed.isPending}
           searchValue={searchValue}
           sortOptions={SORT_OPTIONS}
           searchPlaceholder="Search installed addons"
@@ -250,7 +251,7 @@ export function InstalledPage() {
               icon={<PuzzleIcon />}
               title="No addons installed"
               description="Browse the marketplace to install your first addon."
-              action={
+              actions={
                 <Button asChild>
                   <Link to={MARKETPLACE_PATH}>
                     <StoreIcon aria-hidden />
@@ -285,6 +286,6 @@ export function InstalledPage() {
         pending={disable.isPending || remove.isPending}
         onConfirm={confirm}
       />
-    </div>
+    </Stack>
   );
 }

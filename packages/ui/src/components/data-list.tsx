@@ -43,7 +43,7 @@ interface DataListProps<TData extends object> {
   /** Offers a sort picker. Keep it stable like `searchValue`. Without it, `data` order is kept. */
   sortOptions?: readonly DataListSortOption<TData>[];
   /** Renders skeletons instead of data; use for the first load (`query.isPending`). */
-  isLoading?: boolean;
+  loading?: boolean;
   loadingItems?: number;
   /** Shown when `data` is empty. */
   emptyState?: React.ReactNode;
@@ -88,7 +88,7 @@ function DataList<TData extends object>({
   layout = 'list',
   searchValue = noSearch,
   sortOptions = noSortOptions,
-  isLoading = false,
+  loading = false,
   loadingItems,
   emptyState,
   noResultsState,
@@ -148,7 +148,7 @@ function DataList<TData extends object>({
   const total = data?.length ?? 0;
   const { pageCount, searchText, onSearchTextChange } = useCollectionPaging({
     filteredCount,
-    isLoading,
+    loading,
     globalFilter,
     setGlobalFilter,
     pagination,
@@ -161,7 +161,7 @@ function DataList<TData extends object>({
     : 'divide-y overflow-hidden rounded-lg border bg-card shadow-xs';
 
   let body: React.ReactNode;
-  if (isLoading) {
+  if (loading) {
     body = (
       <div aria-hidden className={collectionClassName}>
         {Array.from({ length: loadingItems ?? (grid ? 6 : 5) }, (_, index) => (
@@ -201,7 +201,7 @@ function DataList<TData extends object>({
   }
 
   // Nothing to search or sort yet. While loading the controls stay, so the page does not jump.
-  const nothingYet = !isLoading && total === 0;
+  const nothingYet = !loading && total === 0;
   const showSearch = !hideSearch && !nothingYet;
   const showSort = sortOptions.length > 1 && !nothingYet;
   return (
@@ -238,7 +238,7 @@ function DataList<TData extends object>({
 
       {body}
 
-      {isLoading ? null : (
+      {loading ? null : (
         <CollectionFooter
           noun={noun}
           total={total}

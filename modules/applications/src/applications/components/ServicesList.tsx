@@ -121,14 +121,14 @@ interface ServicesListProps {
   /** Services in a different namespace than their application show it under the name. */
   applicationNamespace: string;
   services: readonly Service[] | undefined;
-  isLoading: boolean;
+  loading: boolean;
 }
 
 export function ServicesList({
   applicationId,
   applicationNamespace,
   services,
-  isLoading,
+  loading,
 }: ServicesListProps) {
   const addonPath = useAddonPath();
   const deploy = useDeployInstance();
@@ -141,7 +141,7 @@ export function ServicesList({
         label="Services"
         noun="service"
         data={services}
-        isLoading={isLoading}
+        loading={loading}
         getRowId={(row) => row._id}
         searchValue={searchValue}
         sortOptions={SORT_OPTIONS}
@@ -177,7 +177,7 @@ export function ServicesList({
             icon={<ServerIcon />}
             title="No services yet"
             description="Add a service to describe what this application runs."
-            action={
+            actions={
               <Button asChild>
                 <Link to={addonPath(applicationId, 'services', 'new')}>New service</Link>
               </Button>

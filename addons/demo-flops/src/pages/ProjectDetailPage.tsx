@@ -1,6 +1,7 @@
 import { useAddonPath, useNotify, type AddonCrumbProps } from '@oakestra/dashboard-sdk';
 import {
   Button,
+  CardGrid,
   EmptyState,
   Item,
   ItemActions,
@@ -8,8 +9,10 @@ import {
   ItemDescription,
   ItemGroup,
   ItemTitle,
-  PageHeader,
+  NotFoundState,
+  Page,
   Progress,
+  QueryState,
   SectionCard,
   StatCard,
   StatGroup,
@@ -19,8 +22,8 @@ import {
 } from '@oakestra/ui';
 import { TimeSeriesChart } from '@oakestra/ui/chart';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeftIcon, BrainCircuitIcon, PlayIcon } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { BrainCircuitIcon, PlayIcon } from 'lucide-react';
+import { useParams } from 'react-router';
 
 import { latestMetric, type FlProject } from '../data';
 import { projectsQuery } from '../queries';
@@ -34,31 +37,59 @@ export function ProjectCrumb({ params }: AddonCrumbProps) {
 
 export function ProjectDetailPage() {
   const { projectId } = useParams();
-  const projects = useQuery(projectsQuery());
   const addonPath = useAddonPath();
-  const project = projects.data?.find((candidate) => candidate.id === projectId);
+  const notify = useNotify();
+  // `null` for an id that is not in the list: the query succeeded, the project does not exist.
+  const query = useQuery({
+    ...projectsQuery(),
+    select: (projects) => projects.find((candidate) => candidate.id === projectId) ?? null,
+  });
+  const project = query.data;
 
-  if (projects.isPending) return <p className="fl:text-muted-foreground fl:text-sm">Loading...</p>;
-  if (!project) {
-    return (
-      <EmptyState
-        icon={<BrainCircuitIcon />}
-        title="Project not found"
-        description={`There is no federated learning project "${projectId ?? ''}".`}
-        action={
-          <Button asChild variant="outline">
-            <Link to={addonPath()}>Back to projects</Link>
+  return (
+    <Page
+      title={project?.name}
+      fallbackTitle="Project"
+      pending={query.isPending}
+      description={project?.description}
+      meta={
+        project ? (
+          <StatusBadge tone={STATUS_TONE[project.status]} pulse={project.status === 'running'}>
+            {STATUS_LABEL[project.status]}
+          </StatusBadge>
+        ) : null
+      }
+      actions={
+        project ? (
+          <Button
+            disabled={project.status !== 'running'}
+            onClick={() => notify.success(`Round ${project.roundsDone + 1} requested`)}
+          >
+            <PlayIcon />
+            Start new round
           </Button>
+        ) : null
+      }
+    >
+      <QueryState query={query} errorTitle="Could not load the project">
+        {(found) =>
+          found ? (
+            <ProjectDetail project={found} />
+          ) : (
+            <NotFoundState
+              title="Project not found"
+              back={{ href: addonPath(), label: 'Back to projects' }}
+            >
+              There is no federated learning project "{projectId ?? ''}".
+            </NotFoundState>
+          )
         }
-      />
-    );
-  }
-  return <ProjectDetail project={project} />;
+      </QueryState>
+    </Page>
+  );
 }
 
 function ProjectDetail({ project }: { project: FlProject }) {
-  const addonPath = useAddonPath();
-  const notify = useNotify();
   const latest = latestMetric(project);
   const accuracy = project.metrics.map((metric) => ({
     timestamp: metric.timestamp,
@@ -70,31 +101,7 @@ function ProjectDetail({ project }: { project: FlProject }) {
   }));
 
   return (
-    <div className="fl:space-y-5">
-      <PageHeader
-        title={project.name}
-        description={project.description}
-        actions={
-          <>
-            <StatusBadge tone={STATUS_TONE[project.status]} pulse={project.status === 'running'}>
-              {STATUS_LABEL[project.status]}
-            </StatusBadge>
-            <Button
-              disabled={project.status !== 'running'}
-              onClick={() => notify.success(`Round ${project.roundsDone + 1} requested`)}
-            >
-              <PlayIcon />
-              Start new round
-            </Button>
-            <Button asChild variant="outline">
-              <Link to={addonPath()}>
-                <ArrowLeftIcon />
-                Projects
-              </Link>
-            </Button>
-          </>
-        }
-      />
+    <>
       <StatGroup>
         <StatCard
           label="Rounds"
@@ -118,7 +125,7 @@ function ProjectDetail({ project }: { project: FlProject }) {
         aria-label="Round progress"
       />
       {project.metrics.length > 0 ? (
-        <div className="fl:grid fl:gap-4 fl:lg:grid-cols-2">
+        <CardGrid columns={2}>
           <SectionCard title="Accuracy per round">
             <TimeSeriesChart title="Accuracy" unit="percent" data={accuracy} />
           </SectionCard>
@@ -130,7 +137,7 @@ function ProjectDetail({ project }: { project: FlProject }) {
               variant="line"
             />
           </SectionCard>
-        </div>
+        </CardGrid>
       ) : (
         <EmptyState
           icon={<BrainCircuitIcon />}
@@ -159,6 +166,6 @@ function ProjectDetail({ project }: { project: FlProject }) {
           ))}
         </ItemGroup>
       </SectionCard>
-    </div>
+    </>
   );
 }

@@ -76,7 +76,7 @@ export function MemberDialog({
                 : 'Every user already belongs to this organization.'
             }
             className="py-6"
-            action={
+            actions={
               usersEnabled ? (
                 <Button asChild variant="outline" onClick={onClose}>
                   <Link to="/users">Create a user</Link>

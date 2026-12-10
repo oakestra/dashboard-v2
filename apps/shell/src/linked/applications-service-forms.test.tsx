@@ -1,6 +1,6 @@
 import type { SlaV2 } from '@oakestra/api';
 import { platformQueryKeys } from '@oakestra/dashboard-sdk';
-import { http } from '@oakestra/mocks';
+import { http, HttpResponse } from '@oakestra/mocks';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -89,12 +89,15 @@ describe('new service page', () => {
     const { user } = renderNew();
     await user.type(await screen.findByLabelText('Service name'), 'edge');
     await user.type(screen.getByLabelText('Image or code URL'), 'nginx');
-    await user.click(screen.getByRole('button', { name: 'Toggle Constraints' }));
+    await user.click(screen.getByRole('button', { name: /^Constraints/ }));
     await user.click(screen.getByRole('button', { name: 'Add constraint' }));
     await user.click(await screen.findByRole('menuitem', { name: /Latency/ }));
 
     await user.click(screen.getByRole('button', { name: 'Create service' }));
     expect(await screen.findByText('Enter an area, for example munich-1')).toBeVisible();
+    // The form moves focus to the first invalid field a frame later; typing before that lands
+    // would be redirected mid-word.
+    await waitFor(() => expect(screen.getByLabelText('Area')).toHaveFocus());
 
     await user.type(screen.getByLabelText('Area'), 'munich-1');
     await user.type(screen.getByLabelText('Maximum latency (ms)'), '25');
@@ -233,6 +236,7 @@ describe('creating services', () => {
     expect(await screen.findByText('Select at least one architecture')).toBeVisible();
     expect(screen.getByRole('button', { name: '1 field needs attention' })).toBeVisible();
     expect(captured.sla).toBeUndefined();
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'amd64' })).toHaveFocus());
 
     await user.click(screen.getByRole('checkbox', { name: 'amd64' }));
     await user.click(screen.getByRole('button', { name: 'Create service' }));
@@ -256,7 +260,7 @@ describe('creating services', () => {
     const { user, router } = renderNew();
     const before = mockStore.data.services.length;
     await fillBasics(user, 'clash');
-    await user.click(screen.getByRole('button', { name: 'Toggle Addresses' }));
+    await user.click(screen.getByRole('button', { name: /^Addresses/ }));
     await user.type(screen.getByLabelText('Round-robin IP (IPv4)'), '10.30.0.5');
     await user.click(screen.getByRole('button', { name: 'Create service' }));
 
@@ -264,6 +268,67 @@ describe('creating services', () => {
     expect(
       screen.getByText(/clash: failed to deploy service: Service IP 10\.30\.0\.5/),
     ).toBeVisible();
+    expect(mockStore.data.services).toHaveLength(before);
+    expect(router.state.location.pathname).toBe(newRoute);
+    // The answer was a 200, but nothing was created: the draft stays for another try.
+    expect(screen.getByLabelText('Service name')).toHaveValue('clash');
+    expect(screen.getByLabelText('Round-robin IP (IPv4)')).toHaveValue('10.30.0.5');
+    expect(screen.getByRole('button', { name: 'Create service' })).toBeEnabled();
+  });
+
+  it('puts a validation error of the backend on its field', async () => {
+    mockServer.use(
+      http.post(`${TEST_API_URL}/service/`, () =>
+        HttpResponse.json(
+          {
+            code: 422,
+            status: 'Unprocessable Entity',
+            errors: {
+              json: {
+                applications: { 0: { microservices: { 0: { memory: ['Too much memory.'] } } } },
+              },
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    const { user, router } = renderNew();
+    await fillBasics(user, 'big');
+    await user.click(screen.getByRole('button', { name: 'Create service' }));
+
+    expect(await screen.findByText('Too much memory.')).toBeVisible();
+    const memory = screen.getByLabelText('Memory (MB)');
+    expect(memory).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(memory).toHaveFocus());
+    expect(screen.queryByText('Could not create the service')).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(newRoute);
+  });
+
+  it('shows why the backend refused every service of a file', async () => {
+    mockStore.data.services.find((s) => s._id === FRONTEND_ID)!.addresses = { rr_ip: '10.30.0.5' };
+    const { user, router } = renderNew();
+    const before = mockStore.data.services.length;
+    const taken = (name: string) => ({ ...microservice(name), addresses: { rr_ip: '10.30.0.5' } });
+    await user.upload(
+      await screen.findByLabelText('SLA JSON file'),
+      slaFile({
+        sla_version: 'v2.0',
+        customerID: rootOrgId(),
+        applications: [
+          {
+            application_name: 'webshop',
+            application_namespace: 'shop',
+            microservices: [taken('one'), taken('two')],
+          },
+        ],
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Create all 2 services' }));
+
+    expect(await screen.findByText('Could not create the services')).toBeVisible();
+    expect(screen.getByText(/Could not create the services\. one:/)).toBeVisible();
     expect(mockStore.data.services).toHaveLength(before);
     expect(router.state.location.pathname).toBe(newRoute);
   });
@@ -341,7 +406,12 @@ describe('duplicate service page', () => {
     expect(await screen.findByRole('heading', { name: 'Duplicate frontend' })).toBeVisible();
     const value = screen.getByLabelText('Variable value 1');
     expect(value).toHaveAttribute('type', 'password');
-    await user.click(screen.getByRole('button', { name: 'Show variable value 1' }));
+    // Every row has its own "Show value"; the row's group says which variable it reveals.
+    await user.click(
+      within(screen.getByRole('group', { name: 'Variable 1' })).getByRole('button', {
+        name: 'Show value',
+      }),
+    );
     expect(value).toHaveAttribute('type', 'text');
   });
 

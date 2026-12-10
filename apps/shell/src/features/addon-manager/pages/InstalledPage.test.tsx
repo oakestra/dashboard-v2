@@ -107,6 +107,32 @@ describe('<InstalledPage>', () => {
     expect(within(sheet).getByText('example-data:/var/lib/example')).toBeVisible();
   });
 
+  it('offers the settings page only for an addon that declares one', async () => {
+    const { user, services } = renderInstalled();
+    act(() => {
+      setEntry(services.addons, {
+        ...base,
+        name: 'example',
+        basePath: '/addons/example',
+        version: '0.1.0',
+        state: 'loaded',
+        definition: { id: 'example', settings: { path: 'settings' } },
+      });
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'example' }));
+    const link = await within(await screen.findByTestId('addon-detail')).findByRole('link', {
+      name: 'Open settings',
+    });
+    expect(link).toHaveAttribute('href', '/addons/example/settings');
+    await user.keyboard('{Escape}');
+
+    await user.click(await screen.findByRole('button', { name: 'analytics' }));
+    const sheet = await screen.findByTestId('addon-detail');
+    expect(within(sheet).getByText('Dashboard UI')).toBeVisible();
+    expect(within(sheet).queryByRole('link', { name: 'Open settings' })).not.toBeInTheDocument();
+  });
+
   it('shows the failed services and the logs of a failed addon', async () => {
     const { user } = renderInstalled();
     await user.click(await screen.findByRole('button', { name: 'legacy-exporter' }));

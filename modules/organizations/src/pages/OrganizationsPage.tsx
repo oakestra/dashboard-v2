@@ -12,8 +12,8 @@ import {
   ConfirmDialog,
   DropdownMenuItem,
   EmptyState,
-  PageHeader,
-  QueryErrorAlert,
+  Page,
+  QueryState,
   plural,
   stretchedLinkClassName,
   RowMenu,
@@ -80,71 +80,68 @@ export function OrganizationsPage() {
   const remove = useDeleteOrganization();
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Organizations"
-        actions={
-          <Button onClick={() => setCreateOpen(true)}>
-            <PlusIcon aria-hidden />
-            Create organization
-          </Button>
-        }
-      />
-
-      {organizations.isError ? (
-        <QueryErrorAlert
-          title="Could not load the organizations"
-          error={organizations.error}
-          onRetry={() => void organizations.refetch()}
-        />
-      ) : (
-        <DataList
-          label="Organizations"
-          noun="organization"
-          layout="grid"
-          data={organizations.data}
-          getRowId={(row) => row._id}
-          isLoading={organizations.isPending}
-          searchValue={searchValue}
-          sortOptions={SORT_OPTIONS}
-          searchPlaceholder="Search organizations"
-          globalFilter={search}
-          onGlobalFilterChange={setSearch}
-          renderItem={(organization) => (
-            <OrganizationCard
-              organization={organization}
-              href={addonPath(organization._id)}
-              menu={
-                // The root organization cannot be deleted (the detail page explains why).
-                organization.name === ROOT_ORGANIZATION_NAME ? null : (
-                  <RowMenu label={`Actions for ${organization.name}`}>
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onSelect={() => setDeleting(organization)}
-                    >
-                      <Trash2Icon aria-hidden />
-                      Delete organization
-                    </DropdownMenuItem>
-                  </RowMenu>
-                )
-              }
-            />
-          )}
-          emptyState={
-            <EmptyState
-              icon={<BuildingIcon />}
-              title="No organizations yet"
-              description="Organizations group users and give them roles."
-              action={
-                <Button onClick={() => setCreateOpen(true)}>
-                  <PlusIcon aria-hidden />
-                  Create organization
-                </Button>
-              }
-            />
-          }
-        />
-      )}
+    <Page
+      title="Organizations"
+      actions={
+        <Button onClick={() => setCreateOpen(true)}>
+          <PlusIcon aria-hidden />
+          Create organization
+        </Button>
+      }
+    >
+      <QueryState
+        query={organizations}
+        errorTitle="Could not load the organizations"
+        skeleton="cards"
+      >
+        {(list) => (
+          <DataList
+            label="Organizations"
+            noun="organization"
+            layout="grid"
+            data={list}
+            getRowId={(row) => row._id}
+            searchValue={searchValue}
+            sortOptions={SORT_OPTIONS}
+            searchPlaceholder="Search organizations"
+            globalFilter={search}
+            onGlobalFilterChange={setSearch}
+            renderItem={(organization) => (
+              <OrganizationCard
+                organization={organization}
+                href={addonPath(organization._id)}
+                menu={
+                  // The root organization cannot be deleted (the detail page explains why).
+                  organization.name === ROOT_ORGANIZATION_NAME ? null : (
+                    <RowMenu label={`Actions for ${organization.name}`}>
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onSelect={() => setDeleting(organization)}
+                      >
+                        <Trash2Icon aria-hidden />
+                        Delete organization
+                      </DropdownMenuItem>
+                    </RowMenu>
+                  )
+                }
+              />
+            )}
+            emptyState={
+              <EmptyState
+                icon={<BuildingIcon />}
+                title="No organizations yet"
+                description="Organizations group users and give them roles."
+                actions={
+                  <Button onClick={() => setCreateOpen(true)}>
+                    <PlusIcon aria-hidden />
+                    Create organization
+                  </Button>
+                }
+              />
+            }
+          />
+        )}
+      </QueryState>
 
       {createOpen ? (
         <OrganizationNameDialog
@@ -172,6 +169,6 @@ export function OrganizationsPage() {
           }
         }}
       />
-    </div>
+    </Page>
   );
 }

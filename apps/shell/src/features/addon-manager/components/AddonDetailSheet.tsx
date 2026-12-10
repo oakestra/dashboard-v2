@@ -15,9 +15,12 @@ import {
   SheetTitle,
   CopyButton,
 } from '@oakestra/ui';
-import { PowerOffIcon, Trash2Icon } from 'lucide-react';
+import { PowerOffIcon, SettingsIcon, Trash2Icon } from 'lucide-react';
+import { Link } from 'react-router';
 
 import type { AddonEntry } from '../../../core/addons/addon-registry';
+import { addonSettingsLink } from '../../../core/addons/addon-settings';
+import { useSessionUser } from '../../../core/addons/addon-routes';
 import { addonAction, type AddonAction } from '../addon-action';
 import { AddonStatusBadge } from './AddonStatusBadge';
 import { DashboardUiBadge, dashboardUiProblem } from './DashboardUiBadge';
@@ -42,6 +45,8 @@ export function AddonDetailSheet({
 }: AddonDetailSheetProps) {
   const transitional = addon ? isTransitionalAddonStatus(addon.status) : false;
   const action = addon ? addonAction(addon, stuck) : undefined;
+  const user = useSessionUser();
+  const settingsLink = uiEntry ? addonSettingsLink(uiEntry, user) : null;
   const uiProblem = dashboardUiProblem(uiEntry);
   const failedServices = addon?.status_details?.failed_services ?? [];
 
@@ -144,6 +149,14 @@ export function AddonDetailSheet({
               </div>
             </ScrollArea>
             <SheetFooter className="border-t sm:flex-row sm:justify-end">
+              {settingsLink ? (
+                <Button variant="outline" asChild>
+                  <Link to={settingsLink.href}>
+                    <SettingsIcon aria-hidden />
+                    Open settings
+                  </Link>
+                </Button>
+              ) : null}
               {action === 'remove' ? (
                 <Button variant="destructive" onClick={() => onAction(action, addon)}>
                   <Trash2Icon aria-hidden />

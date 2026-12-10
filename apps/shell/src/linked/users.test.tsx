@@ -186,9 +186,11 @@ describe('users (linked addon)', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: /^Admin/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Create user' }));
 
-    expect(await screen.findByTestId('create-user-error')).toHaveTextContent(
-      'Username already exists',
-    );
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Username already exists');
+    expect(within(dialog).getByLabelText('Username')).toHaveValue('alice');
+    expect(within(dialog).getByLabelText('Email address')).toHaveValue('a@example.com');
+    expect(within(dialog).getByLabelText('Password')).toHaveValue('password-123');
+    expect(within(dialog).getByRole('checkbox', { name: /^Admin/ })).toBeChecked();
   });
 
   it('sends only the roles when editing', async () => {

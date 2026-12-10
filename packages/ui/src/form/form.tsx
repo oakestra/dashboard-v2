@@ -1,0 +1,303 @@
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  FormAlert,
+  FormLayout,
+  SaveBar,
+  SubmitButton,
+  UnsavedChangesGuard,
+  cn,
+  type DialogSize,
+  type SaveBarProps,
+} from '@oakestra/ui';
+import { createContext, useContext, useEffect, useId, useMemo, useRef } from 'react';
+import type * as React from 'react';
+import { FormProvider, useFormState, type FieldValues } from 'react-hook-form';
+
+import { countDirty, countErrors, focusFirstInvalid, type SchemaForm } from './schema-form';
+
+/** How a bound field lays itself out when it is not told. */
+type FieldLayout = 'row' | 'stack';
+
+interface FormUi {
+  form: SchemaForm;
+  formId: string;
+  layout: FieldLayout;
+  readOnly: boolean;
+  root: React.RefObject<HTMLFormElement | null>;
+}
+
+const FormUiContext = createContext<FormUi | null>(null);
+
+function useFormUi(): FormUi {
+  const ui = useContext(FormUiContext);
+  if (!ui) throw new Error('Form fields and bars must be rendered inside <Form>.');
+  return ui;
+}
+
+// The components only read what does not depend on the value types, so one erased type serves
+// every form. A method parameter stays bivariant, which is what lets a typed form in.
+type AnySchemaForm = SchemaForm<any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+interface FormProps extends Omit<React.ComponentProps<'form'>, 'onSubmit'> {
+  form: AnySchemaForm;
+  /** Ask before leaving with unsaved changes. On for pages; dialogs handle closing themselves. */
+  guard?: boolean;
+  /** Default layout of the bound fields inside: `row` for settings, `stack` for forms. */
+  layout?: FieldLayout;
+  /** Fields show their values as text and nothing can be saved. */
+  readOnly?: boolean;
+}
+
+/**
+ * The form element for a `useSchemaForm` form. After a failed submit it moves focus to the first
+ * invalid control, once sections that were closed have opened around it.
+ */
+function Form({
+  form,
+  guard = true,
+  layout = 'stack',
+  readOnly = false,
+  children,
+  ...props
+}: FormProps) {
+  const root = useRef<HTMLFormElement>(null);
+  const formId = useId();
+  const { submitCount, errors, isDirty, isSubmitting } = useFormState({ control: form.control });
+  const errorCount = countErrors(errors);
+
+  const handled = useRef(0);
+  useEffect(() => {
+    if (submitCount === handled.current) return;
+    handled.current = submitCount;
+    if (errorCount === 0) return;
+    // One frame later: collapsible sections open in this render, their fields show in the next.
+    const frame = requestAnimationFrame(() => focusFirstInvalid(root.current));
+    return () => cancelAnimationFrame(frame);
+  }, [submitCount, errorCount]);
+
+  const ui = useMemo<FormUi>(
+    () => ({ form: form as SchemaForm, formId, layout, readOnly, root }),
+    [form, formId, layout, readOnly],
+  );
+
+  return (
+    <FormProvider {...(form as SchemaForm)}>
+      <FormUiContext.Provider value={ui}>
+        <form
+          ref={root}
+          noValidate
+          data-slot="form"
+          onSubmit={(event) => {
+            // A dialog's form sits inside the page's React tree; its submit must not reach a
+            // form around the dialog trigger.
+            event.stopPropagation();
+            if (readOnly) {
+              event.preventDefault();
+              return;
+            }
+            void form.submit(event);
+          }}
+          {...props}
+        >
+          {children}
+        </form>
+        <UnsavedChangesGuard when={guard && !readOnly && isDirty && !isSubmitting} />
+      </FormUiContext.Provider>
+    </FormProvider>
+  );
+}
+
+interface FormServerAlertProps {
+  /** Says what failed: "Could not save the settings". */
+  title: React.ReactNode;
+}
+
+/** The save failure that belongs to no field. Takes focus when it appears. */
+function FormServerAlert({ title }: FormServerAlertProps) {
+  const { form } = useFormUi();
+  const alert = useRef<HTMLDivElement>(null);
+  const error = form.serverError;
+  useEffect(() => {
+    if (error === undefined) return;
+    alert.current?.scrollIntoView?.({ block: 'center' });
+    alert.current?.focus({ preventScroll: true });
+  }, [error]);
+  if (error === undefined) return null;
+  return <FormAlert ref={alert} title={title} error={error} />;
+}
+
+interface FormSaveBarProps extends Omit<
+  SaveBarProps,
+  'dirtyCount' | 'errorCount' | 'onShowErrors' | 'pending' | 'onDiscard'
+> {
+  /**
+   * `edit` counts unsaved changes and offers Discard. `create` has nothing saved to compare with:
+   * saving is always possible and `cancel` is the way out.
+   */
+  mode?: 'edit' | 'create';
+}
+
+/** `SaveBar` fed from the form around it. */
+function FormSaveBar({ mode = 'edit', ...props }: FormSaveBarProps) {
+  const { form, root } = useFormUi();
+  const { dirtyFields, errors, isSubmitting, submitCount } = useFormState({
+    control: form.control,
+  });
+  return (
+    <SaveBar
+      dirtyCount={mode === 'edit' ? countDirty(dirtyFields) : undefined}
+      errorCount={submitCount > 0 ? countErrors(errors) : 0}
+      onShowErrors={() => focusFirstInvalid(root.current)}
+      pending={isSubmitting}
+      onDiscard={mode === 'edit' ? form.discard : undefined}
+      {...props}
+    />
+  );
+}
+
+interface SettingsFormProps extends Omit<FormProps, 'layout' | 'title'> {
+  /** Title of the alert when saving fails. */
+  errorTitle?: React.ReactNode;
+  submitLabel?: string;
+  /** Shown above the sections in `readOnly` mode. */
+  readOnlyNotice?: React.ReactNode;
+  /** `false` never shows the section outline. */
+  outline?: 'auto' | false;
+}
+
+/**
+ * A settings page body: `FormSection`s in a layout with an outline, a failure alert and the save
+ * bar. Bound fields inside render as setting rows. With `readOnly` the values are text and the
+ * bar is gone.
+ */
+function SettingsForm({
+  errorTitle = 'Could not save the changes',
+  submitLabel,
+  readOnlyNotice = 'Only an administrator can change these settings.',
+  outline = 'auto',
+  readOnly = false,
+  className,
+  children,
+  ...props
+}: SettingsFormProps) {
+  return (
+    <Form
+      layout="row"
+      readOnly={readOnly}
+      className={cn('flex min-w-0 flex-col gap-6', className)}
+      {...props}
+    >
+      {readOnly && readOnlyNotice ? (
+        <Alert variant="info">
+          <AlertDescription>{readOnlyNotice}</AlertDescription>
+        </Alert>
+      ) : null}
+      <FormServerAlert title={errorTitle} />
+      <FormLayout outline={outline}>{children}</FormLayout>
+      {readOnly ? null : <FormSaveBar submitLabel={submitLabel} />}
+    </Form>
+  );
+}
+
+interface FormDialogProps<TInput extends FieldValues = FieldValues, TOutput = TInput> {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  form: SchemaForm<TInput, TOutput>;
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  size?: DialogSize;
+  /** Title of the alert when saving fails. */
+  errorTitle?: React.ReactNode;
+  submitLabel?: string;
+  pendingLabel?: string;
+  cancelLabel?: string;
+  children: React.ReactNode;
+}
+
+/**
+ * A dialog that is a form: title on top, the fields scroll, the buttons stay at the bottom. While
+ * there are unsaved edits or a save is running, Escape and clicks outside do not close it, so
+ * nothing typed is lost by accident; Cancel always works. Closing puts the form back to its
+ * starting values.
+ */
+function FormDialog<TInput extends FieldValues = FieldValues, TOutput = TInput>({
+  open,
+  onOpenChange,
+  form,
+  title,
+  description,
+  size = 'md',
+  errorTitle = 'Could not save',
+  submitLabel = 'Save changes',
+  pendingLabel = 'Saving...',
+  cancelLabel = 'Cancel',
+  children,
+}: FormDialogProps<TInput, TOutput>) {
+  const { isDirty, isSubmitting } = useFormState({ control: form.control });
+  const locked = isDirty || isSubmitting;
+
+  const close = () => {
+    if (isSubmitting) return;
+    form.discard();
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) onOpenChange(true);
+        else close();
+      }}
+    >
+      <DialogContent
+        size={size}
+        onEscapeKeyDown={(event) => {
+          if (locked) event.preventDefault();
+        }}
+        onInteractOutside={(event) => {
+          if (locked) event.preventDefault();
+        }}
+      >
+        {/* `contents`: header, body and footer lay out as children of the dialog itself. */}
+        <Form form={form} guard={false} className="contents">
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            {description ? <DialogDescription>{description}</DialogDescription> : null}
+          </DialogHeader>
+          <DialogBody className="flex flex-col gap-5">
+            <FormServerAlert title={errorTitle} />
+            {children}
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={isSubmitting} onClick={close}>
+              {cancelLabel}
+            </Button>
+            <SubmitButton pending={isSubmitting} pendingLabel={pendingLabel}>
+              {submitLabel}
+            </SubmitButton>
+          </DialogFooter>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export { Form, FormDialog, FormSaveBar, FormServerAlert, SettingsForm, useFormUi };
+export type {
+  FieldLayout,
+  FormDialogProps,
+  FormProps,
+  FormSaveBarProps,
+  FormServerAlertProps,
+  SettingsFormProps,
+};

@@ -19,11 +19,11 @@ function FieldSet({ className, ...props }: React.ComponentProps<'fieldset'>) {
   );
 }
 
-function FieldLegend({
-  className,
-  variant = 'legend',
-  ...props
-}: React.ComponentProps<'legend'> & { variant?: 'legend' | 'label' }) {
+interface FieldLegendProps extends React.ComponentProps<'legend'> {
+  variant?: 'legend' | 'label';
+}
+
+function FieldLegend({ className, variant = 'legend', ...props }: FieldLegendProps) {
   return (
     <legend
       data-slot="field-legend"
@@ -52,7 +52,10 @@ function FieldGroup({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-const fieldVariants = cva('group/field flex w-full gap-3 data-[invalid=true]:text-destructive', {
+// An invalid field keeps its label and description neutral: the control's border and the
+// FieldError carry the state. Upstream shadcn turns the whole field red, which also recolors
+// descriptions and nested option labels.
+const fieldVariants = cva('group/field flex w-full gap-3', {
   variants: {
     orientation: {
       vertical: ['flex-col [&>*]:w-full [&>.sr-only]:w-auto'],
@@ -73,11 +76,9 @@ const fieldVariants = cva('group/field flex w-full gap-3 data-[invalid=true]:tex
   },
 });
 
-function Field({
-  className,
-  orientation = 'vertical',
-  ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof fieldVariants>) {
+interface FieldProps extends React.ComponentProps<'div'>, VariantProps<typeof fieldVariants> {}
+
+function Field({ className, orientation = 'vertical', ...props }: FieldProps) {
   return (
     <div
       role="group"
@@ -142,13 +143,11 @@ function FieldDescription({ className, ...props }: React.ComponentProps<'p'>) {
   );
 }
 
-function FieldSeparator({
-  children,
-  className,
-  ...props
-}: React.ComponentProps<'div'> & {
+interface FieldSeparatorProps extends React.ComponentProps<'div'> {
   children?: React.ReactNode;
-}) {
+}
+
+function FieldSeparator({ children, className, ...props }: FieldSeparatorProps) {
   return (
     <div
       data-slot="field-separator"
@@ -172,14 +171,11 @@ function FieldSeparator({
   );
 }
 
-function FieldError({
-  className,
-  children,
-  errors,
-  ...props
-}: React.ComponentProps<'div'> & {
+interface FieldErrorProps extends React.ComponentProps<'div'> {
   errors?: Array<{ message?: string } | undefined>;
-}) {
+}
+
+function FieldError({ className, children, errors, ...props }: FieldErrorProps) {
   const content = useMemo(() => {
     if (children) {
       return children;
@@ -230,3 +226,4 @@ export {
   FieldContent,
   FieldTitle,
 };
+export type { FieldLegendProps, FieldProps, FieldSeparatorProps, FieldErrorProps };

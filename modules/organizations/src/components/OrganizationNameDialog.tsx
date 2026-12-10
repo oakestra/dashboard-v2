@@ -1,24 +1,6 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { describeError } from '@oakestra/dashboard-sdk';
-import {
-  Alert,
-  AlertDescription,
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  Input,
-} from '@oakestra/ui';
+import { FormDialog, TextField, useSchemaForm } from '@oakestra/ui/form';
 import type { UseMutationResult } from '@tanstack/react-query';
-import { useId, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
+import type { ReactNode } from 'react';
 import { z } from 'zod';
 
 const schema = z.object({ name: z.string().trim().min(1, 'Enter a name') });
@@ -47,62 +29,27 @@ export function OrganizationNameDialog({
   mutation,
   onClose,
 }: OrganizationNameDialogProps) {
-  const inputId = useId();
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: { name: initialName } });
-
-  // The mutation belongs to the page, so a failure would still show the next time it opens.
-  const close = () => {
-    mutation.reset();
-    onClose();
-  };
+  const form = useSchemaForm({
+    schema,
+    defaultValues: { name: initialName },
+    onSubmit: ({ name }) => mutation.mutateAsync(name),
+    onSaved: onClose,
+  });
 
   return (
-    <Dialog open onOpenChange={(open) => (!open && !mutation.isPending ? close() : undefined)}>
-      <DialogContent>
-        <form
-          onSubmit={(event) =>
-            void form.handleSubmit(({ name }) =>
-              mutation.mutate(name.trim(), {
-                onSuccess: () => {
-                  close();
-                },
-              }),
-            )(event)
-          }
-          noValidate
-          className="grid gap-4"
-        >
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
-          </DialogHeader>
-          <FieldGroup>
-            {mutation.isError ? (
-              <Alert variant="destructive">
-                <AlertDescription>{describeError(mutation.error)}</AlertDescription>
-              </Alert>
-            ) : null}
-            <Field data-invalid={!!form.formState.errors.name}>
-              <FieldLabel htmlFor={inputId}>Name</FieldLabel>
-              <Input
-                id={inputId}
-                autoComplete="off"
-                aria-invalid={!!form.formState.errors.name}
-                {...form.register('name')}
-              />
-              <FieldError errors={[form.formState.errors.name]} />
-            </Field>
-          </FieldGroup>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={close} disabled={mutation.isPending}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? pendingLabel : submitLabel}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      form={form}
+      title={title}
+      description={description}
+      submitLabel={submitLabel}
+      pendingLabel={pendingLabel}
+      errorTitle="Could not save the organization"
+    >
+      <TextField name="name" label="Name" autoComplete="off" />
+    </FormDialog>
   );
 }

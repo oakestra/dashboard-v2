@@ -53,7 +53,7 @@ export function RecentApplications() {
     <>
       <SectionCard
         title="Recent applications"
-        action={
+        actions={
           <div className="flex flex-wrap gap-2">
             {applications.length > RECENT_APPLICATIONS ? (
               <Button variant="outline" size="sm" asChild>

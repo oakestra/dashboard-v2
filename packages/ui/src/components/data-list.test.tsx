@@ -87,7 +87,7 @@ describe('<DataList>', () => {
   });
 
   it('shows skeletons while loading', () => {
-    renderList({ data: undefined, isLoading: true, loadingItems: 2 });
+    renderList({ data: undefined, loading: true, loadingItems: 2 });
     expect(screen.getAllByTestId('data-list-skeleton')).toHaveLength(2);
     expect(screen.queryByRole('list', { name: 'Fruits' })).not.toBeInTheDocument();
   });

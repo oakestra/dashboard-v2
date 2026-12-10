@@ -313,6 +313,23 @@ describe('resolveAddonContributions', () => {
     ]);
   });
 
+  it('resolves the paths of detail actions and keeps their run', () => {
+    const contributions = resolveAddonContributions(
+      {
+        id: 'flops',
+        contributions: {
+          'application.detail.actions': [{ id: 'jobs', label: 'Jobs', path: 'jobs' }],
+          'service.detail.actions': [{ id: 'run', label: 'Run', run }],
+          'cluster.detail.actions': [{ id: 'index', label: 'Index', path: '?cluster=1' }],
+        },
+      },
+      '/addons/flops',
+    );
+    expect(contributions['application.detail.actions']?.[0]?.path).toBe('/addons/flops/jobs');
+    expect(contributions['service.detail.actions']?.[0]?.run).toBe(run);
+    expect(contributions['cluster.detail.actions']?.[0]?.path).toBe('/addons/flops?cluster=1');
+  });
+
   it('leaves points it has nothing to resolve in alone', () => {
     expect(resolveAddonContributions({ id: 'flops' }, '/addons/flops')).toEqual({});
   });

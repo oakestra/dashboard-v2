@@ -17,6 +17,14 @@ function Command({ className, ...props }: React.ComponentProps<typeof CommandPri
   );
 }
 
+interface CommandDialogProps extends React.ComponentProps<typeof Dialog> {
+  title?: string;
+  description?: string;
+  className?: string;
+  commandProps?: React.ComponentProps<typeof CommandPrimitive>;
+  showCloseButton?: boolean;
+}
+
 function CommandDialog({
   title = 'Command Palette',
   description = 'Search for a command to run...',
@@ -25,13 +33,7 @@ function CommandDialog({
   commandProps,
   showCloseButton = true,
   ...props
-}: React.ComponentProps<typeof Dialog> & {
-  title?: string;
-  description?: string;
-  className?: string;
-  commandProps?: React.ComponentProps<typeof CommandPrimitive>;
-  showCloseButton?: boolean;
-}) {
+}: CommandDialogProps) {
   return (
     <Dialog {...props}>
       {/* The header lives inside the content: Radix needs the title there for its a11y check, and
@@ -160,3 +162,4 @@ export {
   CommandShortcut,
   CommandSeparator,
 };
+export type { CommandDialogProps };

@@ -175,13 +175,7 @@ function ClusterRow({ cluster, href }: { cluster: Cluster; href: string }) {
   );
 }
 
-export function ClusterList({
-  clusters,
-  isLoading = false,
-}: {
-  clusters: readonly Cluster[];
-  isLoading?: boolean;
-}) {
+export function ClusterList({ clusters }: { clusters: readonly Cluster[] }) {
   const addonPath = useAddonPath();
   const [search, setSearch] = useSearchParam('q');
   return (
@@ -189,7 +183,6 @@ export function ClusterList({
       label="Clusters"
       noun="cluster"
       data={clusters}
-      isLoading={isLoading}
       getRowId={(cluster) => cluster._id}
       searchValue={searchValue}
       sortOptions={SORT_OPTIONS}

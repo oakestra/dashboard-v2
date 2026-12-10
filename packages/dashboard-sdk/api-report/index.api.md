@@ -4,10 +4,17 @@
 
 ```ts
 
+import { JsonClient as AddonClient } from '@oakestra/api';
+import { ApiError } from '@oakestra/api';
 import { ComponentType } from 'react';
 import { Context } from 'react';
 import { describeError } from '@oakestra/api';
 import { EnsureQueryDataOptions } from '@tanstack/react-query';
+import { isApiError } from '@oakestra/api';
+import { JsonQuery } from '@oakestra/api';
+import { JsonRequestOptions } from '@oakestra/api';
+import { JsonResponse } from '@oakestra/api';
+import { JsonSchemaOptions } from '@oakestra/api';
 import { JSX } from 'react';
 import { OakestraEndpoints } from '@oakestra/api';
 import { OmitKeyof } from '@tanstack/react-query';
@@ -16,6 +23,9 @@ import { QueryFunction } from '@tanstack/react-query';
 import { QueryKey } from '@tanstack/react-query';
 import { QueryKeyWithDataTag } from '@tanstack/react-query';
 import { ReactNode } from 'react';
+import { StreamOptions } from '@oakestra/api';
+import { UseMutationOptions } from '@tanstack/react-query';
+import { UseMutationResult } from '@tanstack/react-query';
 import { UseQueryOptions } from '@tanstack/react-query';
 
 // @public
@@ -23,6 +33,8 @@ export interface AddonApi {
     readonly baseUrl: string;
     fetch(path: string, init?: RequestInit): Promise<Response>;
 }
+
+export { AddonClient }
 
 // @public (undocumented)
 export const AddonContext: Context<AddonContextValue | null>;
@@ -49,6 +61,23 @@ export interface AddonDefinition {
     label?: string;
     // (undocumented)
     routes?: readonly AddonRoute[];
+    settings?: AddonSettings;
+}
+
+// @public (undocumented)
+export interface AddonMutationOptions<TData, TVariables, TContext> extends Omit<UseMutationOptions<TData, Error, TVariables, TContext>, 'meta'> {
+    errorMessage: string | false;
+    invalidate?: readonly QueryKey[] | ((data: TData, variables: TVariables) => readonly QueryKey[]);
+    success?: string | ((data: TData, variables: TVariables) => string);
+}
+
+// @public
+export type AddonPathArgs = readonly (string | number)[] | readonly [...segments: (string | number)[], options: AddonPathOptions];
+
+// @public
+export interface AddonPathOptions {
+    hash?: string;
+    search?: string | URLSearchParams | Readonly<Record<string, string | number | boolean | null | undefined>>;
 }
 
 // @public
@@ -61,10 +90,17 @@ export interface AddonRoute {
     // (undocumented)
     Component?: ComponentType;
     crumb?: string | ComponentType<AddonCrumbProps>;
-    fullWidth?: boolean;
     // (undocumented)
     index?: boolean;
     path?: string;
+    roles?: readonly Role[];
+}
+
+// @public
+export interface AddonSettings {
+    description?: string;
+    label?: string;
+    path: string;
     roles?: readonly Role[];
 }
 
@@ -458,6 +494,8 @@ last_modified_timestamp?: Date | undefined;
 next_instance_progressive_number?: number | undefined;
 }[], Error>;
 
+export { ApiError }
+
 // @public (undocumented)
 export interface ApplicationContext {
     // (undocumented)
@@ -506,7 +544,7 @@ userId: string | undefined;
 }[], Error>;
 
 // @public
-export function buildAddonPath(basePath: string, ...segments: readonly (string | number)[]): string;
+export function buildAddonPath(basePath: string, ...args: AddonPathArgs): string;
 
 // @public
 export const CLUSTER_REFETCH_MS = 30000;
@@ -672,7 +710,7 @@ export interface CommandAddon {
     // (undocumented)
     readonly addonId: string;
     readonly basePath: string;
-    readonly path: (...segments: readonly (string | number)[]) => string;
+    readonly path: (...args: AddonPathArgs) => string;
 }
 
 // @public
@@ -728,6 +766,21 @@ type ContextProp<P extends RenderablePointId> = EmptyContext extends SlotContext
     context: SlotContext<P>;
 };
 
+// @public
+export interface ContributedAction {
+    // (undocumented)
+    readonly destructive: boolean;
+    readonly href?: string;
+    // (undocumented)
+    readonly icon?: ComponentType<IconProps>;
+    // (undocumented)
+    readonly key: string;
+    // (undocumented)
+    readonly label: string;
+    readonly select: () => void;
+    readonly source: SlotSource;
+}
+
 // @public (undocumented)
 export interface ContributionBase {
     id: string;
@@ -735,8 +788,46 @@ export interface ContributionBase {
     roles?: readonly Role[];
 }
 
+// @public
+export interface ContributionEntry<P extends ExtensionPointId = ExtensionPointId> {
+    readonly addon?: AddonContextValue;
+    // (undocumented)
+    readonly item: ExtensionPoints[P];
+    readonly key: string;
+    // (undocumented)
+    readonly source: SlotSource;
+}
+
+// @public
+export interface ContributionHost {
+    readonly Contribution: ComponentType<ContributionViewProps>;
+    // (undocumented)
+    readonly getSnapshot: () => ContributionSnapshot;
+    // (undocumented)
+    readonly subscribe: (onChange: () => void) => () => void;
+}
+
+// @public
+export const ContributionHostContext: Context<ContributionHost | null>;
+
 // @public (undocumented)
 export type Contributions = { readonly [P in ExtensionPointId]?: readonly ExtensionPoints[P][]; };
+
+// @public
+export interface ContributionSnapshot {
+    readonly loading: boolean;
+    select<P extends ExtensionPointId>(point: P, user: CurrentUser | null, context?: object): readonly ContributionEntry<P>[];
+}
+
+// @public (undocumented)
+export interface ContributionViewProps {
+    context: object;
+    // (undocumented)
+    entry: ContributionEntry<RenderablePointId>;
+}
+
+// @public
+export function createMemoryPreferenceStore(initial?: Record<string, string>): PreferenceStore;
 
 // @public (undocumented)
 export interface CurrentUser {
@@ -748,23 +839,50 @@ export interface CurrentUser {
 }
 
 // @public
+export type DataPointId = Exclude<ExtensionPointId, RenderablePointId>;
+
+// @public
 export function defineAddon<const D extends AddonDefinition>(definition: D): D;
 
 export { describeError }
 
 // @public
+export type DetailAction<C extends object> = ContributionBase & {
+    label: string;
+    icon?: ComponentType<IconProps>;
+    destructive?: boolean;
+} & ({
+    path: string;
+    run?: never;
+} | {
+    run: (ctx: DetailActionContext<C>) => void | Promise<void>;
+    path?: never;
+});
+
+// @public
+export type DetailActionContext<C extends object> = CommandContext & Readonly<C>;
+
+// @public
+export type DetailActionPointId = 'application.detail.actions' | 'service.detail.actions' | 'cluster.detail.actions';
+
+// @public
+export type DetailActionTarget<P extends DetailActionPointId> = ExtensionPoints[P] extends DetailAction<infer C> ? C : never;
+
+// @public
 export type EmptyContext = Record<never, never>;
 
 // @public (undocumented)
-export const EXTENSION_POINT_IDS: readonly ["nav.items", "home.widgets", "application.detail.tabs", "service.detail.tabs", "cluster.widgets", "command.actions", "command.sources"];
+export const EXTENSION_POINT_IDS: readonly ["nav.items", "home.widgets", "application.detail.tabs", "service.detail.tabs", "cluster.widgets", "command.actions", "command.sources", "application.detail.actions", "service.detail.actions", "cluster.detail.actions"];
 
 // @public (undocumented)
 export type ExtensionPointId = keyof ExtensionPoints;
 
 // @public
 export interface ExtensionPoints {
+    'application.detail.actions': DetailAction<ApplicationContext>;
     // (undocumented)
     'application.detail.tabs': Tab<ApplicationContext>;
+    'cluster.detail.actions': DetailAction<ClusterContext>;
     // (undocumented)
     'cluster.widgets': Widget<ClusterContext>;
     'command.actions': CommandAction;
@@ -773,6 +891,7 @@ export interface ExtensionPoints {
     'home.widgets': Widget;
     // (undocumented)
     'nav.items': NavItem;
+    'service.detail.actions': DetailAction<ServiceContext>;
     // (undocumented)
     'service.detail.tabs': Tab<ServiceContext>;
 }
@@ -792,6 +911,7 @@ export interface HostContextValue {
     readonly links: HostLinks;
     // (undocumented)
     readonly notify: Notify;
+    readonly preferences: PreferenceStore;
     readonly sdkVersion: string;
     // (undocumented)
     readonly user: CurrentUser | null;
@@ -808,8 +928,72 @@ export interface IconProps {
     className?: string;
 }
 
+export { isApiError }
+
+// @public
+export function isSessionError(error: unknown): boolean;
+
+export { JsonQuery }
+
+export { JsonRequestOptions }
+
+export { JsonResponse }
+
+export { JsonSchemaOptions }
+
 // @public
 export type KnownRole = 'Admin' | 'Organization_Admin' | 'Application_Provider' | 'Infrastructure_Provider';
+
+// @public
+export interface ListDataProps {
+    // (undocumented)
+    readonly globalFilter: string;
+    // (undocumented)
+    readonly onGlobalFilterChange: (value: string) => void;
+    // (undocumented)
+    readonly onPaginationChange: (value: ListPagination) => void;
+    // (undocumented)
+    readonly onSortChange: (value: string) => void;
+    // (undocumented)
+    readonly pagination: ListPagination;
+    // (undocumented)
+    readonly sort: string;
+}
+
+// @public
+export interface ListFilterParam {
+    // (undocumented)
+    readonly onValueChange: (value: string | null) => void;
+    // (undocumented)
+    readonly value: string | null;
+}
+
+// @public
+export interface ListPagination {
+    // (undocumented)
+    pageIndex: number;
+    // (undocumented)
+    pageSize: number;
+}
+
+// @public (undocumented)
+export interface ListParams<F extends string> {
+    // (undocumented)
+    readonly dataList: ListDataProps;
+    // (undocumented)
+    readonly filters: { readonly [K in F]: ListFilterParam; };
+    readonly search: string;
+    // (undocumented)
+    readonly setSearch: (value: string) => void;
+}
+
+// @public (undocumented)
+export interface ListParamsOptions<F extends string> {
+    defaultPageSize?: number;
+    defaultSort?: string;
+    filters?: readonly F[];
+    params?: Partial<Record<'search' | 'sort' | 'page' | 'size', string>>;
+}
 
 // @public
 export function matchesTokens(tokens: readonly string[], ...fields: readonly (string | undefined)[]): boolean;
@@ -862,6 +1046,18 @@ export interface NotifyOptions {
 export interface OakestraApi extends OakestraEndpoints {
     readonly baseUrl: string;
     fetch(path: string, init?: RequestInit): Promise<Response>;
+}
+
+// @public
+export interface OakestraMutationMeta extends Record<string, unknown> {
+    errorMessage?: string;
+    silent?: boolean;
+}
+
+// @public
+export interface OakestraQueryMeta extends Record<string, unknown> {
+    errorMessage?: string;
+    silent?: boolean;
 }
 
 // @public
@@ -930,6 +1126,17 @@ export const platformQueryKeys: {
     servicesByApplication: (applicationId: string) => readonly ["platform", "services", "application", string];
     service: (serviceId: string) => readonly ["platform", "services", "detail", string];
 };
+
+// @public
+export function preferenceKey(username: string | undefined, scope: string, name: string): string;
+
+// @public
+export interface PreferenceStore {
+    // (undocumented)
+    get: (key: string) => string | null;
+    set: (key: string, value: string | null) => void;
+    subscribe: (key: string, onChange: () => void) => () => void;
+}
 
 // @public
 export function profileQuery(api: OakestraApi, username: string): OmitKeyof<UseQueryOptions<    {
@@ -1367,6 +1574,9 @@ last_modified_timestamp?: Date | undefined;
 next_instance_progressive_number?: number | undefined;
 }[], Error>;
 
+// @public (undocumented)
+type SetPreference<T> = (value: T | ((current: T) => T)) => void;
+
 // @public
 export function Slot<P extends RenderablePointId>(props: SlotProps<P>): JSX.Element;
 
@@ -1397,6 +1607,62 @@ export interface SlotSource {
     version?: string;
 }
 
+// @public
+export function SlotTabs<P extends TabPointId>(input: SlotTabsProps<P>): JSX.Element | null;
+
+// @public
+export interface SlotTabsComponents {
+    SourceTag: ComponentType<{
+        name?: string;
+        version?: string;
+    }>;
+    // (undocumented)
+    Tabs: ComponentType<{
+        value: string;
+        onValueChange: (value: string) => void;
+        children?: ReactNode;
+    }>;
+    // (undocumented)
+    TabsContent: ComponentType<{
+        value: string;
+        className?: string;
+        children?: ReactNode;
+    }>;
+    // (undocumented)
+    TabsList: ComponentType<{
+        children?: ReactNode;
+    }>;
+    // (undocumented)
+    TabsTrigger: ComponentType<{
+        value: string;
+        children?: ReactNode;
+    }>;
+}
+
+// @public
+export interface SlotTabsItem {
+    // (undocumented)
+    content: ReactNode;
+    id: string;
+    // (undocumented)
+    label: ReactNode;
+}
+
+// @public (undocumented)
+export interface SlotTabsProps<P extends TabPointId> {
+    // (undocumented)
+    components: SlotTabsComponents;
+    context: SlotContext<P>;
+    panelClassName?: string;
+    param?: string;
+    // (undocumented)
+    point: P;
+    tabParams?: readonly string[];
+    tabs: readonly SlotTabsItem[];
+}
+
+export { StreamOptions }
+
 // @public (undocumented)
 export interface Tab<C extends object> extends RenderableContribution<C> {
     // (undocumented)
@@ -1404,16 +1670,33 @@ export interface Tab<C extends object> extends RenderableContribution<C> {
 }
 
 // @public
+export type TabPointId = { [P in RenderablePointId]: ExtensionPoints[P] extends {
+        label: string;
+    } ? P : never; }[RenderablePointId];
+
+// @public
 export function useAddonApi(): AddonApi;
 
 // @public (undocumented)
 export function useAddonBasePath(): string;
 
+// @public
+export function useAddonClient(): AddonClient;
+
 // @public (undocumented)
 export function useAddonContext(): AddonContextValue;
 
 // @public
-export function useAddonPath(): (...segments: readonly (string | number)[]) => string;
+export function useAddonMutation<TData = unknown, TVariables = void, TContext = unknown>(options: AddonMutationOptions<TData, TVariables, TContext>): UseMutationResult<TData, Error, TVariables, TContext>;
+
+// @public
+export function useAddonPath(): (...args: AddonPathArgs) => string;
+
+// @public
+export function useContributedActions<P extends DetailActionPointId>(point: P, target: DetailActionTarget<P>): readonly ContributedAction[];
+
+// @public
+export function useContributions<P extends DataPointId>(point: P): readonly ContributionEntry<P>[];
 
 // @public (undocumented)
 export function useCurrentUser(): CurrentUser | null;
@@ -1427,6 +1710,9 @@ export function useHostContext(): HostContextValue;
 // @public
 export function useHostLinks(): HostLinks;
 
+// @public
+export function useListParams<const F extends string = never>(options?: ListParamsOptions<F>): ListParams<F>;
+
 // @public (undocumented)
 export function useNotify(): Notify;
 
@@ -1435,6 +1721,11 @@ export function useOakestraApi(): OakestraApi;
 
 // @public (undocumented)
 export function usePermissions(): Permissions_2;
+
+// @public
+export function usePreference<T>(name: string, fallback: T, options?: {
+    isValid?: (value: unknown) => value is T;
+}): [value: T, setValue: SetPreference<T>, reset: () => void];
 
 // @public
 export function usersQuery(api: OakestraApi): OmitKeyof<UseQueryOptions<    {
@@ -1471,6 +1762,11 @@ organization_id: string | undefined;
 
 // @public
 export function useSearchParam(key: string, fallback?: string): [value: string, setValue: (value: string) => void];
+
+// @public
+export function useTabParam<T extends string>(tabs: readonly T[], options?: {
+    param?: string;
+}): [tab: T, setTab: (tab: string) => void];
 
 // @public (undocumented)
 export interface Widget<C extends object = EmptyContext> extends RenderableContribution<C> {

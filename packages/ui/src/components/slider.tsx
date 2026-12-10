@@ -2,6 +2,11 @@ import * as React from 'react';
 import { Slider as SliderPrimitive } from 'radix-ui';
 import { cn } from '../lib/utils';
 
+interface SliderProps extends React.ComponentProps<typeof SliderPrimitive.Root> {
+  thumbLabel?: string | readonly string[];
+  thumbValueText?: string;
+}
+
 /**
  * `thumbLabel` names the thumb (one label, or one per thumb for a range). Radix reads
  * `aria-label` from the Thumb, not the Root, so a label passed to the Root never reaches the
@@ -17,10 +22,7 @@ function Slider({
   thumbLabel,
   thumbValueText,
   ...props
-}: React.ComponentProps<typeof SliderPrimitive.Root> & {
-  thumbLabel?: string | readonly string[];
-  thumbValueText?: string;
-}) {
+}: SliderProps) {
   const values = React.useMemo(
     () => (Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min]),
     [value, defaultValue, min],
@@ -64,3 +66,4 @@ function Slider({
 }
 
 export { Slider };
+export type { SliderProps };

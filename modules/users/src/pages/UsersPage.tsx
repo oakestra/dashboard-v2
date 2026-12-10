@@ -2,8 +2,8 @@ import {
   ROLE_OPTIONS,
   roleLabel,
   useCurrentUser,
+  useListParams,
   useOakestraApi,
-  useSearchParam,
   usersQuery,
 } from '@oakestra/dashboard-sdk';
 import {
@@ -21,7 +21,8 @@ import {
   ItemDescription,
   ItemMedia,
   ItemTitle,
-  PageHeader,
+  Page,
+  QueryState,
   Select,
   SelectContent,
   SelectItem,
@@ -157,8 +158,9 @@ export function UsersPage() {
   // they are known would overwrite them with just the new selection.
   const rolesKnown = members.isSuccess;
 
-  const [search, setSearch] = useSearchParam('q');
-  const [roleFilter, setRoleFilter] = useSearchParam('role', ALL_ROLES);
+  const list = useListParams({ filters: ['role'] });
+  const roleFilter = list.filters.role.value;
+  const setRoleFilter = list.filters.role.onValueChange;
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<UserRow | null>(null);
@@ -180,22 +182,20 @@ export function UsersPage() {
   }, [primary.data, members.data]);
 
   const filtered = useMemo(
-    () => (roleFilter === ALL_ROLES ? rows : rows.filter((row) => row.roles?.includes(roleFilter))),
+    () => (roleFilter === null ? rows : rows.filter((row) => row.roles?.includes(roleFilter))),
     [rows, roleFilter],
   );
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Users"
-        actions={
-          <Button onClick={() => setCreateOpen(true)}>
-            <PlusIcon aria-hidden />
-            Create user
-          </Button>
-        }
-      />
-
+    <Page
+      title="Users"
+      actions={
+        <Button onClick={() => setCreateOpen(true)}>
+          <PlusIcon aria-hidden />
+          Create user
+        </Button>
+      }
+    >
       {members.isError ? (
         <QueryErrorAlert
           title="Could not load the roles"
@@ -204,89 +204,86 @@ export function UsersPage() {
         />
       ) : null}
 
-      {primary.isError ? (
-        <QueryErrorAlert
-          title="Could not load the users"
-          error={primary.error}
-          onRetry={() => void primary.refetch()}
-        />
-      ) : (
-        <DataList
-          label="Users"
-          noun="user"
-          data={filtered}
-          getRowId={(row) => row.id}
-          isLoading={primary.isPending}
-          searchValue={searchValue}
-          sortOptions={SORT_OPTIONS}
-          searchPlaceholder="Search users"
-          globalFilter={search}
-          onGlobalFilterChange={setSearch}
-          renderItem={(row) => {
-            const isSelf = row.name === me.username;
-            return (
-              <UserItem
-                user={row}
-                isSelf={isSelf}
-                compact={compact}
-                menu={
-                  <RowMenu label={`Actions for ${row.name}`}>
-                    <DropdownMenuItem disabled={!rolesKnown} onSelect={() => setEditing(row)}>
-                      <PencilIcon aria-hidden />
-                      Edit roles
-                    </DropdownMenuItem>
-                    {/* Hidden, not disabled: deleting yourself is never an option worth explaining. */}
-                    {isSelf ? null : (
-                      <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(row)}>
-                          <Trash2Icon aria-hidden />
-                          Delete user
-                        </DropdownMenuItem>
-                      </>
-                    )}
-                  </RowMenu>
-                }
-              />
-            );
-          }}
-          emptyState={
-            rows.length > 0 ? (
-              <EmptyState
-                icon={<UsersIcon />}
-                title="No users with this role"
-                description="Nobody in your organization has this role yet."
-                action={
-                  <Button variant="outline" onClick={() => setRoleFilter(ALL_ROLES)}>
-                    Clear filter
-                  </Button>
-                }
-              />
-            ) : (
-              <EmptyState
-                icon={<UsersIcon />}
-                title="No users yet"
-                description="Create the first account for your organization."
-              />
-            )
-          }
-          toolbar={
-            <Select value={roleFilter} onValueChange={(value) => setRoleFilter(value)}>
-              <SelectTrigger aria-label="Filter by role" className="w-44 sm:w-52">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_ROLES}>All roles</SelectItem>
-                {ROLE_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          }
-        />
-      )}
+      <QueryState query={primary} errorTitle="Could not load the users" skeleton="list">
+        {() => (
+          <DataList
+            label="Users"
+            noun="user"
+            data={filtered}
+            getRowId={(row) => row.id}
+            searchValue={searchValue}
+            sortOptions={SORT_OPTIONS}
+            searchPlaceholder="Search users"
+            {...list.dataList}
+            renderItem={(row) => {
+              const isSelf = row.name === me.username;
+              return (
+                <UserItem
+                  user={row}
+                  isSelf={isSelf}
+                  compact={compact}
+                  menu={
+                    <RowMenu label={`Actions for ${row.name}`}>
+                      <DropdownMenuItem disabled={!rolesKnown} onSelect={() => setEditing(row)}>
+                        <PencilIcon aria-hidden />
+                        Edit roles
+                      </DropdownMenuItem>
+                      {/* Hidden, not disabled: deleting yourself is never an option worth explaining. */}
+                      {isSelf ? null : (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(row)}>
+                            <Trash2Icon aria-hidden />
+                            Delete user
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </RowMenu>
+                  }
+                />
+              );
+            }}
+            emptyState={
+              rows.length > 0 ? (
+                <EmptyState
+                  icon={<UsersIcon />}
+                  title="No users with this role"
+                  description="Nobody in your organization has this role yet."
+                  actions={
+                    <Button variant="outline" onClick={() => setRoleFilter(null)}>
+                      Clear filter
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  icon={<UsersIcon />}
+                  title="No users yet"
+                  description="Create the first account for your organization."
+                />
+              )
+            }
+            toolbar={
+              <Select
+                value={roleFilter ?? ALL_ROLES}
+                onValueChange={(value) => setRoleFilter(value === ALL_ROLES ? null : value)}
+              >
+                <SelectTrigger aria-label="Filter by role" className="w-44 sm:w-52">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_ROLES}>All roles</SelectItem>
+                  {ROLE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            }
+          />
+        )}
+      </QueryState>
 
       <CreateUserDialog open={createOpen} onOpenChange={setCreateOpen} />
       {editing ? (
@@ -313,6 +310,6 @@ export function UsersPage() {
           }
         }}
       />
-    </div>
+    </Page>
   );
 }

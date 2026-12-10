@@ -1,30 +1,24 @@
-import { Button } from '@oakestra/ui';
-import { ArrowLeftIcon, CompassIcon } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
-
-import { ErrorState } from './ErrorState';
+import { Button, NotFoundState } from '@oakestra/ui';
+import { ArrowLeftIcon } from 'lucide-react';
+import { useNavigate } from 'react-router';
 
 export function NotFoundPage() {
   const navigate = useNavigate();
   return (
-    <ErrorState
+    <NotFoundState
+      standalone
       data-testid="not-found"
-      icon={<CompassIcon />}
       code={404}
-      title="Page not found"
+      // Not "overview": `/` leads to the preset's start page, which may be another one.
+      back={{ href: '/', label: 'Back to start' }}
       actions={
-        <>
-          <Button asChild size="sm">
-            <Link to="/">Back to home</Link>
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => void navigate(-1)}>
-            <ArrowLeftIcon aria-hidden />
-            Go back
-          </Button>
-        </>
+        <Button variant="outline" onClick={() => void navigate(-1)}>
+          <ArrowLeftIcon aria-hidden />
+          Go back
+        </Button>
       }
     >
-      <p>The page you are looking for does not exist. Check the address or use the navigation.</p>
-    </ErrorState>
+      The page you are looking for does not exist. Check the address or use the navigation.
+    </NotFoundState>
   );
 }

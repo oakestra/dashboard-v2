@@ -92,21 +92,56 @@ export function useAddonBasePath(): string {
   return useAddonContext().basePath;
 }
 
+/** The optional last argument of `useAddonPath()` and `buildAddonPath()`. */
+export interface AddonPathOptions {
+  /**
+   * The query string. Entries whose value is `undefined` or `null` are left out, so optional
+   * filters need no condition at the call site. A string is used as it is (a leading `?` is
+   * optional).
+   */
+  search?:
+    | string
+    | URLSearchParams
+    | Readonly<Record<string, string | number | boolean | null | undefined>>;
+  /** The fragment, with or without its `#`. Used as it is, not encoded. */
+  hash?: string;
+}
+
+/** Path segments, optionally followed by `AddonPathOptions`. */
+export type AddonPathArgs =
+  | readonly (string | number)[]
+  | readonly [...segments: (string | number)[], options: AddonPathOptions];
+
+function searchString(search: AddonPathOptions['search']): string {
+  if (search === undefined) return '';
+  if (typeof search === 'string') return search.replace(/^\?/, '');
+  if (search instanceof URLSearchParams) return search.toString();
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(search)) {
+    if (value !== undefined && value !== null) params.append(key, String(value));
+  }
+  return params.toString();
+}
+
 /**
  * `useAddonPath()` for code that cannot call hooks, such as a command's `run`, where
  * `ctx.addon.path` is usually what you want. Both are this function.
  */
-export function buildAddonPath(
-  basePath: string,
-  ...segments: readonly (string | number)[]
-): string {
-  return [
+export function buildAddonPath(basePath: string, ...args: AddonPathArgs): string {
+  const last = args.at(-1);
+  const options = typeof last === 'object' ? last : undefined;
+  const segments = (options ? args.slice(0, -1) : args) as readonly (string | number)[];
+  const path = [
     basePath,
     ...segments
       .map(String)
       .filter((segment) => segment !== '')
       .map(encodeURIComponent),
   ].join('/');
+  if (!options) return path;
+  const search = searchString(options.search);
+  const hash = options.hash?.replace(/^#/, '');
+  return `${path}${search ? `?${search}` : ''}${hash ? `#${hash}` : ''}`;
 }
 
 /**
@@ -116,10 +151,14 @@ export function buildAddonPath(
  * Every argument is one path segment and gets URI-encoded, so ids containing `/`, `?` or spaces
  * stay a single segment and `useParams()` returns them unchanged. Pass `'a', 'b'`, not `'a/b'`.
  * Empty segments are skipped.
+ *
+ * A query string or fragment goes in an options object at the end, never into a segment:
+ * `addonPath('details', id, { search: { tab: 'logs' }, hash: 'events' })` is
+ * `/addons/<id>/details/<encoded id>?tab=logs#events`.
  */
-export function useAddonPath(): (...segments: readonly (string | number)[]) => string {
+export function useAddonPath(): (...args: AddonPathArgs) => string {
   const basePath = useAddonBasePath();
-  return useCallback((...segments) => buildAddonPath(basePath, ...segments), [basePath]);
+  return useCallback((...args: AddonPathArgs) => buildAddonPath(basePath, ...args), [basePath]);
 }
 
 /**

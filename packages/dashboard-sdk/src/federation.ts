@@ -77,6 +77,10 @@ export const sharedDeps: SharedDependencies = {
   'react-router': { singleton: true, requiredVersion: '^8.0.0' },
   '@tanstack/react-query': { singleton: true, requiredVersion: '^5.0.0' },
   '@oakestra/dashboard-sdk': { singleton: true, requiredVersion: caretRange(SDK_VERSION) },
+  // Stateless. Shared so an addon that uses its helpers (schemas, status helpers, the JSON client
+  // behind useAddonClient) gets the shell's copy instead of bundling its own, zod models included.
+  // Its version moves with the SDK's (one Changesets group).
+  '@oakestra/api': { singleton: true, requiredVersion: caretRange(SDK_VERSION) },
   '@oakestra/ui': { singleton: true, requiredVersion: uiRange },
   // Heavy optional parts of the UI library. Separate shared modules so the host only fetches
   // them for pages that import them; addons import the same specifiers and reuse the host copy.
@@ -88,6 +92,14 @@ export const sharedDeps: SharedDependencies = {
   '@oakestra/ui/location-map': { singleton: true, requiredVersion: uiRange },
   // The lazy FlowGraph wrapper; React Flow and dagre load only when a graph renders.
   '@oakestra/ui/flow': { singleton: true, requiredVersion: uiRange },
+  // The React Hook Form layer (bound fields, SettingsForm, FormDialog).
+  '@oakestra/ui/form': { singleton: true, requiredVersion: uiRange },
+  // Forms: `@oakestra/ui/form` reads the form context an addon's own code provides, so both must
+  // use one copy of React Hook Form. The resolvers and zod hold no state; they are shared so
+  // every addon does not ship its own copy.
+  'react-hook-form': { singleton: true, requiredVersion: '^7.50.0' },
+  '@hookform/resolvers': { singleton: true, requiredVersion: '^7.0.0' },
+  zod: { singleton: true, requiredVersion: '^4.0.0' },
 };
 
 /**

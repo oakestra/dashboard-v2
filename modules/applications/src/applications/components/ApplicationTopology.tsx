@@ -98,7 +98,7 @@ export function ApplicationTopology({ application }: { application: Application 
         icon={<NetworkIcon />}
         title="No services yet"
         description="Add a service to see which clusters run it and what it calls."
-        action={
+        actions={
           <Button asChild>
             <Link to={addonPath(application._id, 'services', 'new')}>New service</Link>
           </Button>

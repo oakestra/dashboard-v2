@@ -1,7 +1,7 @@
 // Everything is re-exported from the package root on purpose: Module Federation shares
 // `@oakestra/ui` by its bare specifier, so deep imports like `@oakestra/ui/components/button`
 // would give every addon its own private copy of the component and its React context.
-export { Alert, AlertDescription, AlertTitle } from './components/alert';
+export { Alert, AlertDescription, AlertTitle, type AlertProps } from './components/alert';
 export {
   Avatar,
   AvatarBadge,
@@ -9,8 +9,9 @@ export {
   AvatarGroup,
   AvatarGroupCount,
   AvatarImage,
+  type AvatarProps,
 } from './components/avatar';
-export { Badge, badgeVariants } from './components/badge';
+export { Badge, badgeVariants, type BadgeProps } from './components/badge';
 export {
   Breadcrumb,
   BreadcrumbEllipsis,
@@ -19,8 +20,9 @@ export {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
+  type BreadcrumbLinkProps,
 } from './components/breadcrumb';
-export { Button, buttonVariants } from './components/button';
+export { Button, buttonVariants, type ButtonProps } from './components/button';
 export {
   Card,
   CardAction,
@@ -32,6 +34,7 @@ export {
 } from './components/card';
 export {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -41,6 +44,9 @@ export {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
+  type DialogContentProps,
+  type DialogSize,
+  type DialogFooterProps,
 } from './components/dialog';
 export {
   DropdownMenu,
@@ -58,6 +64,9 @@ export {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  type DropdownMenuItemProps,
+  type DropdownMenuLabelProps,
+  type DropdownMenuSubTriggerProps,
 } from './components/dropdown-menu';
 export {
   Field,
@@ -70,6 +79,10 @@ export {
   FieldSeparator,
   FieldSet,
   FieldTitle,
+  type FieldLegendProps,
+  type FieldProps,
+  type FieldSeparatorProps,
+  type FieldErrorProps,
 } from './components/field';
 export { Input } from './components/input';
 export { Label } from './components/label';
@@ -84,6 +97,8 @@ export {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
+  type SheetContentProps,
+  type SheetSize,
 } from './components/sheet';
 export {
   Sidebar,
@@ -110,6 +125,14 @@ export {
   SidebarSeparator,
   SidebarTrigger,
   useSidebar,
+  type SidebarMenuSubButtonProps,
+  type SidebarProviderProps,
+  type SidebarProps,
+  type SidebarGroupLabelProps,
+  type SidebarGroupActionProps,
+  type SidebarMenuButtonProps,
+  type SidebarMenuActionProps,
+  type SidebarMenuSkeletonProps,
 } from './components/sidebar';
 export { Skeleton } from './components/skeleton';
 export {
@@ -122,7 +145,7 @@ export {
   TableHeader,
   TableRow,
 } from './components/table';
-export { Toaster, toast } from './components/sonner';
+export { Toaster, toast, type ToasterProps } from './components/sonner';
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/tooltip';
 export {
   Accordion,
@@ -151,9 +174,21 @@ export {
 } from './components/checkbox-group';
 export { Collapsible, CollapsibleContent, CollapsibleTrigger } from './components/collapsible';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog';
-export { CollectionSearch, useSearchText } from './components/collection-search';
+export {
+  CollectionSearch,
+  useSearchText,
+  type CollectionSearchProps,
+} from './components/collection-search';
 export { EmptyState, type EmptyStateProps } from './components/empty-state';
-export { Fact, FactList, type FactProps } from './components/fact-list';
+export {
+  Fact,
+  FactList,
+  type FactListLayout,
+  type FactListProps,
+  type FactProps,
+} from './components/fact-list';
+export { WidgetFrame, type WidgetFrameProps } from './components/widget-frame';
+export { useColorScheme, type ColorScheme } from './lib/color-scheme';
 export {
   InspectorPanel,
   InspectorSection,
@@ -172,9 +207,104 @@ export {
   ItemMedia,
   ItemSeparator,
   ItemTitle,
+  type ItemProps,
+  type ItemMediaProps,
 } from './components/item';
 export { stretchedLinkClassName } from './lib/stretched-link';
 export { PageHeader, type PageHeaderProps } from './components/page-header';
+export {
+  Page,
+  PageSection,
+  Subsection,
+  type PageProps,
+  type PageSectionProps,
+  type PageWidth,
+  type SubsectionProps,
+} from './components/page';
+export {
+  CardGrid,
+  Inline,
+  Stack,
+  type CardGridProps,
+  type InlineProps,
+  type LayoutGap,
+  type StackProps,
+} from './components/layout';
+export {
+  PageChromeProvider,
+  PageLink,
+  UnsavedChangesGuard,
+  useDocumentTitle,
+  type PageChrome,
+  type PageChromeProviderProps,
+  type PageLinkProps,
+} from './components/page-chrome';
+export {
+  CrashState,
+  ForbiddenState,
+  NotFoundState,
+  PageMessage,
+  type BackLink,
+  type CrashStateProps,
+  type ForbiddenStateProps,
+  type NotFoundStateProps,
+  type PageMessageProps,
+} from './components/page-message';
+export {
+  QueryState,
+  type FoundQueryStateProps,
+  type MultiQueryStateProps,
+  type NotFoundOption,
+  type QueryLike,
+  type QueryStateOptions,
+  type SingleQueryStateProps,
+} from './components/query-state';
+export {
+  BodySkeleton,
+  PageSkeleton,
+  SectionSkeleton,
+  type BodySkeletonProps,
+  type PageSkeletonProps,
+  type SectionSkeletonProps,
+  type SkeletonPreset,
+} from './components/skeletons';
+export { FormSection, type FormSectionProps } from './components/form-section';
+export {
+  SettingRow,
+  type SettingControlProps,
+  type SettingRowProps,
+} from './components/setting-row';
+export {
+  FormGrid,
+  FormGridItem,
+  FormLayout,
+  SectionOutline,
+  type FormGridItemProps,
+  type FormGridProps,
+  type FormLayoutProps,
+  type SectionOutlineProps,
+} from './components/form-layout';
+export { useFieldStatus } from './components/form-registry';
+export {
+  FormAlert,
+  SaveBar,
+  SubmitButton,
+  type FormAlertProps,
+  type SaveBarProps,
+  type SubmitButtonProps,
+} from './components/save-bar';
+export {
+  OneTimeSecret,
+  PasswordInput,
+  SecretInput,
+  StoredSecretInput,
+  type OneTimeSecretProps,
+  type PasswordInputProps,
+  type SecretChange,
+  type SecretInputProps,
+  type StoredSecretInputProps,
+} from './components/secret-input';
+export { TabNav, TabNavLink, type TabNavLinkProps, type TabNavProps } from './components/tab-nav';
 export { SectionCard, type SectionCardProps } from './components/section-card';
 export { StatCard, StatGroup, type StatCardProps } from './components/stat-card';
 export {
@@ -193,11 +323,12 @@ export {
   PaginationLink,
   PaginationNext,
   PaginationPrevious,
+  type PaginationLinkProps,
 } from './components/pagination';
 export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './components/popover';
 export { Progress } from './components/progress';
 export { Kbd } from './components/kbd';
-export { Slider } from './components/slider';
+export { Slider, type SliderProps } from './components/slider';
 export { PointerGauge, type PointerGaugeProps } from './components/pointer-gauge';
 export { SourceTag, type SourceTagProps } from './components/source-tag';
 export { ScrollArea, ScrollBar } from './components/scroll-area';
@@ -212,27 +343,57 @@ export {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
+  type SelectTriggerProps,
 } from './components/select';
 export { Switch } from './components/switch';
-export { Tabs, TabsContent, TabsList, TabsTrigger } from './components/tabs';
+export {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  type TabsListProps,
+  type TabsVariant,
+} from './components/tabs';
 export { Textarea } from './components/textarea';
-export { Toggle, toggleVariants } from './components/toggle';
-export { ToggleGroup, ToggleGroupItem } from './components/toggle-group';
+export { Toggle, toggleVariants, type ToggleProps } from './components/toggle';
+export {
+  ToggleGroup,
+  ToggleGroupItem,
+  type ToggleGroupProps,
+  type ToggleGroupItemProps,
+} from './components/toggle-group';
 export { useIsMobile } from './hooks/use-mobile';
 export { cn } from './lib/utils';
 // Lives in the root export so the host can configure maps at startup without loading the map
 // subpath (and its stylesheet) on every page.
 export { setMapWorkerUrl } from './lib/map-worker';
 export { DEFAULT_MAP_STYLES, setMapStyles, type MapStyleUrls } from './lib/map-styles';
-export { CopyButton } from './components/copy-button';
-export { JsonViewer } from './components/json-viewer';
-export { QueryErrorAlert } from './components/query-error-alert';
+export { CopyButton, type CopyButtonProps } from './components/copy-button';
+export { JsonViewer, type JsonViewerProps } from './components/json-viewer';
+export { CodeBlock, InlineCode, type CodeBlockProps } from './components/code-block';
+export { RelativeTime, type RelativeTimeProps } from './components/relative-time';
+export { LinkList, LinkListItem, type LinkListItemProps } from './components/link-list';
+export {
+  FilterChips,
+  type FilterChipOption,
+  type FilterChipsProps,
+} from './components/filter-chips';
+export {
+  OptionSelect,
+  type OptionSelectOption,
+  type OptionSelectProps,
+} from './components/option-select';
+export { createToneMap, humanizeState } from './lib/tone';
+export { QueryErrorAlert, type QueryErrorAlertProps } from './components/query-error-alert';
 export { downloadJson, downloadText } from './lib/download';
 export {
   BYTES_PER_MB,
+  formatAge,
   formatBytes,
+  formatCount,
   formatDate,
   formatDateTime,
+  formatDuration,
   formatLegacyDate,
   formatMegabytes,
   formatPercent,

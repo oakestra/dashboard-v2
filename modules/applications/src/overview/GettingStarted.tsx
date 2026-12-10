@@ -12,7 +12,7 @@ export function GettingStarted({ onCreate }: { onCreate: () => void }) {
     <SectionCard
       title="Deploy your first service"
       description="You have no applications yet. Three steps get something running."
-      action={
+      actions={
         <Button onClick={onCreate}>
           <PlusIcon aria-hidden /> New application
         </Button>

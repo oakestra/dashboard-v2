@@ -1,7 +1,7 @@
 import { http, HttpResponse } from '@oakestra/mocks';
 import type { Contributions } from '@oakestra/dashboard-sdk';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { linkedAddons } from '../app/modules';
 import { addonSource } from '../core/addons/ui-addons';
@@ -428,6 +428,70 @@ describe('application detail page (linked addon)', () => {
     expect(router.state.location.search).toBe('');
   });
 
+  it('keeps a link to an addon tab until addons have loaded, then drops the tab from the URL', async () => {
+    const { services, router } = renderApp({
+      linked: linkedAddons,
+      route: `/applications/${alicesApp()._id}?tab=flops:rounds`,
+      user: { username: 'alice' },
+    });
+    await screen.findByRole('heading', { name: alicesApp().application_name });
+
+    expect(screen.getByRole('tab', { name: 'Services' })).toHaveAttribute('aria-selected', 'true');
+    expect(new URLSearchParams(router.state.location.search).get('tab')).toBe('flops:rounds');
+
+    act(() => services.addons.setState({ availability: 'available' }));
+
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    expect(screen.getByRole('tab', { name: 'Services' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('lists application.detail.actions after the built-in menu entries', async () => {
+    const run = vi.fn();
+    const { services, user, router } = renderDetail([
+      {
+        id: 'ext',
+        label: 'Ext',
+        routes: [],
+        contributions: {
+          'application.detail.actions': [{ id: 'help', label: 'Open help', path: '/help' }],
+        },
+      },
+    ]);
+    await screen.findByRole('heading', { name: alicesApp().application_name });
+    act(() =>
+      services.contributions
+        .getState()
+        .register(
+          addonSource(
+            { name: 'flops', version: '1.2.0', basePath: '/addons/flops', origin: 'manager' },
+            'Flops',
+          ),
+          { 'application.detail.actions': [{ id: 'export', label: 'Export', run }] },
+        ),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent?.trim())).toEqual([
+      'Edit',
+      'Delete',
+      'Open help',
+      'ExportFlopsv1.2.0',
+    ]);
+    expect(screen.getAllByRole('separator')).toHaveLength(2);
+
+    await user.click(screen.getByRole('menuitem', { name: /Export/ }));
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    expect(run.mock.calls[0]?.[0]).toMatchObject({
+      applicationId: alicesApp()._id,
+      addon: { addonId: 'flops', basePath: '/addons/flops' },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Open help' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/help'));
+  });
+
   it('shows a not-found page for an unknown application', async () => {
     renderApp({ linked: linkedAddons, route: '/applications/nope', user: { username: 'alice' } });
 
@@ -447,7 +511,7 @@ describe('application detail page (linked addon)', () => {
     const dialog = await screen.findByRole('dialog');
     await user.clear(within(dialog).getByLabelText('Name'));
     await user.type(within(dialog).getByLabelText('Name'), 'metrics');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByRole('heading', { name: 'metrics' })).toBeVisible();
     await waitFor(() =>

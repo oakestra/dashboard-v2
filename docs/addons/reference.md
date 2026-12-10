@@ -50,7 +50,6 @@ completion. The object must be the **default export** of the module your build e
 | `children`  | `readonly AddonRoute[]`                    | Nested routes. The parent component renders them with `<Outlet />` from `react-router`.                                                                             |
 | `roles`     | `readonly Role[]`                          | Optional. Only users with at least one of these roles may open the route and its children; others get the shell's "Access denied" page. Empty or missing: everyone. |
 | `crumb`     | `string \| ComponentType<AddonCrumbProps>` | Optional. Breadcrumb of the route, linking to its matched path: a label, or a component that renders one (see below). Routes without one add no breadcrumb.         |
-| `fullWidth` | `boolean`                                  | Optional. `true` lets the page fill the width next to the sidebar instead of the shell's centered column. Inherited by children; a child can set `false` again.     |
 
 How addon routes behave:
 
@@ -87,11 +86,10 @@ How addon routes behave:
   route, and a child can restrict further. A denied page shows the same "Access denied" page as
   core pages; the sidebar and breadcrumbs stay. For a denied child, it appears in the parent's
   `<Outlet />`. See [Users and roles](#users-and-roles).
-- Pages share the shell's centered column (at most `80rem`, Tailwind's `max-w-7xl`) by default.
-  Set `fullWidth: true` on a route whose page is mostly a canvas, an editor or a split view to
-  give it the whole width next to the sidebar. The deepest matched route that sets `fullWidth`
-  decides, so it applies to children unless they set it too. Shells older than this field ignore
-  it, so the page still works there, just in the centered column.
+- A page's width is the page's own choice: `<Page width="full">` from `@oakestra/ui` gives a
+  canvas, an editor or a split view the whole width next to the sidebar. `default`, `readable` and
+  `form` are capped and left-aligned. Content that does not render a `Page` is held in the same
+  centered column as `default` by the shell.
 
 Nested routes and a lazy page:
 
@@ -152,8 +150,7 @@ fails, the addon gets the state `failed` and nothing of it is shown. It is rejec
 - a route `path` starts with `/`, or `Component` is not a React component (a function or a
   `memo`/`lazy`/`forwardRef` object; a JSX element is not caught here and fails when it renders),
 - a route's `roles` is not a list of strings, its `crumb` is neither a non-empty string nor a
-  React component, or its
-  `fullWidth` is not a boolean,
+  React component,
 - a contribution misses a required field (`id`, `label`/`title`, `component`, `path`), or a field
   has the wrong type (for example `order` that is not a finite number),
 - two contributions **to the same extension point** have the same `id`,
@@ -175,15 +172,18 @@ type Contributions = {
 };
 ```
 
-| Point id                  | Item type                 | Context props                  | Rendered at                                                                                                               |
-| ------------------------- | ------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `nav.items`               | `NavItem`                 | none (not a component)         | Sidebar                                                                                                                   |
-| `home.widgets`            | `Widget`                  | `{}`                           | Overview page `/`: summary row, sections or widget grid, by [`size`](#widget-sizes-on-the-overview)                       |
-| `application.detail.tabs` | `Tab<ApplicationContext>` | `{ applicationId }`            | `/applications/:appId`, tab list after "Services"                                                                         |
-| `service.detail.tabs`     | `Tab<ServiceContext>`     | `{ applicationId, serviceId }` | `/applications/:appId/services/:serviceId`, tab list after "JSON"                                                         |
-| `cluster.widgets`         | `Widget<ClusterContext>`  | `{ clusterId }`                | `/infrastructure/clusters/:clusterId`, bottom of the page (only `Admin` and `Infrastructure_Provider` can open this page) |
-| `command.actions`         | `CommandAction`           | none (not a component)         | The "Find or run anything" palette (Ctrl or Cmd K), see [below](#command-palette-commandactions-commandsources)           |
-| `command.sources`         | `CommandSource`           | none (not a component)         | The same palette, as a group of live search results                                                                       |
+| Point id                     | Item type                          | Context props                  | Rendered at                                                                                                               |
+| ---------------------------- | ---------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `nav.items`                  | `NavItem`                          | none (not a component)         | Sidebar                                                                                                                   |
+| `home.widgets`               | `Widget`                           | `{}`                           | Overview page `/`: summary row, sections or widget grid, by [`size`](#widget-sizes-on-the-overview)                       |
+| `application.detail.tabs`    | `Tab<ApplicationContext>`          | `{ applicationId }`            | `/applications/:appId`, tab list after "Services"                                                                         |
+| `service.detail.tabs`        | `Tab<ServiceContext>`              | `{ applicationId, serviceId }` | `/applications/:appId/services/:serviceId`, tab list after "JSON"                                                         |
+| `cluster.widgets`            | `Widget<ClusterContext>`           | `{ clusterId }`                | `/infrastructure/clusters/:clusterId`, bottom of the page (only `Admin` and `Infrastructure_Provider` can open this page) |
+| `command.actions`            | `CommandAction`                    | none (not a component)         | The "Find or run anything" palette (Ctrl or Cmd K), see [below](#command-palette-commandactions-commandsources)           |
+| `command.sources`            | `CommandSource`                    | none (not a component)         | The same palette, as a group of live search results                                                                       |
+| `application.detail.actions` | `DetailAction<ApplicationContext>` | none (not a component)         | `/applications/:appId`, "More actions" menu in the header, see [below](#detail-page-menus-detailactions)                  |
+| `service.detail.actions`     | `DetailAction<ServiceContext>`     | none (not a component)         | `/applications/:appId/services/:serviceId`, "More actions" menu in the header                                             |
+| `cluster.detail.actions`     | `DetailAction<ClusterContext>`     | none (not a component)         | `/infrastructure/clusters/:clusterId`, "More actions" menu in the header                                                  |
 
 The ids are also exported at runtime as `EXTENSION_POINT_IDS`.
 
@@ -207,7 +207,7 @@ of their page and always come first.
 | `label`    | `string`                                         | Required. Link text.                                                                                     |
 | `path`     | `string`                                         | Required. **Relative** to the addon base path. `''` is the index route, `'jobs'` is `/addons/<id>/jobs`. |
 | `icon`     | `ComponentType<IconProps>`                       | Optional. Receives `className`. Lucide icons (`lucide-react`) fit.                                       |
-| `group`    | `'main' \| 'management' \| 'addons' \| 'footer'` | Optional. Addon items default to `'addons'`.                                                             |
+| `group`    | `'main' \| 'management' \| 'addons' \| 'footer'` | Optional. Ignored for addons loaded at runtime, see [Placement](#placement-in-the-sidebar).              |
 | `badge`    | `ComponentType`                                  | Optional. A count or marker at the end of the link. See [Badges](#badges).                               |
 | `children` | `readonly NavSubItem[]`                          | Optional. Links shown nested under this item. See [Sub-items](#sub-items).                               |
 
@@ -215,7 +215,8 @@ The sidebar groups have these headings: `main` is "Platform", `management` is "M
 `addons` is "Addons". `footer` has no heading: it is pinned to the bottom of the sidebar and
 stays visible while the groups above scroll. It is meant for items people need from anywhere but
 not for their daily work, such as help or settings. Most addons should not use it. Built-in
-orders, for placing your item:
+orders, for placing a built-in module's item (addons loaded at runtime are placed for you, see
+[Placement](#placement-in-the-sidebar)):
 
 | Group        | Built-in items (order)                                           |
 | ------------ | ---------------------------------------------------------------- |
@@ -226,6 +227,27 @@ orders, for placing your item:
 
 A nav item has no `visible` function and receives no context. If the icon throws while
 rendering, the shell hides only the icon.
+
+#### Placement in the sidebar
+
+An addon loaded at runtime (from the addons manager, a preset or a dev override) cannot know which
+other addons a deployment runs, so it does not get to place itself among them:
+
+- Its top-level items always go to the "Addons" group. `group` is ignored, so an addon cannot
+  push itself between the built-in items.
+- The group is one A to Z list. The items of one addon stay together, as a block sorted by the
+  label of its first item (case-insensitive). Within the block, items keep their `order` and then
+  the order they are declared in; `order` has no effect across addons.
+- While an addon is still downloading, a placeholder row holds its place (sorted by the addon's
+  name), so the list does not jump when its items arrive. An addon that fails to load gets no row.
+- The deployment decides the rest with a [preset](presets.md#nav-overrides): a `group` there moves an
+  item out of "Addons" (it then sorts by `order` like the built-in items of that group), and an
+  `order` there pins the item before the alphabetical rest of its group.
+
+Modules built into the dashboard (core modules and linked packages) keep the `group` and `order`
+they declare; one that chooses `addons` joins the same A to Z list. The "Addons" heading folds the
+group away; the dashboard remembers that per user, and opens it again while the user is on one of
+its pages.
 
 #### Sub-items
 
@@ -418,10 +440,11 @@ import { Slot } from '@oakestra/dashboard-sdk';
 />;
 ```
 
-- `point` is any extension point that renders components: not `nav.items`, `command.actions` or
-  `command.sources`, which are data the shell reads itself (`RenderablePointId` is the type of
-  the rest). `context` is required unless the point's
-  context is empty, and is spread into each contributed component.
+- `point` is any extension point that renders components: not `nav.items`, `command.actions`,
+  `command.sources` or the `*.detail.actions`, which are data (`DataPointId`, read with
+  [`useContributions`](#reading-data-points-usecontributions)); `RenderablePointId` is the type
+  of the rest. `context` is required unless the point's context is empty, and is spread into each
+  contributed component.
 - `render` wraps each contribution; `content` is already inside an error boundary. `source` is
   `SlotSource`: `{ kind: 'core' | 'addon'; id: string; label: string }` plus, for addons loaded at
   runtime, `remote: true`, `displayName` (the addon's `label`, or its id) and `version`. Built-in
@@ -431,9 +454,105 @@ import { Slot } from '@oakestra/dashboard-sdk';
 - `empty` renders when nothing is contributed or nothing is visible to the user. It also renders
   outside a host, e.g. in a plain unit test.
 - `wrap(children)` wraps all rendered contributions together and only runs when there is at
-  least one, for chrome that must not appear for an empty slot. The applications package uses it
-  for its tab list: without contributed tabs, `empty` shows the page without tabs.
+  least one, for chrome that must not appear for an empty slot.
 - `roles`, `visible` and `order` apply exactly as for the shell's own slots.
+
+For a tab point, use `SlotTabs` instead: it does the tab list, the URL and the fallbacks.
+
+### Tabs that addons can add to: `SlotTabs`
+
+A page with tabs of its own that also hosts a tab point (`application.detail.tabs`,
+`service.detail.tabs`; `TabPointId` is the type) renders all of them with one component:
+
+```tsx
+import { SlotTabs, type SlotTabsComponents } from '@oakestra/dashboard-sdk';
+import { SourceTag, Tabs, TabsContent, TabsList, TabsTrigger } from '@oakestra/ui';
+
+// Module scope: the same object on every render.
+const TAB_COMPONENTS: SlotTabsComponents = { Tabs, TabsList, TabsTrigger, TabsContent, SourceTag };
+
+<SlotTabs
+  point="application.detail.tabs"
+  context={tabContext} // memoized: useMemo(() => ({ applicationId }), [applicationId])
+  components={TAB_COMPONENTS}
+  tabs={[
+    { id: 'services', label: 'Services', content: <Services /> },
+    { id: 'topology', label: 'Topology', content: <Topology /> },
+  ]}
+/>;
+```
+
+- The page's `tabs` (`{ id, label, content }`, `label` may be markup such as a count badge) come
+  first, the contributed ones after them in their `order`. A contributed tab of an addon loaded
+  at runtime gets a `SourceTag` with its name and version; built-in packages get none.
+- Each contributed panel sits in its own error boundary, like every `<Slot>` item.
+- The tab list only shows when there is more than one tab in all; a single tab renders its
+  content alone.
+- The active tab lives in the `tab` search param (`param` changes the name). The first tab is
+  the default and keeps the URL clean; switching replaces the history entry. A contributed tab's
+  value is `<addon id>:<tab id>`, so links to it survive a reload.
+- A URL naming a tab that does not exist shows the first tab. While addons are still loading
+  (discovery has not answered, or an addon is still downloading) the URL is left as it is, so a
+  link to an addon's tab opens it as soon as the addon arrives. Once loading is done, a tab that
+  never came, or whose addon has been removed, is taken out of the URL.
+- `tabParams` names search params that only mean something on one tab (the topology's selected
+  `node`); choosing another tab removes them. `panelClassName` is set on every panel.
+- The SDK has no components of its own, so the page passes them in `components`: always the
+  `@oakestra/ui` ones above, which keeps the tabs looking like every other page and lets unit tests
+  render real tabs.
+- To switch tabs from inside a panel ("Show instances"), call the setter of
+  `useTabParam([...your tab ids])`: both read the same search param.
+- Outside a shell (`renderInHost`, a plain unit test) only the page's own tabs are shown.
+
+### Detail page menus (`*.detail.actions`)
+
+`application.detail.actions`, `service.detail.actions` and `cluster.detail.actions` add entries to
+the "More actions" menu in the header of an application's, a service's and a cluster's page. They
+are listed after the page's own entries, behind a separator; the cluster page, which has no
+entries of its own, only shows the menu when something is contributed. Like commands, they are
+data, not components.
+
+| Field         | Type                                                     | Description                                                                                 |
+| ------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `label`       | `string`                                                 | Required. Text of the entry.                                                                |
+| `icon`        | `ComponentType<IconProps>`                               | Optional. Shown in front of the label.                                                      |
+| `destructive` | `boolean`                                                | Optional. Styles the entry as destructive. Nothing asks for confirmation on your behalf.    |
+| `path`        | `string`                                                 | Exactly one of `path` and `run`. Relative to your base path, like an action's `path` above. |
+| `run`         | `(ctx: DetailActionContext<C>) => void \| Promise<void>` | Called with the entity (see below). A throw or rejection shows up as an error toast.        |
+
+`DetailActionContext<C>` is the command context (`api`, `notify`, `user`, `queryClient`,
+`navigate`, `addon`, `isFeatureEnabled`) plus the ids of the page's entity, the same fields as
+the point's tab or widget context (`applicationId`, `serviceId`, `clusterId`). A `path` is the
+same for every entity; to open a page about this one, navigate from `run`:
+
+```ts
+'application.detail.actions': [
+  {
+    id: 'costs',
+    label: 'Show costs',
+    icon: ReceiptIcon,
+    run: (ctx) => ctx.navigate(ctx.addon!.path('costs', ctx.applicationId)),
+  },
+  { id: 'reset', label: 'Reset quota', destructive: true, roles: ['Admin'], run: resetQuota },
+],
+```
+
+The same validation as for commands applies when the addon loads: `path` XOR `run`, a relative
+path that does not climb out with `..`, a component as `icon`.
+
+An addon page with a menu of its own can offer the same points' entries with
+`useContributedActions(point, target)`: it returns `ContributedAction`s (`key`, `label`, `icon`,
+`destructive`, `source`, `href` for path entries, and `select()`, which opens the page or calls
+`run` with `target` and the context, toasting a failure). Render a `SourceTag` when
+`source.remote` is set.
+
+### Reading data points (`useContributions`)
+
+`useContributions(point)` returns the entries contributed to a data point (`DataPointId`) that
+the current user may see, in display order: `ContributionEntry` objects with the `item`, its
+`source` (`SlotSource`), a unique `key` and the contributor's `addon` context (absent for core
+modules). Outside a shell it returns an empty list. Renderable points are not accepted: render
+them with `<Slot>` or `SlotTabs`, which isolate each contribution.
 
 ### Command palette (`command.actions`, `command.sources`)
 
@@ -540,7 +659,7 @@ a React component, so do not call hooks in it.
 
 Every rendered contribution and every addon page has its own error boundary. If your component
 throws, only its place shows a calm inline state: "<title> from <addon> failed to render.", a
-note that the rest of the page keeps working, a **Reload** button that renders the component again
+note that the rest of the page keeps working, a **Try again** button that renders the component again
 and a collapsed "Error details" with the error message. If the failure is that the addon's code
 could not be downloaded, the button reloads the whole page instead. See
 [troubleshooting](troubleshooting.md#a-contribution-crashes).
@@ -577,8 +696,6 @@ export default defineAddon({
         label: 'Monitoring',
         path: '',
         icon: ServerIcon,
-        group: 'management',
-        order: 30,
         roles: ['Admin', 'Infrastructure_Provider'],
       },
     ],
@@ -600,23 +717,26 @@ export default defineAddon({
 
 All hooks read React context that the shell provides. They only work inside the shell.
 
-| Hook / helper                       | Returns                        | Where it works                      | Description                                                                                                           |
-| ----------------------------------- | ------------------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `useOakestraApi()`                  | `OakestraApi`                  | anywhere in the shell               | API client with the user's token. See [The API client](#the-api-client).                                              |
-| `useCurrentUser()`                  | `CurrentUser \| null`          | anywhere in the shell               | The logged-in user, `null` when logged out.                                                                           |
-| `usePermissions()`                  | `Permissions`                  | anywhere in the shell               | `{ roles, hasRole(role), hasAnyRole(roles) }` for the current user.                                                   |
-| `useNotify()`                       | `Notify`                       | anywhere in the shell               | Toasts: `success`, `info`, `warning`, `error`.                                                                        |
-| `useAddonContext()`                 | `AddonContextValue`            | addon pages and addon contributions | `{ addonId, version, basePath }` of the addon the component belongs to.                                               |
-| `useAddonBasePath()`                | `string`                       | addon pages and addon contributions | `basePath` from `useAddonContext()`, for example `/addons/insights`.                                                  |
-| `useAddonApi()`                     | `AddonApi`                     | addon pages and addon contributions | Client for the addon's own backend, see [Calling your addon's backend](#calling-your-addons-backend).                 |
-| `useAddonPath()`                    | `(...segments) => string`      | addon pages and addon contributions | Builds links below the base path, see below.                                                                          |
-| `buildAddonPath(basePath, ...segs)` | `string`                       | anywhere (plain function)           | What `useAddonPath()` calls, for code without hooks. In a command, `ctx.addon.path(...)` is this with your base path. |
-| `useFeatureEnabled(id)`             | `boolean`                      | anywhere in the shell               | Whether the deployment enables the feature `id` (a built-in module id or addon name), see below.                      |
-| `useHostLinks()`                    | `HostLinks`                    | anywhere in the shell               | Links to services next to the dashboard the deployment configures: `{ grafanaUrl? }`. See below.                      |
-| `useHostContext()`                  | `HostContextValue`             | anywhere in the shell               | Everything at once: `{ sdkVersion, user, api, notify, ... }`. `sdkVersion` is the shell's SDK version.                |
-| `addonQueryKey(addonId, ...parts)`  | `['addon', addonId, ...parts]` | anywhere (plain function)           | Query key prefix, see [Data fetching rules](#data-fetching-rules).                                                    |
-| `hasAnyRole(user, roles)`           | `boolean`                      | anywhere (plain function)           | `true` if `roles` is empty or missing, or the user has one of them. `false` for `null` user and a non-empty list.     |
-| `describeError(error)`              | `string`                       | anywhere (plain function)           | A sentence for a toast or an inline error, see [The API client](#the-api-client).                                     |
+| Hook / helper                          | Returns                             | Where it works                      | Description                                                                                                             |
+| -------------------------------------- | ----------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `useOakestraApi()`                     | `OakestraApi`                       | anywhere in the shell               | API client with the user's token. See [The API client](#the-api-client).                                                |
+| `useCurrentUser()`                     | `CurrentUser \| null`               | anywhere in the shell               | The logged-in user, `null` when logged out.                                                                             |
+| `usePermissions()`                     | `Permissions`                       | anywhere in the shell               | `{ roles, hasRole(role), hasAnyRole(roles) }` for the current user.                                                     |
+| `useNotify()`                          | `Notify`                            | anywhere in the shell               | Toasts: `success`, `info`, `warning`, `error`.                                                                          |
+| `useAddonContext()`                    | `AddonContextValue`                 | addon pages and addon contributions | `{ addonId, version, basePath }` of the addon the component belongs to.                                                 |
+| `useAddonBasePath()`                   | `string`                            | addon pages and addon contributions | `basePath` from `useAddonContext()`, for example `/addons/insights`.                                                    |
+| `useAddonApi()`                        | `AddonApi`                          | addon pages and addon contributions | Client for the addon's own backend, see [Calling your addon's backend](#calling-your-addons-backend).                   |
+| `useAddonPath()`                       | `(...segments, options?) => string` | addon pages and addon contributions | Builds links below the base path, see below.                                                                            |
+| `buildAddonPath(basePath, ...segs)`    | `string`                            | anywhere (plain function)           | What `useAddonPath()` calls, for code without hooks. In a command, `ctx.addon.path(...)` is this with your base path.   |
+| `useFeatureEnabled(id)`                | `boolean`                           | anywhere in the shell               | Whether the deployment enables the feature `id` (a built-in module id or addon name), see below.                        |
+| `useHostLinks()`                       | `HostLinks`                         | anywhere in the shell               | Links to services next to the dashboard the deployment configures: `{ grafanaUrl? }`. See below.                        |
+| `useHostContext()`                     | `HostContextValue`                  | anywhere in the shell               | Everything at once: `{ sdkVersion, user, api, notify, ... }`. `sdkVersion` is the shell's SDK version.                  |
+| `addonQueryKey(addonId, ...parts)`     | `['addon', addonId, ...parts]`      | anywhere (plain function)           | Query key prefix, see [Data fetching rules](#data-fetching-rules).                                                      |
+| `hasAnyRole(user, roles)`              | `boolean`                           | anywhere (plain function)           | `true` if `roles` is empty or missing, or the user has one of them. `false` for `null` user and a non-empty list.       |
+| `describeError(error)`                 | `string`                            | anywhere (plain function)           | A sentence for a toast or an inline error, see [The API client](#the-api-client).                                       |
+| `useListParams(options)`               | `ListParams`                        | inside the router                   | Search, filters, sort and page of a collection page in the URL, see below.                                              |
+| `useContributions(point)`              | `ContributionEntry[]`               | anywhere in the shell               | The entries of a data point, see [Reading data points](#reading-data-points-usecontributions).                          |
+| `useContributedActions(point, target)` | `ContributedAction[]`               | anywhere in the shell               | The entries of a `*.detail.actions` point, ready for a menu, see [Detail page menus](#detail-page-menus-detailactions). |
 
 Errors:
 
@@ -660,6 +780,44 @@ addonPath('jobs', 'a/b'); // '/addons/insights/jobs/a%2Fb'
 
 Pass segments separately (`addonPath('a', 'b')`): `addonPath('a/b')` is a single segment
 `a%2Fb`.
+
+A query string or fragment goes in an options object after the segments (`AddonPathOptions`),
+never into a segment, where its `?` would be encoded. `search` is a record (entries that are
+`undefined` or `null` are left out), a `URLSearchParams` or a string; `hash` is used as it is,
+with or without its `#`. `buildAddonPath` and `ctx.addon.path` take the same argument:
+
+```tsx
+addonPath('jobs', { search: { state: 'failed', owner: filter ?? undefined } });
+// '/addons/insights/jobs?state=failed'
+addonPath(app.id, { search: { tab: 'topology', node: nodeId }, hash: 'graph' });
+// '/addons/insights/<id>?tab=topology&node=<node>#graph'
+```
+
+`useListParams(options)` keeps the state of a collection page in the URL, each part in its own
+search param: the search text (`q`), named filters (a param per name), the sort option (`sort`)
+and the page (`page`, 1-based, and `size`). A part at its default is removed from the URL, every
+change replaces the history entry, and changing the search or a filter goes back to the first
+page. The result spreads into `DataList` and `FilterChips` as it is:
+
+```tsx
+const list = useListParams({ filters: ['status'], defaultSort: 'name' });
+const rows = useMemo(
+  () => jobs.filter((job) => list.filters.status.value === null || job.status === list.filters.status.value),
+  [jobs, list.filters.status.value],
+);
+
+<FilterChips label="Status" options={STATUS_OPTIONS} {...list.filters.status} />
+<DataList {...list.dataList} label="Jobs" noun="job" data={rows} sortOptions={SORT_OPTIONS} ... />
+```
+
+- `filters: ['status']` gives `list.filters.status`: `{ value, onValueChange }`, `null` for
+  "All", which removes the param.
+- `defaultSort` is the id of your first sort option (default `''`, which `DataList` also reads as
+  the first option, but then choosing it puts its id in the URL).
+- `defaultPageSize` is the first of the list's page sizes: 25 for a list (the default), 12 for
+  a `layout="grid"`.
+- `params` renames the params (`{ search: 'find', page: 'p' }`) for a page with two lists.
+- `list.search` and `list.setSearch` are there for a search box outside a `DataList`.
 
 `Notify` methods take `(message: string, options?: { description?: string; id?: string })`. A
 toast with the same `id` replaces the previous one instead of adding a new one.
@@ -831,7 +989,8 @@ default-src 'none'; sandbox`, `Content-Disposition: attachment` and `nosniff`, b
   for the caller). 200 confirms the user, 401 means the token is invalid or expired.
 - In `pnpm dev` the shell reaches your backend only through `ADDON_ASSETS=<name>=<url>`; without
   it the request gets a 404 with a hint instead of the page's HTML.
-- In tests, `renderInHost(ui, { addonFetch })` replaces the shell's host function. It gets the
+- In tests, `renderInHost(ui, { backend })` replaces the shell's host function, usually with
+  `createFakeBackend` (see [testing](#testing)); a plain function there gets the
   final `Request` with an absolute URL; without it `fetch` throws a hint that it was not mocked.
 
 The nginx config of your UI container needs a `/api/` location. This is the block the
@@ -1069,7 +1228,7 @@ export function JobsChart({ data }: { data: { day: string; jobs: number }[] }) {
 ```
 
 `DataTable` notes: `label` is required (accessible name), `data` may be `undefined` while
-loading, `isLoading` shows skeleton rows, `onRowClick` makes rows clickable, column
+loading, `loading` shows skeleton rows, `onRowClick` makes rows clickable, column
 `meta: { numeric: true }` right-aligns numbers. Sorting, search and paging are built in.
 
 Never import a deep path such as `@oakestra/ui/src/components/button`. It would bypass the
@@ -1101,10 +1260,15 @@ it('shows the cluster names', async () => {
 });
 ```
 
-`renderInHost` wraps the element in a fresh `QueryClient` (retries off), a memory data router
-(so `useMatches`, `useBlocker` and friends work like in the shell),
-`HostContext` and `AddonContext`, and returns the Testing Library result plus `user`, `api`,
-`notify`, `queryClient`, `host` and `addon`.
+`renderInHost` wraps the element in a fresh `QueryClient` (retries off, and the shell's toast
+policy reporting to `notify`), a memory data router (so `useMatches`, `useBlocker` and friends work
+like in the shell), `HostContext` and `AddonContext`, and returns the Testing Library result plus
+`user`, `api`, `notify`, `queryClient`, `host` and `addon`.
+
+Because the toast policy is the shell's, `notify.calls` shows what a user would see: a failed
+mutation toasts once with its `errorMessage` (none with `errorMessage: false` or `meta.silent`), a
+failed query only when a refetch fails while data is shown. A component that also calls
+`notify.error` in `onError` shows two calls, as it would show two toasts in the shell.
 
 - `path` is the route pattern the element is rendered under. Without it the element matches `*`
   and `useParams()` is empty. `route` and `path` are read once; navigate with links or `useNavigate`
@@ -1113,7 +1277,8 @@ it('shows the cluster names', async () => {
   else throws `api.<group>.<method>() was called, but this test did not mock it`.
 - `contributions` fills the slots the component hosts with `<Slot>` (same shape as
   `AddonDefinition.contributions`); roles, `visible` and `order` are applied, but there are no
-  error boundaries. Without it every `<Slot>` renders its `empty`.
+  error boundaries. Without it every `<Slot>` renders its `empty`. `SlotTabs`,
+  `useContributions` and `useContributedActions` read the same list.
 - `notify` records its calls (`notify.calls`, `{ level, message, options? }`; `notify.clear()`),
   independent of the test runner.
 - `contributionSource` is `{ remote, displayName, version }`, what the `source` argument of a
@@ -1123,6 +1288,41 @@ it('shows the cluster names', async () => {
   feature counts as enabled.
 - `links` is what `useHostLinks()` returns, e.g. `{ grafanaUrl: 'https://grafana.example' }`.
   Without it there are no links.
+- `backend` answers `useAddonClient()` and `useAddonApi()`: a `createFakeBackend(...)`, or a plain
+  `(request: Request) => Promise<Response>`. Without it every request rejects with a hint naming
+  the route to declare.
+
+### A fake backend
+
+`createFakeBackend(routes, options?)` is an in-memory stand-in for your addon's own backend. Routes
+are a method and a path below the addon's API root (`/addon-assets/<addon>/api`), with `:name`
+params:
+
+```tsx
+import { createFakeBackend, deferred, json, renderInHost } from '@oakestra/dashboard-sdk/testing';
+
+const backend = createFakeBackend({
+  'GET /pools': ({ query }) => json(pools.filter((pool) => pool.status === query.get('status'))),
+  'POST /pools': ({ body }) => json({ id: 'p-2', ...(body as object) }, { status: 201 }),
+  'DELETE /pools/:id': ({ params }) =>
+    params.id === 'p-1' ? undefined : json({}, { status: 404 }),
+});
+renderInHost(<PoolsPage />, { addon: { addonId: 'pools' }, backend });
+// ...
+expect(backend.calls).toContainEqual({ method: 'DELETE', path: '/pools/p-1' });
+```
+
+- A handler gets `{ method, path, params, query, body, headers, request }`; `body` is the parsed
+  JSON (or the text). It returns a `Response` (`json(data, init?)` builds one), any other value
+  (sent as JSON, 200) or nothing (204), and may be async.
+- `backend.calls` lists every request as `{ method, path, body? }`, the path with its query
+  string. `backend.use({ 'GET /pools': () => json({ message: 'down' }, { status: 503 }) })`
+  overrides routes for the rest of the test; `backend.reset()` drops overrides and calls.
+- A request without a route answers 404 with `{ message: 'No fake route for GET /pool. Declared
+routes: ...' }` and logs the same warning, so a misspelled path shows in the page's error.
+  `{ onUnmatched: 'silent' }` turns the warning off.
+- `deferred<T>()` is a promise with `resolve` and `reject`. Return `answer.promise` from a handler
+  to assert the pending state, then `answer.resolve(json(...))`. Aborted requests reject.
 
 `createCommandContext(options)` builds the `CommandContext` a command gets, so `run` and `search`
 can be called directly, without rendering. It takes `user`, `api`, `addon`, `features` and
@@ -1143,31 +1343,35 @@ expect(results[0]?.path).toBe('/addons/jobs/details/job-1');
 For your own render function there are smaller pieces: `createTestHost(options)` returns the
 context values (`host`, `addon`, `user`, `api`, `notify`, `route`), `TestHostProvider` renders them
 (`<TestHostProvider testHost={...} queryClient={...}>`), and `createMockApi(partial)`,
-`createNotifyRecorder()` and `createTestQueryClient()` build the parts.
+`createNotifyRecorder()` and `createTestQueryClient(notify?)` build the parts (with `notify` the
+client applies the shell's toast policy).
 
-The example addon has a working setup: `addons/example/vitest.config.ts` (jsdom, `css: false` so
-the Tailwind entry is not processed, built on `vite.config.ts` so `virtual:oakestra-addon`
-resolves) and `src/widgets/widgets.test.tsx`.
+No `vitest.config.ts` is needed: `oakestraAddon()` gives Vitest jsdom, `css: false` and the SDK's
+setup file (`@oakestra/dashboard-sdk/testing/setup`: jest-dom matchers, cleanup, jsdom gaps), see
+[build configuration](packaging.md#build-configuration). The example addon's
+`src/widgets/widgets.test.tsx` and the `create-addon` template's tests are working samples.
 
 ## What an addon may import
 
 Addons are built and deployed separately from the shell, so they can only use what exists at
-runtime. The ESLint config (`packages/eslint-config/index.js`) enforces this for every file in
-`addons/**`:
+runtime. The addon preset of `@oakestra/eslint-config` (`addon()` from
+`@oakestra/eslint-config/addon`, see [Linting](packaging.md#linting)) enforces this; the
+repository lints its own `addons/*` with it:
 
-| Import                                                                                            | Allowed?                                     |
-| ------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Your own files (inside `addons/<your-addon>/`)                                                    | Yes                                          |
-| `@oakestra/dashboard-sdk`, `@oakestra/dashboard-sdk/federation`                                   | Yes (`/federation` in `vite.config.ts`)      |
-| `@oakestra/dashboard-sdk/vite`                                                                    | `vite.config.ts` and `vitest.config.ts` only |
-| `virtual:oakestra-addon` (`ADDON_ID`, provided by `oakestraAddon()`)                              | Yes                                          |
-| `@oakestra/dashboard-sdk/testing`                                                                 | Test files only (`*.test.ts(x)`)             |
-| `@oakestra/ui`, `@oakestra/ui/chart`, `/data-table`, `/command`, `/map`, `/location-map`, `/flow` | Yes                                          |
-| `@oakestra/ui/theme.css` (and other `@oakestra/ui/*.css`)                                         | Yes                                          |
-| `@oakestra/api`                                                                                   | **Types only** (`import type`)               |
-| Any other `@oakestra/*` package, any `@oakestra/*/src/...` path                                   | No                                           |
-| Files of the shell or of another addon                                                            | No                                           |
-| Third-party npm packages                                                                          | Not restricted by lint. See below.           |
+| Import                                                                                                     | Allowed?                                                                        |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Your own files (inside `addons/<your-addon>/`)                                                             | Yes                                                                             |
+| `@oakestra/dashboard-sdk`                                                                                  | Yes                                                                             |
+| `@oakestra/dashboard-sdk/vite`                                                                             | `vite.config.ts` and `vitest.config.ts` only                                    |
+| `virtual:oakestra-addon` (`ADDON_ID`, provided by `oakestraAddon()`)                                       | Yes                                                                             |
+| `@oakestra/dashboard-sdk/testing`                                                                          | Test files only (`*.test.ts(x)`)                                                |
+| `@oakestra/dashboard-sdk/host`, `/federation`, `/style-check`                                              | No (shell internals; `oakestraAddon()` sets up federation; the lint rules' own) |
+| `@oakestra/ui`, `@oakestra/ui/chart`, `/data-table`, `/command`, `/map`, `/location-map`, `/flow`, `/form` | Yes                                                                             |
+| `@oakestra/ui/addon-theme.css`, `@oakestra/ui/theme.css` (and other `@oakestra/ui/*.css`)                  | Yes                                                                             |
+| `@oakestra/api`                                                                                            | Yes, except the client factories (`createOakestraApi`, `createJsonClient`, ...) |
+| Any other `@oakestra/*` package, any `@oakestra/*/src/...` path                                            | No                                                                              |
+| Files of the shell or of another addon                                                                     | No                                                                              |
+| Third-party npm packages                                                                                   | Not restricted by lint. See below.                                              |
 
 Third-party packages:
 
@@ -1182,17 +1386,20 @@ Third-party packages:
 
 The SDK also exports these. Most addons do not need them.
 
-| Export                                                                                                                                                                                                                                                                                                                                                       | Description                                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `SDK_VERSION`                                                                                                                                                                                                                                                                                                                                                | SDK version string, `'0.1.0'`.                                                                                    |
-| `EXTENSION_POINT_IDS`                                                                                                                                                                                                                                                                                                                                        | Array of all extension point ids.                                                                                 |
-| `HostContext`, `AddonContext`                                                                                                                                                                                                                                                                                                                                | The React contexts behind the hooks. Use the hooks instead; tests can use the providers.                          |
-| `Slot`, `SlotProps`, `SlotSource`, `SlotRendererContext`                                                                                                                                                                                                                                                                                                     | Host an extension point (see above). `SlotRendererContext` is how the shell provides the renderer; do not use it. |
-| `HostContextValue`, `AddonContextValue`, `AddonApi`, `HostLinks`                                                                                                                                                                                                                                                                                             | Types of the context values.                                                                                      |
-| `AddonCrumbProps`                                                                                                                                                                                                                                                                                                                                            | Props of a `crumb` component: `{ params }`.                                                                       |
-| `ExtensionPoints`, `ExtensionPointId`, `RenderablePointId`, `SlotContext`, `Contributions`, `ContributionBase`, `NavItem`, `NavSubItem`, `NavGroup`, `Widget`, `WidgetSize`, `Tab`, `IconProps`, `EmptyContext`, `CommandAction`, `CommandSource`, `CommandContext`, `CommandAddon`, `CommandResult`, `CommandResultTone`, `CommandTarget`, `CommandDisplay` | Types for extension points.                                                                                       |
-| `seedFromLists`, `useSearchParam`                                                                                                                                                                                                                                                                                                                            | Query-cache seeding for route-less detail pages and one URL search param as state. See the API report.            |
-| `Permissions`, `Notify`, `NotifyOptions`, `CurrentUser`, `Role`, `KnownRole`, `OakestraApi`                                                                                                                                                                                                                                                                  | Types used by the hooks.                                                                                          |
-| `@oakestra/dashboard-sdk/vite`: `oakestraAddon`, `OakestraAddonOptions`                                                                                                                                                                                                                                                                                      | The Vite plugin for addons, see [packaging](packaging.md#build-configuration).                                    |
-| `@oakestra/dashboard-sdk/vite/client`                                                                                                                                                                                                                                                                                                                        | Types of `virtual:oakestra-addon`, for `compilerOptions.types` in `tsconfig.json`.                                |
-| `@oakestra/dashboard-sdk/federation`: `sharedDeps`, `withoutFallback`                                                                                                                                                                                                                                                                                        | The shared config that `oakestraAddon()` uses, see [packaging](packaging.md#shared-dependencies).                 |
+| Export                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Description                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SDK_VERSION`                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | SDK version string, `'0.1.0'`.                                                                                                                            |
+| `EXTENSION_POINT_IDS`                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Array of all extension point ids.                                                                                                                         |
+| `HostContext`, `AddonContext`                                                                                                                                                                                                                                                                                                                                                                                                                                                 | The React contexts behind the hooks. Use the hooks instead; tests can use the providers.                                                                  |
+| `Slot`, `SlotProps`, `SlotSource`, `SlotRendererContext`                                                                                                                                                                                                                                                                                                                                                                                                                      | Host an extension point (see above). `SlotRendererContext` is how the shell provides the renderer; do not use it.                                         |
+| `SlotTabs`, `SlotTabsProps`, `SlotTabsItem`, `SlotTabsComponents`                                                                                                                                                                                                                                                                                                                                                                                                             | Tabs that addons can add to, see [above](#tabs-that-addons-can-add-to-slottabs).                                                                          |
+| `ContributionHostContext`, `ContributionHost`, `ContributionSnapshot`, `ContributionEntry`, `ContributionViewProps`, `ContributedAction`                                                                                                                                                                                                                                                                                                                                      | How the shell hands its contribution registry to `useContributions`, `useContributedActions` and `SlotTabs`; do not provide or read the context yourself. |
+| `ListParams`, `ListParamsOptions`, `ListDataProps`, `ListFilterParam`, `ListPagination`, `AddonPathArgs`, `AddonPathOptions`                                                                                                                                                                                                                                                                                                                                                  | Types of `useListParams` and `useAddonPath`.                                                                                                              |
+| `HostContextValue`, `AddonContextValue`, `AddonApi`, `HostLinks`                                                                                                                                                                                                                                                                                                                                                                                                              | Types of the context values.                                                                                                                              |
+| `AddonCrumbProps`                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Props of a `crumb` component: `{ params }`.                                                                                                               |
+| `ExtensionPoints`, `ExtensionPointId`, `RenderablePointId`, `SlotContext`, `Contributions`, `ContributionBase`, `NavItem`, `NavSubItem`, `NavGroup`, `Widget`, `WidgetSize`, `Tab`, `IconProps`, `EmptyContext`, `CommandAction`, `CommandSource`, `CommandContext`, `CommandAddon`, `CommandResult`, `CommandResultTone`, `CommandTarget`, `CommandDisplay`, `DataPointId`, `TabPointId`, `DetailAction`, `DetailActionContext`, `DetailActionPointId`, `DetailActionTarget` | Types for extension points.                                                                                                                               |
+| `seedFromLists`, `useSearchParam`                                                                                                                                                                                                                                                                                                                                                                                                                                             | Query-cache seeding for route-less detail pages and one URL search param as state. See the API report.                                                    |
+| `Permissions`, `Notify`, `NotifyOptions`, `CurrentUser`, `Role`, `KnownRole`, `OakestraApi`                                                                                                                                                                                                                                                                                                                                                                                   | Types used by the hooks.                                                                                                                                  |
+| `@oakestra/dashboard-sdk/vite`: `oakestraAddon`, `OakestraAddonOptions`                                                                                                                                                                                                                                                                                                                                                                                                       | The Vite plugin for addons, see [packaging](packaging.md#build-configuration).                                                                            |
+| `@oakestra/dashboard-sdk/vite/client`                                                                                                                                                                                                                                                                                                                                                                                                                                         | Types of `virtual:oakestra-addon`, for `compilerOptions.types` in `tsconfig.json`.                                                                        |
+| `@oakestra/dashboard-sdk/federation`: `sharedDeps`, `withoutFallback`                                                                                                                                                                                                                                                                                                                                                                                                         | The shared config that `oakestraAddon()` uses, see [packaging](packaging.md#shared-dependencies).                                                         |

@@ -6,8 +6,8 @@ import {
   ItemDescription,
   ItemGroup,
   ItemTitle,
-  PageHeader,
-  QueryErrorAlert,
+  Page,
+  QueryState,
   SectionCard,
   StatCard,
   StatGroup,
@@ -23,60 +23,60 @@ export function OverviewPage() {
   const { query, footprints } = useFootprints();
   const hasInfrastructure = useFeatureEnabled('infrastructure');
 
-  if (query.isError) {
-    return (
-      <QueryErrorAlert
-        title="Could not load clusters"
-        error={query.error}
-        onRetry={() => void query.refetch()}
-      />
-    );
-  }
-  if (!footprints) return <p className="co:text-sm co:text-muted-foreground">Loading...</p>;
-
-  const fleet = summarize(footprints);
-  const none = fleet.reporting === 0;
-
   return (
-    <div className="co:space-y-6">
-      <PageHeader
-        title="Carbon & Energy"
-        description="Estimated power and emissions of your clusters. Demo data, not measured."
-      />
-      <StatGroup>
-        <StatCard label="Total power" value={none ? 'n/a' : formatKw(fleet.powerKw)} />
-        <StatCard label="CO2, last 24 h" value={none ? 'n/a' : formatKg(fleet.co2KgDay)} />
-        <StatCard
-          label="Average intensity"
-          value={fleet.intensity === null ? 'n/a' : formatIntensity(fleet.intensity)}
-        />
-        <StatCard
-          label="Greenest cluster"
-          value={fleet.greenest?.name ?? 'n/a'}
-          hint={fleet.greenest ? formatIntensity(fleet.greenest.intensity) : undefined}
-        />
-      </StatGroup>
-      {fleet.history.length > 0 && (
-        <SectionCard title="Fleet power" description="Estimated draw of reporting clusters, 24 h.">
-          <TimeSeriesChart
-            title="Fleet power over 24 hours"
-            data={fleet.history}
-            unit={(value) => formatKw(value)}
-          />
-        </SectionCard>
-      )}
-      <SectionCard title="Clusters" flush>
-        <ItemGroup>
-          {footprints.map((footprint) => (
-            <ClusterRow
-              key={footprint.clusterId}
-              footprint={footprint}
-              linked={hasInfrastructure}
-            />
-          ))}
-        </ItemGroup>
-      </SectionCard>
-    </div>
+    <Page
+      title="Carbon & Energy"
+      description="Estimated power and emissions of your clusters. Demo data, not measured."
+    >
+      <QueryState query={query} errorTitle="Could not load clusters" skeleton="detail">
+        {() => {
+          // The footprints are derived from the same data in a memo; they exist once the query has.
+          const rows = footprints ?? [];
+          const fleet = summarize(rows);
+          const none = fleet.reporting === 0;
+          return (
+            <>
+              <StatGroup>
+                <StatCard label="Total power" value={none ? 'n/a' : formatKw(fleet.powerKw)} />
+                <StatCard label="CO2, last 24 h" value={none ? 'n/a' : formatKg(fleet.co2KgDay)} />
+                <StatCard
+                  label="Average intensity"
+                  value={fleet.intensity === null ? 'n/a' : formatIntensity(fleet.intensity)}
+                />
+                <StatCard
+                  label="Greenest cluster"
+                  value={fleet.greenest?.name ?? 'n/a'}
+                  hint={fleet.greenest ? formatIntensity(fleet.greenest.intensity) : undefined}
+                />
+              </StatGroup>
+              {fleet.history.length > 0 && (
+                <SectionCard
+                  title="Fleet power"
+                  description="Estimated draw of reporting clusters, 24 h."
+                >
+                  <TimeSeriesChart
+                    title="Fleet power over 24 hours"
+                    data={fleet.history}
+                    unit={(value) => formatKw(value)}
+                  />
+                </SectionCard>
+              )}
+              <SectionCard title="Clusters" flush>
+                <ItemGroup>
+                  {rows.map((footprint) => (
+                    <ClusterRow
+                      key={footprint.clusterId}
+                      footprint={footprint}
+                      linked={hasInfrastructure}
+                    />
+                  ))}
+                </ItemGroup>
+              </SectionCard>
+            </>
+          );
+        }}
+      </QueryState>
+    </Page>
   );
 }
 

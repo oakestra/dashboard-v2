@@ -4,14 +4,24 @@ import { parseArgs } from 'node:util';
 export interface WorkspaceState {
   addonNames: readonly string[];
   prefixes: readonly string[];
+  /** Dev ports of the addons, set in vite.config.ts or derived from their names. */
   ports: readonly number[];
 }
+
+export const TEMPLATES = ['full', 'minimal'] as const;
+export type TemplateName = (typeof TEMPLATES)[number];
 
 export interface AddonOptions {
   name: string;
   prefix: string;
   label: string;
+  template: TemplateName;
   port: number;
+  /**
+   * Whether vite.config.ts names the port. Only when `--port` was given or the port derived from
+   * the name is taken; otherwise oakestraAddon() derives the same one itself.
+   */
+  explicitPort: boolean;
   /** Absolute target directory of a standalone addon, `undefined` for `addons/<name>`. */
   dir: string | undefined;
   install: boolean;
@@ -19,15 +29,19 @@ export interface AddonOptions {
 
 export class UsageError extends Error {}
 
-export const USAGE = `Usage: pnpm create:addon <name> [--prefix <letters>] [--label <text>] [--port <n>]
-                          [--dir <path>] [--no-install]
+export const USAGE = `Usage: pnpm create:addon <name> [--template full|minimal] [--prefix <letters>]
+                          [--label <text>] [--port <n>] [--dir <path>] [--no-install]
 
-  name       addon name, lowercase letters, digits and "-" (the name in /ui-addons)
-  --prefix   Tailwind class prefix, letters a-z only (default: the letters of the name)
-  --label    display name in the sidebar and breadcrumbs (default: the name in title case)
-  --port     dev server port (default: the next free one after the other addons)
-  --dir      create a standalone addon in this directory, outside the repository, with
-             @oakestra/* dependencies from npm instead of the workspace
+  name        addon name, lowercase letters, digits and "-" (the name in /ui-addons)
+  --template  full (default): a list and a detail page, a settings page saved to the addon's
+              backend, a home widget and tests against a fake backend
+              minimal: one page and one test
+  --prefix    Tailwind class prefix, letters a-z only (default: the letters of the name)
+  --label     display name in the sidebar and breadcrumbs (default: the name in title case)
+  --port      dev server port (default: derived from the name, 5200 to 5999, as
+              oakestraAddon() does; the next free one if another addon has it)
+  --dir       create a standalone addon in this directory, outside the repository, with
+              @oakestra/* dependencies from npm instead of the workspace
   --no-install  do not run pnpm install after creating a workspace addon`;
 
 // The same rules as oakestraAddon() in @oakestra/dashboard-sdk/vite, which fails the build on a
@@ -52,12 +66,34 @@ export function defaultPrefix(name: string): string {
   return name.replace(/[^a-z]/g, '');
 }
 
-export function nextFreePort(used: readonly number[]): number {
-  return Math.max(SHELL_PORT, ...used) + 1;
+const DERIVED_PORT_FIRST = 5200;
+const DERIVED_PORT_COUNT = 800;
+
+/**
+ * A copy of `defaultAddonPort` in `@oakestra/dashboard-sdk/vite`: tools may not import the SDK, and
+ * this one runs before the addon has any dependencies. Both tests pin the same values, so the
+ * two cannot drift apart unnoticed.
+ */
+export function defaultAddonPort(name: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < name.length; index++) {
+    hash = Math.imul(hash ^ name.charCodeAt(index), 0x01000193) >>> 0;
+  }
+  return DERIVED_PORT_FIRST + (hash % DERIVED_PORT_COUNT);
+}
+
+/** The derived port of `name`, or the next one in the range that no other addon uses. */
+export function freePort(name: string, used: readonly number[]): number {
+  let port = defaultAddonPort(name);
+  for (let tries = 0; used.includes(port) && tries < DERIVED_PORT_COUNT; tries++) {
+    port = port + 1 >= DERIVED_PORT_FIRST + DERIVED_PORT_COUNT ? DERIVED_PORT_FIRST : port + 1;
+  }
+  return port;
 }
 
 export interface RawArgs {
   name: string | undefined;
+  template?: string;
   prefix?: string;
   label?: string;
   port?: string;
@@ -73,6 +109,7 @@ export function parseCliArgs(argv: string[]): RawArgs {
       args: argv,
       allowPositionals: true,
       options: {
+        template: { type: 'string' },
         prefix: { type: 'string' },
         label: { type: 'string' },
         port: { type: 'string' },
@@ -90,6 +127,7 @@ export function parseCliArgs(argv: string[]): RawArgs {
   }
   return {
     name: positionals[0],
+    template: values.template,
     prefix: values.prefix,
     label: values.label,
     port: values.port,
@@ -121,6 +159,11 @@ export function resolveOptions(
     throw new UsageError(`addons/${name} already exists. Nothing was changed.`);
   }
 
+  const template = raw.template ?? 'full';
+  if (!(TEMPLATES as readonly string[]).includes(template)) {
+    throw new UsageError(`Unknown template "${template}". Use ${TEMPLATES.join(' or ')}.`);
+  }
+
   const prefix = raw.prefix ?? defaultPrefix(name);
   if (!prefix) {
     throw new UsageError(`"${name}" has no letters to derive a class prefix from; pass --prefix.`);
@@ -149,7 +192,7 @@ export function resolveOptions(
 
   let port: number;
   if (raw.port === undefined) {
-    port = nextFreePort(state.ports);
+    port = freePort(name, state.ports);
   } else {
     port = Number(raw.port);
     if (!/^\d+$/.test(raw.port) || port < 1024 || port > 65535) {
@@ -167,7 +210,9 @@ export function resolveOptions(
     name,
     prefix,
     label,
+    template: template as TemplateName,
     port,
+    explicitPort: raw.port !== undefined || port !== defaultAddonPort(name),
     dir: standalone ? resolveDir(raw.dir!) : undefined,
     install: raw.install,
   };

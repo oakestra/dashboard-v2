@@ -24,6 +24,26 @@
 }
 
 /*
+ * Page frame. The shell's layout and the page components both read these, so an addon can line a
+ * sticky bar up with the header (top-app-header) or size a canvas without copying numbers. The
+ * page width is the content width, without the gutter.
+ */
+:root {
+  --oak-header-height: 3.5rem;
+  --oak-gutter-x: 1rem;
+  --oak-gutter-y: 1.5rem;
+  --oak-page-max: 76rem;
+  --oak-readable-max: 48rem;
+  --oak-form-max: 42rem;
+}
+@media (width >= 48rem) {
+  :root {
+    --oak-gutter-x: 2rem;
+    --oak-gutter-y: 2rem;
+  }
+}
+
+/*
  * Palette. A screen in its normal state is neutral, so that abnormal states are easy to spot.
  *
  * - Neutrals are a cool gray (hue ~230) and are used for all content.
@@ -38,7 +58,8 @@
  * 4.5:1 in both themes). The -foreground variants are for text on the solid color.
  *
  * The chart palette starts with the brand, then the leaf green of the logo, then hues far enough
- * apart to tell five series apart.
+ * apart to tell five series apart; 6 to 8 fill the gaps (teal, magenta, olive) without nearing
+ * `warning` (hue 62) or `destructive` (hue 30).
  */
 :root {
   --radius: 0.625rem;
@@ -74,6 +95,9 @@
   --chart-3: oklch(0.74 0.12 80);
   --chart-4: oklch(0.56 0.11 290);
   --chart-5: oklch(0.64 0.14 35);
+  --chart-6: oklch(0.62 0.1 195);
+  --chart-7: oklch(0.6 0.15 345);
+  --chart-8: oklch(0.66 0.12 115);
   --sidebar: oklch(0.971 0.003 230);
   --sidebar-foreground: oklch(0.38 0.014 235);
   --sidebar-primary: oklch(0.31 0.045 225);
@@ -117,6 +141,9 @@
   --chart-3: oklch(0.8 0.12 80);
   --chart-4: oklch(0.7 0.12 290);
   --chart-5: oklch(0.72 0.13 35);
+  --chart-6: oklch(0.74 0.1 195);
+  --chart-7: oklch(0.72 0.14 345);
+  --chart-8: oklch(0.78 0.12 115);
   --sidebar: oklch(0.155 0.007 235);
   --sidebar-foreground: oklch(0.8 0.008 235);
   --sidebar-primary: oklch(0.92 0.012 225);

@@ -1,5 +1,6 @@
 /**
- * Publishes `@oakestra/api`, `@oakestra/dashboard-sdk` and `@oakestra/ui` to GitHub Packages,
+ * Publishes `@oakestra/api`, `@oakestra/dashboard-sdk`, `@oakestra/ui` and
+ * `@oakestra/eslint-config` (`publishedPackageDirs`) to GitHub Packages,
  * and to npmjs.com too when PUBLISH_TO_NPMJS is "true". Runs in CI (`release-packages.yml`),
  * which sets up the auth for both.
  *
@@ -49,8 +50,9 @@ for (const { pkg } of packages) {
 }
 
 if (snapshotId !== undefined) {
-  // All three get their snapshot version before anything is packed, because packing turns the
-  // SDK's `workspace:^` range on @oakestra/api into the api's version at that moment.
+  // All of them get their snapshot version before anything is packed, because packing turns the
+  // `workspace:^` ranges (the SDK's on @oakestra/api, the eslint config's on the SDK) into the
+  // versions at that moment.
   for (const entry of packages) {
     entry.pkg.version = snapshotVersion(entry.pkg.version, snapshotId);
     writeFileSync(entry.path, `${JSON.stringify(entry.pkg, null, 2)}\n`);
@@ -59,7 +61,7 @@ if (snapshotId !== undefined) {
 
 const tarballDir = mkdtempSync(join(tmpdir(), 'oakestra-publish-'));
 
-// publishedPackageDirs lists @oakestra/api before the SDK that depends on it.
+// publishedPackageDirs lists every package after the ones it depends on.
 for (const { dir, pkg } of packages) {
   const id = `${pkg.name}@${pkg.version}`;
   const distTag = snapshotId === undefined ? releaseTag(pkg.version) : 'canary';

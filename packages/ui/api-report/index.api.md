@@ -47,7 +47,7 @@ export function AccordionItem(input: React_2.ComponentProps<typeof Accordion_2.I
 export function AccordionTrigger(input: React_2.ComponentProps<typeof Accordion_2.Trigger>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function Alert(input: React_2.ComponentProps<'div'> & VariantProps<typeof alertVariants>): React_2.JSX.Element;
+export function Alert(input: AlertProps): React_2.JSX.Element;
 
 // @public (undocumented)
 export function AlertDescription(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
@@ -86,6 +86,9 @@ export function AlertDialogTitle(input: React_2.ComponentProps<typeof AlertDialo
 export function AlertDialogTrigger(input: React_2.ComponentProps<typeof AlertDialog_2.Trigger>): React_2.JSX.Element;
 
 // @public (undocumented)
+export interface AlertProps extends React_2.ComponentProps<'div'>, VariantProps<typeof alertVariants> {}
+
+// @public (undocumented)
 export function AlertTitle(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -94,9 +97,7 @@ const alertVariants: (props?: ({
 } & ClassProp) | undefined) => string;
 
 // @public (undocumented)
-export function Avatar(input: React_2.ComponentProps<typeof Avatar_2.Root> & {
-    size?: 'default' | 'sm' | 'lg';
-}): React_2.JSX.Element;
+export function Avatar(input: AvatarProps): React_2.JSX.Element;
 
 // @public (undocumented)
 export function AvatarBadge(input: React_2.ComponentProps<'span'>): React_2.JSX.Element;
@@ -114,14 +115,41 @@ export function AvatarGroupCount(input: React_2.ComponentProps<'div'>): React_2.
 export function AvatarImage(input: React_2.ComponentProps<typeof Avatar_2.Image>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function Badge(input: React_2.ComponentProps<'span'> & VariantProps<typeof badgeVariants> & {
+export interface AvatarProps extends React_2.ComponentProps<typeof Avatar_2.Root> {
+    // (undocumented)
+    size?: 'default' | 'sm' | 'lg';
+}
+
+// @public (undocumented)
+export interface BackLink {
+    // (undocumented)
+    href: string;
+    // (undocumented)
+    label: string;
+}
+
+// @public (undocumented)
+export function Badge(input: BadgeProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface BadgeProps extends React_2.ComponentProps<'span'>, VariantProps<typeof badgeVariants> {
+    // (undocumented)
     asChild?: boolean;
-}): React_2.JSX.Element;
+}
 
 // @public (undocumented)
 export const badgeVariants: (props?: ({
     variant?: "default" | "destructive" | "ghost" | "info" | "link" | "neutral" | "outline" | "secondary" | "success" | "warning" | null | undefined;
 } & ClassProp) | undefined) => string;
+
+// @public
+export function BodySkeleton(input: BodySkeletonProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface BodySkeletonProps extends React_2.ComponentProps<'div'> {
+    // (undocumented)
+    preset?: SkeletonPreset;
+}
 
 // @public (undocumented)
 export function Breadcrumb(input: React_2.ComponentProps<'nav'>): React_2.JSX.Element;
@@ -133,9 +161,13 @@ export function BreadcrumbEllipsis(input: React_2.ComponentProps<'span'>): React
 export function BreadcrumbItem(input: React_2.ComponentProps<'li'>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function BreadcrumbLink(input: React_2.ComponentProps<'a'> & {
+export function BreadcrumbLink(input: BreadcrumbLinkProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface BreadcrumbLinkProps extends React_2.ComponentProps<'a'> {
+    // (undocumented)
     asChild?: boolean;
-}): React_2.JSX.Element;
+}
 
 // @public (undocumented)
 export function BreadcrumbList(input: React_2.ComponentProps<'ol'>): React_2.JSX.Element;
@@ -147,9 +179,13 @@ export function BreadcrumbPage(input: React_2.ComponentProps<'span'>): React_2.J
 export function BreadcrumbSeparator(input: React_2.ComponentProps<'li'>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function Button(input: React_2.ComponentProps<'button'> & VariantProps<typeof buttonVariants> & {
+export function Button(input: ButtonProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface ButtonProps extends React_2.ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
+    // (undocumented)
     asChild?: boolean;
-}): React_2.JSX.Element;
+}
 
 // @public (undocumented)
 export const buttonVariants: (props?: ({
@@ -174,6 +210,14 @@ export function CardDescription(input: React_2.ComponentProps<'div'>): React_2.J
 
 // @public (undocumented)
 export function CardFooter(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
+
+// @public
+export function CardGrid(input: CardGridProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface CardGridProps extends React_2.ComponentProps<'div'> {
+    columns?: 2 | 3;
+}
 
 // @public (undocumented)
 export function CardHeader(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
@@ -215,6 +259,24 @@ export interface CheckboxGroupProps {
 export function cn(...inputs: ClassValue[]): string;
 
 // @public (undocumented)
+export function CodeBlock(input: CodeBlockProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface CodeBlockProps {
+    // (undocumented)
+    className?: string;
+    // (undocumented)
+    code: string;
+    // (undocumented)
+    copy?: boolean;
+    language?: string;
+    maxHeight?: string | number;
+    // (undocumented)
+    title?: string;
+    wrap?: boolean;
+}
+
+// @public (undocumented)
 export function Collapsible(input: React_2.ComponentProps<typeof Collapsible_2.Root>): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -224,12 +286,22 @@ export function CollapsibleContent(input: React_2.ComponentProps<typeof Collapsi
 export function CollapsibleTrigger(input: React_2.ComponentProps<typeof Collapsible_2.CollapsibleTrigger>): React_2.JSX.Element;
 
 // @public
-export function CollectionSearch(input: {
+export function CollectionSearch(input: CollectionSearchProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface CollectionSearchProps {
+    // (undocumented)
     label: string;
-    placeholder: string;
-    value: string;
+    // (undocumented)
     onChange: (value: string) => void;
-}): React_2.JSX.Element;
+    // (undocumented)
+    placeholder: string;
+    // (undocumented)
+    value: string;
+}
+
+// @public (undocumented)
+export type ColorScheme = 'light' | 'dark';
 
 // @public (undocumented)
 export function ConfirmDialog(input: ConfirmDialogProps): React_2.JSX.Element;
@@ -243,6 +315,7 @@ export interface ConfirmDialogProps {
     // (undocumented)
     description?: React_2.ReactNode;
     destructive?: boolean;
+    error?: React_2.ReactNode;
     // (undocumented)
     onConfirm: () => void;
     // (undocumented)
@@ -250,6 +323,7 @@ export interface ConfirmDialogProps {
     // (undocumented)
     open: boolean;
     pending?: boolean;
+    pendingLabel?: string;
     // (undocumented)
     title: React_2.ReactNode;
 }
@@ -258,10 +332,11 @@ export interface ConfirmDialogProps {
 export function CopyButton(input: CopyButtonProps): JSX.Element;
 
 // @public (undocumented)
-interface CopyButtonProps {
+export interface CopyButtonProps {
     // (undocumented)
     className?: string;
     label?: string;
+    onCopied?: () => void;
     // (undocumented)
     size?: 'icon' | 'icon-sm' | 'icon-xs' | 'sm';
     text?: string;
@@ -272,26 +347,54 @@ interface CopyButtonProps {
 }
 
 // @public
+export function CrashState(input: CrashStateProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface CrashStateProps extends Omit<PageMessageProps, 'title' | 'icon' | 'tone'> {
+    // (undocumented)
+    title?: React_2.ReactNode;
+}
+
+// @public
+export function createToneMap<S extends string>(map: Record<S, StatusTone>, fallback?: StatusTone): (state: string | null | undefined) => StatusTone;
+
+// @public (undocumented)
+type DataOf<Q extends readonly QueryLike<unknown>[]> = { -readonly [K in keyof Q]: Q[K] extends QueryLike<infer T> ? T : never; };
+
+// @public
 export const DEFAULT_MAP_STYLES: MapStyleUrls;
 
 // @public (undocumented)
 export function Dialog(input: React_2.ComponentProps<typeof Dialog_2.Root>): React_2.JSX.Element;
 
+// @public
+export function DialogBody(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
+
 // @public (undocumented)
 export function DialogClose(input: React_2.ComponentProps<typeof Dialog_2.Close>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function DialogContent(input: React_2.ComponentProps<typeof Dialog_2.Content> & {
+export function DialogContent(input: DialogContentProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface DialogContentProps extends React_2.ComponentProps<typeof Dialog_2.Content> {
+    // (undocumented)
     showCloseButton?: boolean;
-}): React_2.JSX.Element;
+    // (undocumented)
+    size?: DialogSize;
+}
 
 // @public (undocumented)
 export function DialogDescription(input: React_2.ComponentProps<typeof Dialog_2.Description>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function DialogFooter(input: React_2.ComponentProps<'div'> & {
+export function DialogFooter(input: DialogFooterProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface DialogFooterProps extends React_2.ComponentProps<'div'> {
+    // (undocumented)
     showCloseButton?: boolean;
-}): React_2.JSX.Element;
+}
 
 // @public (undocumented)
 export function DialogHeader(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
@@ -301,6 +404,9 @@ export function DialogOverlay(input: React_2.ComponentProps<typeof Dialog_2.Over
 
 // @public (undocumented)
 export function DialogPortal(input: React_2.ComponentProps<typeof Dialog_2.Portal>): React_2.JSX.Element;
+
+// @public
+export type DialogSize = 'sm' | 'md' | 'lg' | 'xl';
 
 // @public (undocumented)
 export function DialogTitle(input: React_2.ComponentProps<typeof Dialog_2.Title>): React_2.JSX.Element;
@@ -327,15 +433,24 @@ export function DropdownMenuContent(input: React_2.ComponentProps<typeof Dropdow
 export function DropdownMenuGroup(input: React_2.ComponentProps<typeof DropdownMenu_2.Group>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function DropdownMenuItem(input: React_2.ComponentProps<typeof DropdownMenu_2.Item> & {
-    inset?: boolean;
-    variant?: 'default' | 'destructive';
-}): React_2.JSX.Element;
+export function DropdownMenuItem(input: DropdownMenuItemProps): React_2.JSX.Element;
 
 // @public (undocumented)
-export function DropdownMenuLabel(input: React_2.ComponentProps<typeof DropdownMenu_2.Label> & {
+export interface DropdownMenuItemProps extends React_2.ComponentProps<typeof DropdownMenu_2.Item> {
+    // (undocumented)
     inset?: boolean;
-}): React_2.JSX.Element;
+    // (undocumented)
+    variant?: 'default' | 'destructive';
+}
+
+// @public (undocumented)
+export function DropdownMenuLabel(input: DropdownMenuLabelProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface DropdownMenuLabelProps extends React_2.ComponentProps<typeof DropdownMenu_2.Label> {
+    // (undocumented)
+    inset?: boolean;
+}
 
 // @public (undocumented)
 export function DropdownMenuPortal(input: React_2.ComponentProps<typeof DropdownMenu_2.Portal>): React_2.JSX.Element;
@@ -359,9 +474,13 @@ export function DropdownMenuSub(input: React_2.ComponentProps<typeof DropdownMen
 export function DropdownMenuSubContent(input: React_2.ComponentProps<typeof DropdownMenu_2.SubContent>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function DropdownMenuSubTrigger(input: React_2.ComponentProps<typeof DropdownMenu_2.SubTrigger> & {
+export function DropdownMenuSubTrigger(input: DropdownMenuSubTriggerProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface DropdownMenuSubTriggerProps extends React_2.ComponentProps<typeof DropdownMenu_2.SubTrigger> {
+    // (undocumented)
     inset?: boolean;
-}): React_2.JSX.Element;
+}
 
 // @public (undocumented)
 export function DropdownMenuTrigger(input: React_2.ComponentProps<typeof DropdownMenu_2.Trigger>): React_2.JSX.Element;
@@ -371,9 +490,10 @@ export function EmptyState(input: EmptyStateProps): React_2.JSX.Element;
 
 // @public (undocumented)
 export interface EmptyStateProps extends Omit<React_2.ComponentProps<'div'>, 'title'> {
-    action?: React_2.ReactNode;
+    actions?: React_2.ReactNode;
     // (undocumented)
     description?: React_2.ReactNode;
+    headingLevel?: 2 | 3 | 4 | 5 | 6;
     // (undocumented)
     icon?: React_2.ReactNode;
     // (undocumented)
@@ -384,7 +504,16 @@ export interface EmptyStateProps extends Omit<React_2.ComponentProps<'div'>, 'ti
 export function Fact(input: FactProps): React_2.JSX.Element | null;
 
 // @public
-export function FactList(input: React_2.ComponentProps<'dl'>): React_2.JSX.Element;
+export function FactList(input: FactListProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export type FactListLayout = 'rows' | 'columns' | 'grid' | 'inline';
+
+// @public (undocumented)
+export interface FactListProps extends React_2.ComponentProps<'dl'> {
+    labelWidth?: React_2.CSSProperties['width'];
+    layout?: FactListLayout;
+}
 
 // @public (undocumented)
 export interface FactProps {
@@ -394,7 +523,7 @@ export interface FactProps {
 }
 
 // @public (undocumented)
-export function Field(input: React.ComponentProps<'div'> & VariantProps<typeof fieldVariants>): JSX.Element;
+export function Field(input: FieldProps): JSX.Element;
 
 // @public (undocumented)
 export function FieldContent(input: React.ComponentProps<'div'>): JSX.Element;
@@ -403,11 +532,15 @@ export function FieldContent(input: React.ComponentProps<'div'>): JSX.Element;
 export function FieldDescription(input: React.ComponentProps<'p'>): JSX.Element;
 
 // @public (undocumented)
-export function FieldError(input: React.ComponentProps<'div'> & {
+export function FieldError(input: FieldErrorProps): JSX.Element | null;
+
+// @public (undocumented)
+export interface FieldErrorProps extends React.ComponentProps<'div'> {
+    // (undocumented)
     errors?: Array<{
         message?: string;
     } | undefined>;
-}): JSX.Element | null;
+}
 
 // @public (undocumented)
 export function FieldGroup(input: React.ComponentProps<'div'>): JSX.Element;
@@ -416,14 +549,25 @@ export function FieldGroup(input: React.ComponentProps<'div'>): JSX.Element;
 export function FieldLabel(input: React.ComponentProps<typeof Label>): JSX.Element;
 
 // @public (undocumented)
-export function FieldLegend(input: React.ComponentProps<'legend'> & {
-    variant?: 'legend' | 'label';
-}): JSX.Element;
+export function FieldLegend(input: FieldLegendProps): JSX.Element;
 
 // @public (undocumented)
-export function FieldSeparator(input: React.ComponentProps<'div'> & {
+export interface FieldLegendProps extends React.ComponentProps<'legend'> {
+    // (undocumented)
+    variant?: 'legend' | 'label';
+}
+
+// @public (undocumented)
+export interface FieldProps extends React.ComponentProps<'div'>, VariantProps<typeof fieldVariants> {}
+
+// @public (undocumented)
+export function FieldSeparator(input: FieldSeparatorProps): JSX.Element;
+
+// @public (undocumented)
+export interface FieldSeparatorProps extends React.ComponentProps<'div'> {
+    // (undocumented)
     children?: React.ReactNode;
-}): JSX.Element;
+}
 
 // @public (undocumented)
 export function FieldSet(input: React.ComponentProps<'fieldset'>): JSX.Element;
@@ -436,14 +580,68 @@ const fieldVariants: (props?: ({
     orientation?: "horizontal" | "responsive" | "vertical" | null | undefined;
 } & ClassProp) | undefined) => string;
 
+// @public (undocumented)
+export interface FilterChipOption {
+    // (undocumented)
+    count?: number;
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    value: string;
+}
+
+// @public (undocumented)
+export function FilterChips(input: FilterChipsProps): JSX.Element;
+
+// @public (undocumented)
+export interface FilterChipsProps {
+    // (undocumented)
+    allLabel?: string;
+    // (undocumented)
+    className?: string;
+    label: string;
+    // (undocumented)
+    onValueChange: (value: string | null) => void;
+    // (undocumented)
+    options: readonly FilterChipOption[];
+    value: string | null;
+}
+
+// @public
+export function ForbiddenState(input: ForbiddenStateProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface ForbiddenStateProps extends Omit<PageMessageProps, 'title' | 'icon' | 'tone'> {
+    // (undocumented)
+    title?: React_2.ReactNode;
+}
+
+// @public
+export function FormAlert(input: FormAlertProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface FormAlertProps extends Omit<React_2.ComponentProps<typeof Alert>, 'title'> {
+    error?: unknown;
+    title: React_2.ReactNode;
+}
+
+// @public
+export function formatAge(date: Date | string | number | null | undefined, now?: Date | number): string;
+
 // @public
 export function formatBytes(bytes: number | null | undefined, fractionDigits?: number): string;
+
+// @public
+export function formatCount(count: number | null | undefined): string;
 
 // @public
 export function formatDate(date: Date): string;
 
 // @public
 export function formatDateTime(date: Date): string;
+
+// @public
+export function formatDuration(ms: number | null | undefined): string;
 
 // @public
 export function formatLegacyDate(date: Date): string;
@@ -458,7 +656,82 @@ export function formatPercent(value: number | null | undefined, fractionDigits?:
 export function formatRelativeTime(date: Date | string | number | null | undefined, now?: Date | number): string;
 
 // @public
+export function FormGrid(input: FormGridProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export function FormGridItem(input: FormGridItemProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface FormGridItemProps extends React_2.ComponentProps<'div'> {
+    span?: 'auto' | 'full';
+}
+
+// @public (undocumented)
+export interface FormGridProps extends React_2.ComponentProps<'div'> {
+    columns?: 1 | 2 | 3;
+}
+
+// @public
+export function FormLayout(input: FormLayoutProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface FormLayoutProps extends React_2.ComponentProps<'div'> {
+    outline?: 'auto' | false;
+}
+
+// @public
+export function FormSection(input: FormSectionProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface FormSectionProps extends Omit<React_2.ComponentProps<'section'>, 'title'> {
+    actions?: React_2.ReactNode;
+    collapsible?: boolean;
+    // (undocumented)
+    defaultOpen?: boolean;
+    // (undocumented)
+    description?: React_2.ReactNode;
+    // (undocumented)
+    headingLevel?: 2 | 3 | 4 | 5 | 6;
+    invalid?: boolean;
+    layout?: 'rows' | 'stack';
+    summary?: React_2.ReactNode;
+    // (undocumented)
+    title: React_2.ReactNode;
+    variant?: 'card' | 'plain';
+}
+
+// @public
+export interface FoundQueryStateProps<T> extends QueryStateOptions {
+    // (undocumented)
+    children: (data: NonNullable<T>) => React_2.ReactNode;
+    // (undocumented)
+    notFound: NotFoundOption;
+    // (undocumented)
+    query: QueryLike<T>;
+}
+
+// @public
+export function humanizeState(state: string | null | undefined): string;
+
+// @public
 export function initials(name: string): string;
+
+// @public
+export function Inline(input: InlineProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export function InlineCode(input: React_2.ComponentProps<'code'>): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface InlineProps extends React_2.ComponentProps<'div'> {
+    // (undocumented)
+    align?: 'start' | 'center' | 'end' | 'baseline';
+    // (undocumented)
+    gap?: LayoutGap;
+    // (undocumented)
+    justify?: 'start' | 'center' | 'between' | 'end';
+    nowrap?: boolean;
+}
 
 // @public (undocumented)
 export function Input(input: React_2.ComponentProps<'input'>): React_2.JSX.Element;
@@ -489,9 +762,7 @@ export interface InspectorSectionProps extends Omit<React_2.ComponentProps<'sect
 }
 
 // @public (undocumented)
-export function Item(input: React_2.ComponentProps<'div'> & VariantProps<typeof itemVariants> & {
-    asChild?: boolean;
-}): React_2.JSX.Element;
+export function Item(input: ItemProps): React_2.JSX.Element;
 
 // @public (undocumented)
 export function ItemActions(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
@@ -512,12 +783,21 @@ export function ItemGroup(input: React_2.ComponentProps<'div'>): React_2.JSX.Ele
 export function ItemHeader(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function ItemMedia(input: React_2.ComponentProps<'div'> & VariantProps<typeof itemMediaVariants>): React_2.JSX.Element;
+export function ItemMedia(input: ItemMediaProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface ItemMediaProps extends React_2.ComponentProps<'div'>, VariantProps<typeof itemMediaVariants> {}
 
 // @public (undocumented)
 const itemMediaVariants: (props?: ({
     variant?: "default" | "icon" | "image" | null | undefined;
 } & ClassProp) | undefined) => string;
+
+// @public (undocumented)
+export interface ItemProps extends React_2.ComponentProps<'div'>, VariantProps<typeof itemVariants> {
+    // (undocumented)
+    asChild?: boolean;
+}
 
 // @public (undocumented)
 export function ItemSeparator(input: React_2.ComponentProps<typeof Separator>): React_2.JSX.Element;
@@ -535,7 +815,7 @@ const itemVariants: (props?: ({
 export function JsonViewer(input: JsonViewerProps): JSX.Element;
 
 // @public (undocumented)
-interface JsonViewerProps {
+export interface JsonViewerProps {
     // (undocumented)
     className?: string;
     // (undocumented)
@@ -555,11 +835,137 @@ export function Kbd(input: React_2.ComponentProps<'kbd'>): React_2.JSX.Element;
 export function Label(input: React_2.ComponentProps<typeof Label_2.Root>): React_2.JSX.Element;
 
 // @public
+export type LayoutGap = 'xs' | 'sm' | 'md' | 'lg';
+
+// @public (undocumented)
+export function LinkList(input: React_2.ComponentProps<'ul'>): React_2.JSX.Element;
+
+// @public (undocumented)
+export function LinkListItem(input: LinkListItemProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface LinkListItemProps {
+    // (undocumented)
+    className?: string;
+    // (undocumented)
+    description?: React_2.ReactNode;
+    external?: boolean;
+    // (undocumented)
+    href: string;
+    // (undocumented)
+    icon?: React_2.ReactNode;
+    // (undocumented)
+    title: React_2.ReactNode;
+}
+
+// @public
 export interface MapStyleUrls {
     // (undocumented)
     dark: string;
     // (undocumented)
     light: string;
+}
+
+// @public (undocumented)
+export interface MultiQueryStateProps<Q extends readonly QueryLike<unknown>[]> extends QueryStateOptions {
+    // (undocumented)
+    children: (...data: DataOf<Q>) => React_2.ReactNode;
+    queries: Q;
+}
+
+// @public (undocumented)
+export interface NotFoundOption {
+    // (undocumented)
+    back?: BackLink;
+    // (undocumented)
+    description?: React_2.ReactNode;
+    // (undocumented)
+    title: string;
+}
+
+// @public
+export function NotFoundState(input: NotFoundStateProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface NotFoundStateProps extends Omit<PageMessageProps, 'title' | 'icon' | 'tone'> {
+    back?: BackLink;
+    // (undocumented)
+    title?: React_2.ReactNode;
+}
+
+// @public
+export function OneTimeSecret(input: OneTimeSecretProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface OneTimeSecretProps extends Omit<React_2.ComponentProps<'div'>, 'children'> {
+    description?: React_2.ReactNode;
+    downloadAs?: string;
+    label: string;
+    onSecured?: () => void;
+    // (undocumented)
+    value: string;
+}
+
+// @public (undocumented)
+export function OptionSelect(input: OptionSelectProps): JSX.Element;
+
+// @public (undocumented)
+export interface OptionSelectOption {
+    // (undocumented)
+    disabled?: boolean;
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    value: string;
+}
+
+// @public (undocumented)
+export interface OptionSelectProps {
+    // (undocumented)
+    'aria-describedby'?: string;
+    // (undocumented)
+    'aria-invalid'?: boolean;
+    // (undocumented)
+    'aria-label'?: string;
+    // (undocumented)
+    'aria-labelledby'?: string;
+    // (undocumented)
+    className?: string;
+    // (undocumented)
+    disabled?: boolean;
+    emptyOption?: {
+        label: string;
+    };
+    // (undocumented)
+    id?: string;
+    // (undocumented)
+    onValueChange: (value: string) => void;
+    // (undocumented)
+    options: readonly OptionSelectOption[];
+    // (undocumented)
+    placeholder?: string;
+    value: string;
+}
+
+// @public
+export function Page(input: PageProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface PageChrome {
+    Link?: React_2.ComponentType<PageLinkProps>;
+    setTitle?: (owner: string, title: string | null) => void;
+    UnsavedChangesGuard?: React_2.ComponentType<{
+        when: boolean;
+    }>;
+}
+
+// @public
+export function PageChromeProvider(input: PageChromeProviderProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface PageChromeProviderProps extends PageChrome {
+    // (undocumented)
+    children: React_2.ReactNode;
 }
 
 // @public (undocumented)
@@ -570,9 +976,73 @@ export interface PageHeaderProps extends Omit<React_2.ComponentProps<'div'>, 'ti
     actions?: React_2.ReactNode;
     // (undocumented)
     description?: React_2.ReactNode;
+    meta?: React_2.ReactNode;
+    tabs?: React_2.ReactNode;
     // (undocumented)
     title: React_2.ReactNode;
 }
+
+// @public
+export function PageLink(input: PageLinkProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface PageLinkProps extends Omit<React_2.ComponentProps<'a'>, 'href'> {
+    end?: boolean;
+    // (undocumented)
+    href: string;
+}
+
+// @public
+export function PageMessage(input: PageMessageProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface PageMessageProps extends Omit<React_2.ComponentProps<'div'>, 'title'> {
+    // (undocumented)
+    actions?: React_2.ReactNode;
+    code?: string | number;
+    detail?: React_2.ReactNode;
+    // (undocumented)
+    icon?: React_2.ReactNode;
+    standalone?: boolean;
+    // (undocumented)
+    title: React_2.ReactNode;
+    // (undocumented)
+    tone?: 'neutral' | 'destructive';
+}
+
+// @public (undocumented)
+export interface PageProps extends Omit<React_2.ComponentProps<'div'>, 'title'> {
+    actions?: React_2.ReactNode;
+    // (undocumented)
+    description?: React_2.ReactNode;
+    documentTitle?: string;
+    fallbackTitle?: string;
+    fill?: boolean;
+    meta?: React_2.ReactNode;
+    pending?: boolean;
+    tabs?: React_2.ReactNode;
+    title: React_2.ReactNode | undefined;
+    // (undocumented)
+    width?: PageWidth;
+}
+
+// @public
+export function PageSection(input: PageSectionProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface PageSectionProps extends Omit<React_2.ComponentProps<'section'>, 'title'>, SectionHeadingProps {}
+
+// @public
+export function PageSkeleton(input: PageSkeletonProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface PageSkeletonProps extends React_2.ComponentProps<'div'> {
+    // (undocumented)
+    preset?: SkeletonPreset;
+}
+
+// @public
+export type PageWidth = 'default' | 'full' | 'readable' | 'form';
 
 // @public (undocumented)
 export function Pagination(input: React_2.ComponentProps<'nav'>): React_2.JSX.Element;
@@ -590,7 +1060,7 @@ export function PaginationItem(input: React_2.ComponentProps<'li'>): React_2.JSX
 export function PaginationLink(input: PaginationLinkProps): React_2.JSX.Element;
 
 // @public (undocumented)
-type PaginationLinkProps = {
+export type PaginationLinkProps = {
     isActive?: boolean;
 } & Pick<React_2.ComponentProps<typeof Button>, 'size'> & React_2.ComponentProps<'a'>;
 
@@ -602,6 +1072,12 @@ export function PaginationPrevious(input: React_2.ComponentProps<typeof Paginati
 
 // @public
 export function parseLegacyDate(value: string | null | undefined): Date | undefined;
+
+// @public
+export function PasswordInput(props: PasswordInputProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export type PasswordInputProps = RevealInputProps;
 
 // @public
 export function plural(count: number, singular: string, pluralForm?: string): string;
@@ -618,6 +1094,7 @@ export interface PointerGaugeProps extends Omit<React_2.ComponentProps<'div'>, '
     size?: 'sm' | 'md';
     value: number | null;
     valueLabel?: string;
+    valueWidth?: React_2.CSSProperties['width'];
 }
 
 // @public (undocumented)
@@ -639,7 +1116,7 @@ export function Progress(input: React_2.ComponentProps<typeof Progress_2.Root>):
 export function QueryErrorAlert(input: QueryErrorAlertProps): JSX.Element;
 
 // @public (undocumented)
-interface QueryErrorAlertProps extends Omit<ComponentProps<typeof Alert>, 'title' | 'children'> {
+export interface QueryErrorAlertProps extends Omit<ComponentProps<typeof Alert>, 'title' | 'children'> {
     children?: ReactNode;
     // (undocumented)
     error: unknown;
@@ -649,11 +1126,57 @@ interface QueryErrorAlertProps extends Omit<ComponentProps<typeof Alert>, 'title
     title: ReactNode;
 }
 
+// @public
+export interface QueryLike<T> {
+    // (undocumented)
+    data: T | undefined;
+    // (undocumented)
+    error: unknown;
+    // (undocumented)
+    refetch: () => unknown;
+    // (undocumented)
+    status: 'pending' | 'error' | 'success';
+}
+
+// @public
+export function QueryState<T>(props: FoundQueryStateProps<T>): React_2.ReactNode;
+
+// @public (undocumented)
+export function QueryState<T>(props: SingleQueryStateProps<T>): React_2.ReactNode;
+
+// @public (undocumented)
+export function QueryState<const Q extends readonly QueryLike<unknown>[]>(props: MultiQueryStateProps<Q>): React_2.ReactNode;
+
+// @public (undocumented)
+export interface QueryStateOptions {
+    errorTitle: string;
+    isNotFound?: (error: unknown) => boolean;
+    notFound?: NotFoundOption;
+    placeholder?: React_2.ReactNode;
+    scope?: 'page' | 'section';
+    skeleton?: SkeletonPreset;
+}
+
 // @public (undocumented)
 export function RadioGroup(input: React_2.ComponentProps<typeof RadioGroup_2.Root>): React_2.JSX.Element;
 
 // @public (undocumented)
 export function RadioGroupItem(input: React_2.ComponentProps<typeof RadioGroup_2.Item>): React_2.JSX.Element;
+
+// @public (undocumented)
+export function RelativeTime(input: RelativeTimeProps): JSX.Element;
+
+// @public (undocumented)
+export interface RelativeTimeProps {
+    // (undocumented)
+    className?: string;
+    fallback?: string;
+    // (undocumented)
+    value: Date | string | number | null | undefined;
+}
+
+// @public (undocumented)
+type RevealInputProps = Omit<React_2.ComponentProps<typeof Input>, 'type'>;
 
 // @public
 export function RowMenu(input: RowMenuProps): JSX.Element;
@@ -665,6 +1188,29 @@ export interface RowMenuProps {
     size?: 'icon-sm' | 'icon';
 }
 
+// @public
+export function SaveBar(input: SaveBarProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SaveBarProps extends React_2.ComponentProps<'div'> {
+    cancel?: {
+        onClick: () => void;
+        label?: string;
+    };
+    dirtyCount?: number;
+    errorCount?: number;
+    extraActions?: React_2.ReactNode;
+    onDiscard?: () => void;
+    onShowErrors?: () => void;
+    // (undocumented)
+    pending?: boolean;
+    // (undocumented)
+    pendingLabel?: string;
+    status?: React_2.ReactNode;
+    // (undocumented)
+    submitLabel?: string;
+}
+
 // @public (undocumented)
 export function ScrollArea(input: React_2.ComponentProps<typeof ScrollArea_2.Root>): React_2.JSX.Element;
 
@@ -672,11 +1218,27 @@ export function ScrollArea(input: React_2.ComponentProps<typeof ScrollArea_2.Roo
 export function ScrollBar(input: React_2.ComponentProps<typeof ScrollArea_2.ScrollAreaScrollbar>): React_2.JSX.Element;
 
 // @public
+export type SecretChange = {
+    action: 'keep';
+} | {
+    action: 'replace';
+    value: string;
+} | {
+    action: 'clear';
+};
+
+// @public
+export function SecretInput(input: SecretInputProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export type SecretInputProps = RevealInputProps;
+
+// @public
 export function SectionCard(input: SectionCardProps): React_2.JSX.Element;
 
 // @public (undocumented)
 export interface SectionCardProps extends Omit<React_2.ComponentProps<'section'>, 'title'> {
-    action?: React_2.ReactNode;
+    actions?: React_2.ReactNode;
     // (undocumented)
     contentClassName?: string;
     // (undocumented)
@@ -684,9 +1246,35 @@ export interface SectionCardProps extends Omit<React_2.ComponentProps<'section'>
     flush?: boolean;
     // (undocumented)
     footer?: React_2.ReactNode;
-    headingLevel?: 2 | 3 | 4;
+    headingLevel?: 2 | 3 | 4 | 5 | 6;
     // (undocumented)
     title: React_2.ReactNode;
+}
+
+// @public (undocumented)
+interface SectionHeadingProps {
+    actions?: React_2.ReactNode;
+    // (undocumented)
+    description?: React_2.ReactNode;
+    headingLevel?: 2 | 3 | 4 | 5 | 6;
+    // (undocumented)
+    title: React_2.ReactNode;
+}
+
+// @public
+export function SectionOutline(input: SectionOutlineProps): React_2.JSX.Element | null;
+
+// @public (undocumented)
+export interface SectionOutlineProps extends React_2.ComponentProps<'nav'> {
+    minSections?: number;
+}
+
+// @public
+export function SectionSkeleton(input: SectionSkeletonProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SectionSkeletonProps extends React_2.ComponentProps<'div'> {
+    rows?: number;
 }
 
 // @public (undocumented)
@@ -714,9 +1302,13 @@ export function SelectScrollUpButton(input: React_2.ComponentProps<typeof Select
 export function SelectSeparator(input: React_2.ComponentProps<typeof Select_2.Separator>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function SelectTrigger(input: React_2.ComponentProps<typeof Select_2.Trigger> & {
+export function SelectTrigger(input: SelectTriggerProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SelectTriggerProps extends React_2.ComponentProps<typeof Select_2.Trigger> {
+    // (undocumented)
     size?: 'sm' | 'default';
-}): React_2.JSX.Element;
+}
 
 // @public (undocumented)
 export function SelectValue(input: React_2.ComponentProps<typeof Select_2.Value>): React_2.JSX.Element;
@@ -730,6 +1322,42 @@ export function setMapStyles(styles: MapStyleUrls): void;
 // @public
 export function setMapWorkerUrl(url: string): void;
 
+// @public
+export interface SettingControlProps {
+    // (undocumented)
+    'aria-describedby'?: string;
+    // (undocumented)
+    'aria-invalid'?: boolean;
+    // (undocumented)
+    disabled?: boolean;
+    // (undocumented)
+    id: string;
+}
+
+// @public
+export function SettingRow(input: SettingRowProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SettingRowProps extends Omit<React_2.ComponentProps<'div'>, 'children'> {
+    children: React_2.ReactElement | ((control: SettingControlProps) => React_2.ReactNode);
+    control?: 'end' | 'below';
+    controlWidth?: 'auto' | 'sm' | 'md' | 'lg';
+    // (undocumented)
+    description?: React_2.ReactNode;
+    dirty?: boolean;
+    // (undocumented)
+    disabled?: boolean;
+    // (undocumented)
+    error?: React_2.ReactNode;
+    // (undocumented)
+    label: React_2.ReactNode;
+    meta?: React_2.ReactNode;
+    onReset?: () => void;
+    readOnlyValue?: React_2.ReactNode;
+    // (undocumented)
+    resetLabel?: string;
+}
+
 // @public (undocumented)
 export function Sheet(input: React_2.ComponentProps<typeof Dialog_2.Root>): React_2.JSX.Element;
 
@@ -737,10 +1365,17 @@ export function Sheet(input: React_2.ComponentProps<typeof Dialog_2.Root>): Reac
 export function SheetClose(input: React_2.ComponentProps<typeof Dialog_2.Close>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function SheetContent(input: React_2.ComponentProps<typeof Dialog_2.Content> & {
-    side?: 'top' | 'right' | 'bottom' | 'left';
+export function SheetContent(input: SheetContentProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SheetContentProps extends React_2.ComponentProps<typeof Dialog_2.Content> {
+    // (undocumented)
     showCloseButton?: boolean;
-}): React_2.JSX.Element;
+    // (undocumented)
+    side?: 'top' | 'right' | 'bottom' | 'left';
+    // (undocumented)
+    size?: SheetSize;
+}
 
 // @public (undocumented)
 export function SheetDescription(input: React_2.ComponentProps<typeof Dialog_2.Description>): React_2.JSX.Element;
@@ -751,6 +1386,9 @@ export function SheetFooter(input: React_2.ComponentProps<'div'>): React_2.JSX.E
 // @public (undocumented)
 export function SheetHeader(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
+// @public
+export type SheetSize = 'sm' | 'md' | 'lg' | 'xl';
+
 // @public (undocumented)
 export function SheetTitle(input: React_2.ComponentProps<typeof Dialog_2.Title>): React_2.JSX.Element;
 
@@ -758,11 +1396,7 @@ export function SheetTitle(input: React_2.ComponentProps<typeof Dialog_2.Title>)
 export function SheetTrigger(input: React_2.ComponentProps<typeof Dialog_2.Trigger>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function Sidebar(input: React_2.ComponentProps<'div'> & {
-    side?: 'left' | 'right';
-    variant?: 'sidebar' | 'floating' | 'inset';
-    collapsible?: 'offcanvas' | 'icon' | 'none';
-}): React_2.JSX.Element;
+export function Sidebar(input: SidebarProps): React_2.JSX.Element;
 
 // @public (undocumented)
 export function SidebarContent(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
@@ -785,17 +1419,25 @@ export function SidebarFooter(input: React_2.ComponentProps<'div'>): React_2.JSX
 export function SidebarGroup(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function SidebarGroupAction(input: React_2.ComponentProps<'button'> & {
+export function SidebarGroupAction(input: SidebarGroupActionProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SidebarGroupActionProps extends React_2.ComponentProps<'button'> {
+    // (undocumented)
     asChild?: boolean;
-}): React_2.JSX.Element;
+}
 
 // @public (undocumented)
 export function SidebarGroupContent(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function SidebarGroupLabel(input: React_2.ComponentProps<'div'> & {
+export function SidebarGroupLabel(input: SidebarGroupLabelProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SidebarGroupLabelProps extends React_2.ComponentProps<'div'> {
+    // (undocumented)
     asChild?: boolean;
-}): React_2.JSX.Element;
+}
 
 // @public (undocumented)
 export function SidebarHeader(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
@@ -810,20 +1452,31 @@ export function SidebarInset(input: React_2.ComponentProps<'main'>): React_2.JSX
 export function SidebarMenu(input: React_2.ComponentProps<'ul'>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function SidebarMenuAction(input: React_2.ComponentProps<'button'> & {
+export function SidebarMenuAction(input: SidebarMenuActionProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SidebarMenuActionProps extends React_2.ComponentProps<'button'> {
+    // (undocumented)
     asChild?: boolean;
+    // (undocumented)
     showOnHover?: boolean;
-}): React_2.JSX.Element;
+}
 
 // @public (undocumented)
 export function SidebarMenuBadge(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function SidebarMenuButton(input: React_2.ComponentProps<'button'> & {
+export function SidebarMenuButton(input: SidebarMenuButtonProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SidebarMenuButtonProps extends React_2.ComponentProps<'button'>, VariantProps<typeof sidebarMenuButtonVariants> {
+    // (undocumented)
     asChild?: boolean;
+    // (undocumented)
     isActive?: boolean;
+    // (undocumented)
     tooltip?: string | React_2.ComponentProps<typeof TooltipContent>;
-} & VariantProps<typeof sidebarMenuButtonVariants>): React_2.JSX.Element;
+}
 
 // @public (undocumented)
 const sidebarMenuButtonVariants: (props?: ({
@@ -835,29 +1488,55 @@ const sidebarMenuButtonVariants: (props?: ({
 export function SidebarMenuItem(input: React_2.ComponentProps<'li'>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function SidebarMenuSkeleton(input: React_2.ComponentProps<'div'> & {
+export function SidebarMenuSkeleton(input: SidebarMenuSkeletonProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SidebarMenuSkeletonProps extends React_2.ComponentProps<'div'> {
+    // (undocumented)
     showIcon?: boolean;
-}): React_2.JSX.Element;
+}
 
 // @public (undocumented)
 export function SidebarMenuSub(input: React_2.ComponentProps<'ul'>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function SidebarMenuSubButton(input: React_2.ComponentProps<'a'> & {
+export function SidebarMenuSubButton(input: SidebarMenuSubButtonProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SidebarMenuSubButtonProps extends React_2.ComponentProps<'a'> {
+    // (undocumented)
     asChild?: boolean;
-    size?: 'sm' | 'md';
+    // (undocumented)
     isActive?: boolean;
-}): React_2.JSX.Element;
+    // (undocumented)
+    size?: 'sm' | 'md';
+}
 
 // @public (undocumented)
 export function SidebarMenuSubItem(input: React_2.ComponentProps<'li'>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function SidebarProvider(input: React_2.ComponentProps<'div'> & {
+export interface SidebarProps extends React_2.ComponentProps<'div'> {
+    // (undocumented)
+    collapsible?: 'offcanvas' | 'icon' | 'none';
+    // (undocumented)
+    side?: 'left' | 'right';
+    // (undocumented)
+    variant?: 'sidebar' | 'floating' | 'inset';
+}
+
+// @public (undocumented)
+export function SidebarProvider(input: SidebarProviderProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SidebarProviderProps extends React_2.ComponentProps<'div'> {
+    // (undocumented)
     defaultOpen?: boolean;
-    open?: boolean;
+    // (undocumented)
     onOpenChange?: (open: boolean) => void;
-}): React_2.JSX.Element;
+    // (undocumented)
+    open?: boolean;
+}
 
 // @public (undocumented)
 export function SidebarRail(input: React_2.ComponentProps<'button'>): React_2.JSX.Element;
@@ -869,13 +1548,29 @@ export function SidebarSeparator(input: React_2.ComponentProps<typeof Separator>
 export function SidebarTrigger(input: React_2.ComponentProps<typeof Button>): React_2.JSX.Element;
 
 // @public (undocumented)
+export interface SingleQueryStateProps<T> extends QueryStateOptions {
+    // (undocumented)
+    children: (data: T) => React_2.ReactNode;
+    // (undocumented)
+    query: QueryLike<T>;
+}
+
+// @public (undocumented)
 export function Skeleton(input: React.ComponentProps<'div'>): JSX.Element;
 
 // @public
-export function Slider(input: React_2.ComponentProps<typeof Slider_2.Root> & {
+export type SkeletonPreset = 'list' | 'detail' | 'form' | 'cards';
+
+// @public
+export function Slider(input: SliderProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SliderProps extends React_2.ComponentProps<typeof Slider_2.Root> {
+    // (undocumented)
     thumbLabel?: string | readonly string[];
+    // (undocumented)
     thumbValueText?: string;
-}): React_2.JSX.Element;
+}
 
 // @public
 export function SourceTag(input: SourceTagProps): React_2.JSX.Element;
@@ -885,6 +1580,15 @@ export interface SourceTagProps extends React_2.ComponentProps<'span'> {
     name?: string;
     // (undocumented)
     version?: string;
+}
+
+// @public
+export function Stack(input: StackProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface StackProps extends React_2.ComponentProps<'div'> {
+    // (undocumented)
+    gap?: LayoutGap;
 }
 
 // @public
@@ -937,6 +1641,9 @@ export function StatusDot(input: StatusDotProps): React_2.JSX.Element;
 // @public (undocumented)
 export interface StatusDotProps extends React_2.ComponentProps<'span'> {
     pulse?: boolean;
+    quiet?: boolean;
+    // (undocumented)
+    size?: 'sm' | 'md';
     stale?: boolean;
     // (undocumented)
     tone: StatusTone;
@@ -946,7 +1653,36 @@ export interface StatusDotProps extends React_2.ComponentProps<'span'> {
 export type StatusTone = 'success' | 'warning' | 'info' | 'destructive' | 'neutral';
 
 // @public
+export function StoredSecretInput(input: StoredSecretInputProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface StoredSecretInputProps extends Omit<SecretInputProps, 'value' | 'onChange'> {
+    clearable?: boolean;
+    // (undocumented)
+    onValueChange: (change: SecretChange) => void;
+    stored: boolean;
+    // (undocumented)
+    value: SecretChange;
+}
+
+// @public
 export const stretchedLinkClassName = "underline-offset-4 outline-none hover:underline after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-ring";
+
+// @public
+export function SubmitButton(input: SubmitButtonProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SubmitButtonProps extends React_2.ComponentProps<typeof Button> {
+    pending?: boolean;
+    // (undocumented)
+    pendingLabel?: string;
+}
+
+// @public
+export function Subsection(input: SubsectionProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SubsectionProps extends Omit<React_2.ComponentProps<'div'>, 'title'>, SectionHeadingProps {}
 
 // @public (undocumented)
 export function Switch(input: React_2.ComponentProps<typeof Switch_2.Root>): React_2.JSX.Element;
@@ -975,6 +1711,22 @@ export function TableHeader(input: React_2.ComponentProps<'thead'>): React_2.JSX
 // @public (undocumented)
 export function TableRow(input: React_2.ComponentProps<'tr'>): React_2.JSX.Element;
 
+// @public
+export function TabNav(input: TabNavProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export function TabNavLink(input: TabNavLinkProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface TabNavLinkProps extends PageLinkProps {
+    current?: boolean;
+}
+
+// @public (undocumented)
+export interface TabNavProps extends React_2.ComponentProps<'nav'> {
+    'aria-label': string;
+}
+
 // @public (undocumented)
 export function Tabs(input: React_2.ComponentProps<typeof Tabs_2.Root>): React_2.JSX.Element;
 
@@ -982,10 +1734,19 @@ export function Tabs(input: React_2.ComponentProps<typeof Tabs_2.Root>): React_2
 export function TabsContent(input: React_2.ComponentProps<typeof Tabs_2.Content>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function TabsList(input: React_2.ComponentProps<typeof Tabs_2.List>): React_2.JSX.Element;
+export function TabsList(input: TabsListProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface TabsListProps extends React_2.ComponentProps<typeof Tabs_2.List> {
+    // (undocumented)
+    variant?: TabsVariant;
+}
 
 // @public (undocumented)
 export function TabsTrigger(input: React_2.ComponentProps<typeof Tabs_2.Trigger>): React_2.JSX.Element;
+
+// @public
+export type TabsVariant = 'underline' | 'segmented';
 
 // @public (undocumented)
 export function Textarea(input: React_2.ComponentProps<'textarea'>): React_2.JSX.Element;
@@ -995,14 +1756,25 @@ export { toast }
 // @public (undocumented)
 export const Toaster: (input: ToasterProps) => React_2.JSX.Element;
 
-// @public (undocumented)
-export function Toggle(input: React_2.ComponentProps<typeof Toggle_2.Root> & VariantProps<typeof toggleVariants>): React_2.JSX.Element;
+export { ToasterProps }
 
 // @public (undocumented)
-export function ToggleGroup(input: React_2.ComponentProps<typeof ToggleGroup_2.Root> & VariantProps<typeof toggleVariants>): React_2.JSX.Element;
+export function Toggle(input: ToggleProps): React_2.JSX.Element;
 
 // @public (undocumented)
-export function ToggleGroupItem(input: React_2.ComponentProps<typeof ToggleGroup_2.Item> & VariantProps<typeof toggleVariants>): React_2.JSX.Element;
+export function ToggleGroup(input: ToggleGroupProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export function ToggleGroupItem(input: ToggleGroupItemProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface ToggleGroupItemProps extends React_2.ComponentProps<typeof ToggleGroup_2.Item>, VariantProps<typeof toggleVariants> {}
+
+// @public (undocumented)
+export type ToggleGroupProps = React_2.ComponentProps<typeof ToggleGroup_2.Root> & VariantProps<typeof toggleVariants>;
+
+// @public (undocumented)
+export interface ToggleProps extends React_2.ComponentProps<typeof Toggle_2.Root>, VariantProps<typeof toggleVariants> {}
 
 // @public (undocumented)
 export const toggleVariants: (props?: ({
@@ -1022,6 +1794,22 @@ export function TooltipProvider(input: React_2.ComponentProps<typeof Tooltip_2.P
 // @public (undocumented)
 export function TooltipTrigger(input: React_2.ComponentProps<typeof Tooltip_2.Trigger>): React_2.JSX.Element;
 
+// @public
+export function UnsavedChangesGuard(input: {
+    when: boolean;
+}): React_2.JSX.Element | null;
+
+// @public
+export function useColorScheme(): ColorScheme;
+
+// @public
+export function useDocumentTitle(title: string | undefined): void;
+
+// @public
+export function useFieldStatus(key: string, state: {
+    invalid: boolean;
+}): void;
+
 // @public (undocumented)
 export function useIsMobile(): boolean;
 
@@ -1030,6 +1818,24 @@ export function useSearchText(controlled: string, onChange: (value: string) => v
 
 // @public (undocumented)
 export function useSidebar(): SidebarContextProps;
+
+// @public
+export function WidgetFrame(input: WidgetFrameProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface WidgetFrameProps extends Omit<React_2.ComponentProps<'section'>, 'title'> {
+    actions?: React_2.ReactNode;
+    // (undocumented)
+    contentClassName?: string;
+    // (undocumented)
+    description?: React_2.ReactNode;
+    // (undocumented)
+    footer?: React_2.ReactNode;
+    headingLevel?: 2 | 3 | 4 | 5 | 6;
+    loading?: boolean;
+    // (undocumented)
+    title: React_2.ReactNode;
+}
 
 // (No @packageDocumentation comment for this package)
 

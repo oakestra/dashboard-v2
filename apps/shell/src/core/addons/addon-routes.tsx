@@ -8,7 +8,6 @@ import type { AddonEntry } from './addon-registry';
 /** What an addon route carries into the react-router tree, for the host and the layout. */
 export interface AddonRouteHandle {
   crumb?: AddonRoute['crumb'];
-  fullWidth?: boolean;
   roles?: AddonRoute['roles'];
 }
 
@@ -53,7 +52,6 @@ export function matchAddonRoutes(
 function toRouteObject(route: AddonRoute): RouteObject {
   const handle: AddonRouteHandle = {
     crumb: route.crumb,
-    fullWidth: route.fullWidth,
     roles: route.roles,
   };
   // A route without a component renders its children, like in react-router. The gate wraps that

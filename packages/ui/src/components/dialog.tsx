@@ -39,21 +39,40 @@ function DialogOverlay({
   );
 }
 
+/** Widths from `sm` up; below that every dialog is the viewport minus a margin. */
+type DialogSize = 'sm' | 'md' | 'lg' | 'xl';
+
+const dialogSizeClassName: Record<DialogSize, string> = {
+  sm: 'sm:max-w-sm',
+  md: 'sm:max-w-lg',
+  lg: 'sm:max-w-2xl',
+  xl: 'sm:max-w-4xl',
+};
+
+interface DialogContentProps extends React.ComponentProps<typeof DialogPrimitive.Content> {
+  showCloseButton?: boolean;
+  size?: DialogSize;
+}
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  size = 'md',
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & {
-  showCloseButton?: boolean;
-}) {
+}: DialogContentProps) {
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border bg-popover p-5 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg',
+          'fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border bg-popover p-5 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+          // Never taller than the viewport. With a DialogBody only that part scrolls, so header
+          // and footer stay in view; without one the whole dialog scrolls. The body may sit
+          // inside a form (`display: contents`), so it is matched as a descendant.
+          'max-h-[calc(100dvh-2rem)] not-has-[[data-slot=dialog-body]]:overflow-y-auto has-[[data-slot=dialog-body]]:flex has-[[data-slot=dialog-body]]:flex-col',
+          dialogSizeClassName[size],
           className,
         )}
         {...props}
@@ -83,14 +102,29 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
+/** The scrolling part of a tall dialog, between `DialogHeader` and `DialogFooter`. */
+function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="dialog-body"
+      // The negative margin moves the scrollbar to the dialog's edge; the vertical padding keeps
+      // focus rings of the first and last control from being clipped.
+      className={cn('-mx-5 min-h-0 flex-1 overflow-y-auto px-5 py-1', className)}
+      {...props}
+    />
+  );
+}
+
+interface DialogFooterProps extends React.ComponentProps<'div'> {
+  showCloseButton?: boolean;
+}
+
 function DialogFooter({
   className,
   showCloseButton = false,
   children,
   ...props
-}: React.ComponentProps<'div'> & {
-  showCloseButton?: boolean;
-}) {
+}: DialogFooterProps) {
   return (
     <div
       data-slot="dialog-footer"
@@ -132,6 +166,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -142,3 +177,5 @@ export {
   DialogTitle,
   DialogTrigger,
 };
+export type { DialogContentProps, DialogSize };
+export type { DialogFooterProps };

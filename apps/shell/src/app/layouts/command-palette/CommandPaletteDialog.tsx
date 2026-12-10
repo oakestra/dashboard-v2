@@ -18,11 +18,18 @@ import { useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router';
 
+import { useAddonSettingsLinks } from '../../../core/addons/addon-settings';
 import { ErrorBoundary } from '../../../core/extensions/ErrorBoundary';
 import { useContributions } from '../../../core/extensions/use-contributions';
 import { useNav } from '../use-nav';
 import { commandContextFor, type CommandHost } from './context';
-import { actionEntries, goToEntries, isRemote, type PaletteEntry } from './entries';
+import {
+  actionEntries,
+  goToEntries,
+  isRemote,
+  settingsEntries,
+  type PaletteEntry,
+} from './entries';
 import { filterAndRank } from './match';
 import { useDebounced, useSourceSearch } from './use-source-search';
 
@@ -151,6 +158,7 @@ export function CommandPaletteDialog({
 
   const nav = useNav();
   const actions = useContributions('command.actions');
+  const settingsLinks = useAddonSettingsLinks();
   const searches = useSourceSearch(useContributions('command.sources'), typed, settled, host);
 
   const goTo = useMemo(
@@ -158,8 +166,8 @@ export function CommandPaletteDialog({
     [nav.entries, nav.externalLinks, typed],
   );
   const matchingActions = useMemo(
-    () => filterAndRank(actionEntries(actions), typed),
-    [actions, typed],
+    () => filterAndRank([...actionEntries(actions), ...settingsEntries(settingsLinks)], typed),
+    [actions, settingsLinks, typed],
   );
   const localActions = matchingActions.filter((entry) => !isRemote(entry.source));
   const addonActions = matchingActions.filter((entry) => isRemote(entry.source));

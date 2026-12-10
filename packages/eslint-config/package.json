@@ -1,18 +1,38 @@
 {
   "name": "@oakestra/eslint-config",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oakestra/dashboard-v2.git",
+    "directory": "packages/eslint-config"
+  },
+  "description": "ESLint flat config for Oakestra dashboard addons",
   "type": "module",
   "exports": {
-    ".": "./index.js"
+    ".": "./index.js",
+    "./addon": "./addon.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "addon.js",
+    "plugin.js",
+    "restrictions.js",
+    "rules/*.js",
+    "!rules/*.test.js"
+  ],
+  "publishConfig": {
+    "exports": {
+      "./addon": "./addon.js",
+      "./package.json": "./package.json"
+    }
   },
   "scripts": {
     "test": "vitest run"
   },
   "dependencies": {
     "@eslint/js": "^9.39.5",
-    "eslint-import-resolver-typescript": "^4.4.5",
-    "eslint-plugin-boundaries": "^7.4.5",
+    "@oakestra/dashboard-sdk": "workspace:^",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
@@ -23,6 +43,8 @@
   },
   "devDependencies": {
     "eslint": "^9.39.5",
+    "eslint-import-resolver-typescript": "^4.4.5",
+    "eslint-plugin-boundaries": "^7.4.5",
     "vitest": "^5.1.2"
   }
 }

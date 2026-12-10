@@ -1,6 +1,6 @@
 import { useSearchParam } from '@oakestra/dashboard-sdk';
 import type { MarketplaceAddon } from '@oakestra/api';
-import { Button, ConfirmDialog, EmptyState, QueryErrorAlert } from '@oakestra/ui';
+import { Button, ConfirmDialog, EmptyState, QueryErrorAlert, Stack } from '@oakestra/ui';
 import { DataList, type DataListSortOption } from '@oakestra/ui/data-table';
 import { useQuery } from '@tanstack/react-query';
 import { PlusIcon, SearchXIcon, StoreIcon } from 'lucide-react';
@@ -58,7 +58,7 @@ export function MarketplacePage() {
   );
 
   return (
-    <div className="space-y-6">
+    <Stack gap="lg">
       {installed.isError && marketplace.isSuccess ? (
         <QueryErrorAlert
           data-testid="installed-unknown"
@@ -87,7 +87,7 @@ export function MarketplacePage() {
           noun="addon"
           layout="grid"
           data={marketplace.data}
-          isLoading={marketplace.isPending}
+          loading={marketplace.isPending}
           getRowId={(addon) => addon._id}
           searchValue={searchValue}
           sortOptions={SORT_OPTIONS}
@@ -118,7 +118,7 @@ export function MarketplacePage() {
               icon={<SearchXIcon />}
               title="No addons match your search"
               description="Try another name or image."
-              action={
+              actions={
                 <Button variant="outline" size="sm" onClick={() => setSearch('')}>
                   Clear search
                 </Button>
@@ -159,6 +159,6 @@ export function MarketplacePage() {
           }
         }}
       />
-    </div>
+    </Stack>
   );
 }

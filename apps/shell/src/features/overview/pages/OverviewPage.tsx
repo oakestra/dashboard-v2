@@ -6,7 +6,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
-  PageHeader,
+  Page,
   SourceTag,
   StatGroup,
 } from '@oakestra/ui';
@@ -60,9 +60,7 @@ export function OverviewPage() {
   const widgets = useContributions('home.widgets');
 
   return (
-    <div className="space-y-4">
-      <PageHeader title="Overview" />
-
+    <Page title="Overview">
       {widgets.length === 0 ? (
         <EmptyState
           data-testid="overview-empty"
@@ -124,6 +122,6 @@ export function OverviewPage() {
           )}
         />
       </section>
-    </div>
+    </Page>
   );
 }

@@ -3,6 +3,13 @@ import * as React from 'react';
 
 import { Input } from './input';
 
+interface CollectionSearchProps {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+}
+
 /**
  * Text of the search box. The box must not be bound straight to a `globalFilter` that lives in
  * the URL: the router applies location changes asynchronously, so a keystroke typed before the
@@ -34,17 +41,7 @@ export function useSearchText(controlled: string, onChange: (value: string) => v
 }
 
 /** The search box of a `DataTable` or `DataList`. */
-export function CollectionSearch({
-  label,
-  placeholder,
-  value,
-  onChange,
-}: {
-  label: string;
-  placeholder: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
+export function CollectionSearch({ label, placeholder, value, onChange }: CollectionSearchProps) {
   return (
     <div className="relative w-full sm:max-w-xs">
       <SearchIcon
@@ -62,3 +59,4 @@ export function CollectionSearch({
     </div>
   );
 }
+export type { CollectionSearchProps };

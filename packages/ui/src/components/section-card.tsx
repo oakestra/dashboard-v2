@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { HeadingLevelProvider, useHeadingLevel } from '../lib/heading-level';
 import { cn } from '../lib/utils';
 import { CardAction, CardContent, CardDescription, CardFooter, CardHeader } from './card';
 
@@ -6,9 +7,12 @@ interface SectionCardProps extends Omit<React.ComponentProps<'section'>, 'title'
   title: React.ReactNode;
   description?: React.ReactNode;
   /** Buttons or links aligned right of the title ("View all", "Add"). */
-  action?: React.ReactNode;
-  /** Pages already own the h1 (PageHeader), so sections default to h2. */
-  headingLevel?: 2 | 3 | 4;
+  actions?: React.ReactNode;
+  /**
+   * Defaults to one level below the surrounding page or section, or h2 when used on its own
+   * (the page owns the h1).
+   */
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
   /**
    * Removes the content's side and bottom padding, for lists and tables that should run to the
    * card's edges. Give their rows `px-5` to line up with the title.
@@ -19,14 +23,14 @@ interface SectionCardProps extends Omit<React.ComponentProps<'section'>, 'title'
 }
 
 /**
- * A titled card section of a page: header with title, description and an action on the right,
+ * A titled card section of a page: header with title, description and actions on the right,
  * then the content. The section is labelled by its title for screen readers.
  */
 function SectionCard({
   title,
   description,
-  action,
-  headingLevel = 2,
+  actions,
+  headingLevel,
   flush = false,
   footer,
   contentClassName,
@@ -35,7 +39,8 @@ function SectionCard({
   ...props
 }: SectionCardProps) {
   const titleId = React.useId();
-  const Heading = `h${headingLevel}` as const;
+  const level = useHeadingLevel(headingLevel, 2);
+  const Heading = `h${level}` as const;
   return (
     <section
       data-slot="section-card"
@@ -52,8 +57,8 @@ function SectionCard({
           {title}
         </Heading>
         {description ? <CardDescription>{description}</CardDescription> : null}
-        {action ? (
-          <CardAction className="flex flex-wrap items-center gap-2">{action}</CardAction>
+        {actions ? (
+          <CardAction className="flex flex-wrap items-center gap-2">{actions}</CardAction>
         ) : null}
       </CardHeader>
       <CardContent
@@ -62,7 +67,7 @@ function SectionCard({
           contentClassName,
         )}
       >
-        {children}
+        <HeadingLevelProvider level={level}>{children}</HeadingLevelProvider>
       </CardContent>
       {footer ? <CardFooter className="gap-2 px-5">{footer}</CardFooter> : null}
     </section>

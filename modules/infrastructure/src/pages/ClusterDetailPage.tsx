@@ -1,25 +1,27 @@
 import { TimeSeriesChart } from '@oakestra/ui/chart';
 import { parseClusterLocation, type Cluster } from '@oakestra/api';
-import { Slot, useAddonPath, useOakestraApi } from '@oakestra/dashboard-sdk';
+import { Slot, useAddonPath, useContributedActions, useOakestraApi } from '@oakestra/dashboard-sdk';
 import {
   Alert,
   AlertTitle,
   Badge,
-  Button,
   Card,
+  CardGrid,
   CardAction,
   CardContent,
   CardHeader,
   CardTitle,
   EmptyState,
-  PageHeader,
+  NotFoundState,
+  Page,
+  QueryState,
   SectionCard,
-  Skeleton,
   SourceTag,
   StatCard,
   StatGroup,
   CopyButton,
-  QueryErrorAlert,
+  DropdownMenuItem,
+  RowMenu,
   formatBytes,
   formatMegabytes,
   formatPercent,
@@ -31,13 +33,12 @@ import {
   CpuIcon,
   MemoryStickIcon,
   NetworkIcon,
-  SearchXIcon,
   ThermometerIcon,
   TriangleAlertIcon,
   ZapIcon,
 } from 'lucide-react';
 import { useMemo } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
 import { clusterQuery } from '../queries';
 import { ClusterMap } from '../components/ClusterMap';
@@ -50,50 +51,70 @@ export function ClusterDetailPage() {
   const cluster = useQuery(clusterQuery(api, clusterId));
 
   const addonPath = useAddonPath();
+  const found = cluster.data ?? undefined;
+  const actionTarget = useMemo(() => ({ clusterId }), [clusterId]);
+  const contributedActions = useContributedActions('cluster.detail.actions', actionTarget);
 
-  if (cluster.isPending) {
-    return (
-      <div className="space-y-4" data-testid="cluster-loading">
-        <Skeleton className="h-10 w-64" />
-        <StatGroup>
-          {['CPU usage', 'Memory usage', 'Active nodes'].map((label) => (
-            <StatCard key={label} label={label} value="" hint="of 0" loading />
-          ))}
-        </StatGroup>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Skeleton className="h-72 w-full" />
-          <Skeleton className="h-72 w-full" />
-        </div>
-      </div>
-    );
-  }
-  if (cluster.isError) {
-    return (
-      <QueryErrorAlert
-        title="Could not load the cluster"
-        error={cluster.error}
-        onRetry={() => void cluster.refetch()}
-      />
-    );
-  }
-  if (!cluster.data) {
-    return (
-      <EmptyState
-        icon={<SearchXIcon />}
-        title="Cluster not found"
-        description="This cluster does not exist or is no longer registered."
-        action={
-          <Button variant="outline" asChild>
-            <Link to={addonPath()}>All clusters</Link>
-          </Button>
-        }
-      />
-    );
-  }
   return (
-    <div className="space-y-4">
-      <ClusterDetail cluster={cluster.data} />
-    </div>
+    <Page
+      title={found?.cluster_name}
+      fallbackTitle="Cluster"
+      pending={cluster.isPending}
+      meta={found ? <ClusterMeta cluster={found} /> : null}
+      actions={
+        // The page has no actions of its own, so the menu only exists for contributed ones.
+        found && contributedActions.length > 0 ? (
+          <RowMenu label="More actions" size="icon">
+            {contributedActions.map(({ key, label, icon: Icon, destructive, source, select }) => (
+              <DropdownMenuItem
+                key={key}
+                variant={destructive ? 'destructive' : 'default'}
+                onSelect={select}
+              >
+                {Icon ? <Icon /> : null}
+                {label}
+                {source.remote ? (
+                  <SourceTag
+                    className="ml-auto"
+                    name={source.displayName ?? source.id}
+                    version={source.version}
+                  />
+                ) : null}
+              </DropdownMenuItem>
+            ))}
+          </RowMenu>
+        ) : null
+      }
+    >
+      <QueryState query={cluster} errorTitle="Could not load the cluster" skeleton="detail">
+        {(data) =>
+          data ? (
+            <ClusterDetail cluster={data} />
+          ) : (
+            <NotFoundState
+              title="Cluster not found"
+              back={{ href: addonPath(), label: 'All clusters' }}
+            >
+              This cluster does not exist or is no longer registered.
+            </NotFoundState>
+          )
+        }
+      </QueryState>
+    </Page>
+  );
+}
+
+function ClusterMeta({ cluster }: { cluster: Cluster }) {
+  const { state } = clusterPresentation(cluster);
+  return (
+    <>
+      <ClusterStatusBadge cluster={cluster} />
+      <span className={state === 'reporting' ? undefined : 'text-muted-foreground'}>
+        {state === 'never-reported'
+          ? 'Never reported'
+          : `Last seen ${formatRelativeTime(cluster.last_modified_timestamp)}`}
+      </span>
+    </>
   );
 }
 
@@ -135,18 +156,6 @@ function ClusterDetail({ cluster }: { cluster: Cluster }) {
 
   return (
     <>
-      <PageHeader
-        title={cluster.cluster_name}
-        description={
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <ClusterStatusBadge cluster={cluster} />
-            <span className={reporting ? undefined : 'text-muted-foreground'}>
-              {state === 'never-reported' ? 'Never reported' : `Last seen ${lastReport}`}
-            </span>
-          </span>
-        }
-      />
-
       {reporting ? null : (
         <Alert variant="warning" data-testid="cluster-notice">
           <TriangleAlertIcon aria-hidden />
@@ -219,10 +228,10 @@ function ClusterDetail({ cluster }: { cluster: Cluster }) {
       ) : null}
 
       {showCharts ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <CardGrid>
           <HistoryCard title="CPU usage" data={cpuHistory} />
           <HistoryCard title="Memory usage" data={memoryHistory} color="var(--chart-2)" />
-        </div>
+        </CardGrid>
       ) : null}
 
       <SectionCard title="Capabilities">
@@ -317,7 +326,7 @@ function HistoryCard({
     <SectionCard
       title={title}
       description={describeWindow(data)}
-      action={
+      actions={
         latest ? (
           // The tile above shows the cluster's current figure, the chart its sampled history; the
           // latest sample here keeps the two from visibly disagreeing without explanation.

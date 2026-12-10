@@ -1,10 +1,6 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import type { Application, SlaMicroservice } from '@oakestra/api';
-import { describeError, useAddonPath, useNotify } from '@oakestra/dashboard-sdk';
+import type { Application, ServiceCreateResult, SlaMicroservice } from '@oakestra/api';
+import { useAddonPath, useNotify } from '@oakestra/dashboard-sdk';
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
   Button,
   ConfirmDialog,
   Dialog,
@@ -13,17 +9,19 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  FormAlert,
+  FormLayout,
   downloadJson,
-  plural,
 } from '@oakestra/ui';
-import { useRef, useState } from 'react';
-import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import { Form, FormSaveBar, FormServerAlert, useSchemaForm } from '@oakestra/ui/form';
+import { useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 
 import { useDeleteService } from '../../services/mutations';
 import { useCreateServices } from '../mutations';
 import { buildSla, importSla, type SlaContext } from '../model/document';
-import { fromSlaMicroservice, toSlaMicroservice } from '../model/convert';
+import { formFieldOfSlaPath, fromSlaMicroservice, toSlaMicroservice } from '../model/convert';
 import { serviceFormSchema, type ServiceFormValues } from '../model/schema';
 import { AddressesSection } from './AddressesSection';
 import { AdvancedSection } from './AdvancedSection';
@@ -33,7 +31,21 @@ import { ConnectivitySection } from './ConnectivitySection';
 import { ConstraintsSection } from './ConstraintsSection';
 import { ImportPanel } from './ImportPanel';
 import { ResourcesSection } from './ResourcesSection';
-import { countErrors, SectionNav } from './SectionNav';
+
+/** The save bar's status: where the service will go and what it is called. */
+function DraftName({ applicationName }: { applicationName: string }) {
+  const [name, namespace] = useWatch<ServiceFormValues, ['name', 'namespace']>({
+    name: ['name', 'namespace'],
+  });
+  return (
+    <>
+      {applicationName} /{' '}
+      <span className="font-medium text-foreground">
+        {name ? `${name}.${namespace}` : 'New service'}
+      </span>
+    </>
+  );
+}
 
 export function ServiceForm({
   application,
@@ -50,29 +62,14 @@ export function ServiceForm({
   const navigate = useNavigate();
   const notify = useNotify();
   const create = useCreateServices(application._id);
-  const form = useForm<ServiceFormValues>({
-    resolver: zodResolver(serviceFormSchema),
-    defaultValues: initialValues,
-  });
-  const { errors, submitCount } = form.formState;
-  const errorCount = countErrors(errors);
-  const formRef = useRef<HTMLFormElement>(null);
-
   const context: SlaContext = { customerId, application };
-  const [importError, setImportError] = useState<string | null>(null);
-  const [warnings, setWarnings] = useState<string[]>([]);
-  const [pending, setPending] = useState<SlaMicroservice[] | null>(null);
 
   const addonPath = useAddonPath();
   const appPath = addonPath(application._id);
   const removeSource = useDeleteService();
   const [landing, setLanding] = useState<string | null>(null);
 
-  function finish(result: {
-    job_id?: string | undefined;
-    deployed_services: unknown[];
-    failed_services: unknown[];
-  }) {
+  function finish(result: ServiceCreateResult) {
     // `job_id` is the last inserted service, which after a partial failure may be one that was
     // rolled back, and with several services there is no single page to land on.
     const single = result.deployed_services.length === 1 && result.failed_services.length === 0;
@@ -83,8 +80,28 @@ export function ServiceForm({
     else void navigate(target);
   }
 
-  function onValid(values: ServiceFormValues) {
-    create.mutate(buildSla(context, [toSlaMicroservice(values)]), { onSuccess: finish });
+  const form = useSchemaForm({
+    schema: serviceFormSchema,
+    defaultValues: initialValues,
+    // A 200 that refused the only service rejects in the mutation, so the form keeps the draft
+    // and shows the backend's reason instead of navigating away.
+    onSubmit: (values) => create.mutateAsync(buildSla(context, [toSlaMicroservice(values)])),
+    onSaved: (_values, result) => finish(result),
+    mapServerField: formFieldOfSlaPath,
+  });
+
+  const [importError, setImportError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [pending, setPending] = useState<SlaMicroservice[] | null>(null);
+  const [bulkError, setBulkError] = useState<unknown>(null);
+
+  /**
+   * Puts an imported service into the form. The starting values stay the baseline, so the
+   * imported ones count as unsaved changes and leaving asks first.
+   */
+  function load(service: SlaMicroservice) {
+    form.discard();
+    form.reset(fromSlaMicroservice(service), { keepDefaultValues: true, keepDirtyValues: false });
   }
 
   function onImport(text: string) {
@@ -95,10 +112,11 @@ export function ServiceForm({
       return;
     }
     setImportError(null);
+    setBulkError(null);
     setWarnings(result.warnings);
     const [only, ...rest] = result.microservices;
     if (only && rest.length === 0) {
-      form.reset(fromSlaMicroservice(only));
+      load(only);
       notify.success('SLA imported', { description: 'Review the values and create the service.' });
     } else {
       setPending(result.microservices);
@@ -115,22 +133,27 @@ export function ServiceForm({
     downloadJson(`${values.name}.sla`, sla);
   }
 
-  const [watchedName, watchedNamespace] = useWatch({
-    control: form.control,
-    name: ['name', 'namespace'],
-  });
+  function createAll(services: SlaMicroservice[]) {
+    setBulkError(null);
+    create.mutate(buildSla(context, services), {
+      onSuccess: (result) => {
+        setPending(null);
+        finish(result);
+      },
+      onError: (error) => {
+        setPending(null);
+        setBulkError(error);
+      },
+    });
+  }
 
   return (
-    <FormProvider {...form}>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_11rem]">
-        <form
-          ref={formRef}
-          className="max-w-4xl min-w-0 space-y-4 pb-4"
-          noValidate
-          onSubmit={(event) => void form.handleSubmit(onValid)(event)}
-        >
-          <ImportPanel onText={onImport} error={importError} warnings={warnings} />
-
+    <>
+      <Form form={form} className="flex min-w-0 flex-col gap-6">
+        <ImportPanel onText={onImport} error={importError} warnings={warnings} />
+        <FormServerAlert title="Could not create the service" />
+        {bulkError ? <FormAlert title="Could not create the services" error={bulkError} /> : null}
+        <FormLayout>
           <BasicsSection />
           <ResourcesSection />
           <CommandSection />
@@ -138,51 +161,20 @@ export function ServiceForm({
           <ConnectivitySection applicationId={application._id} />
           <AddressesSection />
           <AdvancedSection />
-
-          {create.isError ? (
-            <Alert variant="destructive">
-              <AlertTitle>Could not create the service</AlertTitle>
-              <AlertDescription>{describeError(create.error)}</AlertDescription>
-            </Alert>
-          ) : null}
-
-          <div className="bg-background/95 sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 border-t px-1 py-3 backdrop-blur">
-            {submitCount > 0 && errorCount > 0 ? (
-              <button
-                type="button"
-                aria-live="polite"
-                className="text-destructive cursor-pointer text-sm font-medium hover:underline"
-                onClick={() =>
-                  formRef.current
-                    ?.querySelector<HTMLElement>('[aria-invalid="true"]')
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                }
-              >
-                {plural(errorCount, 'field needs', 'fields need')} attention
-              </button>
-            ) : (
-              <p className="text-muted-foreground truncate text-sm">
-                {application.application_name} /{' '}
-                <span className="text-foreground font-medium">
-                  {watchedName ? `${watchedName}.${watchedNamespace}` : 'New service'}
-                </span>
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="ghost" onClick={() => void navigate(appPath)}>
-                Cancel
-              </Button>
-              <Button type="button" variant="outline" onClick={() => void onExport()}>
-                Download SLA
-              </Button>
-              <Button type="submit" disabled={create.isPending}>
-                {create.isPending ? 'Creating...' : 'Create service'}
-              </Button>
-            </div>
-          </div>
-        </form>
-        <SectionNav errors={errors} />
-      </div>
+        </FormLayout>
+        <FormSaveBar
+          mode="create"
+          submitLabel="Create service"
+          pendingLabel="Creating..."
+          cancel={{ onClick: () => void navigate(appPath) }}
+          status={<DraftName applicationName={application.application_name} />}
+          extraActions={
+            <Button type="button" variant="outline" onClick={() => void onExport()}>
+              Download SLA
+            </Button>
+          }
+        />
+      </Form>
 
       {source ? (
         <ConfirmDialog
@@ -230,7 +222,7 @@ export function ServiceForm({
                   variant="outline"
                   aria-label={`Load ${service.microservice_name} into the form`}
                   onClick={() => {
-                    form.reset(fromSlaMicroservice(service));
+                    load(service);
                     setPending(null);
                   }}
                 >
@@ -247,14 +239,7 @@ export function ServiceForm({
               type="button"
               disabled={create.isPending}
               onClick={() => {
-                if (!pending) return;
-                create.mutate(buildSla(context, pending), {
-                  onSuccess: (result) => {
-                    setPending(null);
-                    finish(result);
-                  },
-                  onError: () => setPending(null),
-                });
+                if (pending) createAll(pending);
               }}
             >
               {create.isPending ? 'Creating...' : `Create all ${pending?.length} services`}
@@ -262,6 +247,6 @@ export function ServiceForm({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </FormProvider>
+    </>
   );
 }
