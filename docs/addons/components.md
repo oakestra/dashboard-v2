@@ -70,7 +70,8 @@ Every page starts with `Page`. See [The page frame](design.md#the-page-frame) an
 - `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`:
   the plain card, when none of the section components below fits. Put buttons in `CardAction`.
 - `SectionCard`: a titled card with actions on the right, for a section of a page.
-- `WidgetFrame`: a `SectionCard` that fills its grid cell, for tiles on the overview page.
+- `WidgetFrame`: a `SectionCard` that fills its grid cell, for tiles on the overview page. It is
+  `h-full`, so put it in a `CardGrid`, not directly in a page column.
 - `StatCard`, `StatGroup`: a key figure, and a strip of related figures.
 - `InspectorPanel`, `InspectorSection`: the details panel of a selected item, next to a graph or a
   list.

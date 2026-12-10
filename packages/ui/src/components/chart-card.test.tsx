@@ -12,6 +12,13 @@ describe('ChartCard', () => {
     });
   });
 
+  it('does not stretch to its container, so it can sit in a page column', () => {
+    const { container } = render(<ChartCard title="Load">chart</ChartCard>);
+    const frame = container.querySelector('[data-slot=widget-frame]');
+    expect(frame).toHaveClass('h-auto');
+    expect(frame).not.toHaveClass('h-full');
+  });
+
   it('shows the empty label at the requested height', () => {
     const { container } = render(
       <ChartCard title="Load" empty height={120}>

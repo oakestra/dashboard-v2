@@ -1,4 +1,4 @@
-import { Page, PageLink, UnsavedChangesGuard } from '@oakestra/ui';
+import { Page, PageLink, TabNavLink, UnsavedChangesGuard } from '@oakestra/ui';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -25,6 +25,10 @@ function Editor() {
       </button>
       <PageLink href="/other">Other page</PageLink>
       <PageLink href="/settings?tab=keys">Keys tab</PageLink>
+      <TabNavLink href="/settings" current={false}>
+        General tab
+      </TabNavLink>
+      <TabNavLink href="/settings">Path tab</TabNavLink>
       <UnsavedChangesGuard when={dirty} />
     </Page>
   );
@@ -64,6 +68,18 @@ describe('<ShellPageChrome>', () => {
     await waitFor(() => expect(document.title).toBe('Other - Oakestra'));
     await router.navigate('/bare');
     await waitFor(() => expect(document.title).toBe('Oakestra'));
+  });
+
+  it('lets a tab that says it is not current overrule the path', async () => {
+    renderChrome();
+    expect(await screen.findByRole('link', { name: 'Path tab' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('link', { name: 'General tab' })).toHaveAttribute(
+      'aria-current',
+      'false',
+    );
   });
 
   it('navigates page links through the router', async () => {

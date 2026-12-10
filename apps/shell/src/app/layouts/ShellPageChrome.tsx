@@ -8,14 +8,19 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { NavLink, useBlocker, useMatches } from 'react-router';
+import { Link, NavLink, useBlocker, useMatches } from 'react-router';
 
 import { crumbOf } from '../../core/router/route-handle';
 
 const APP_NAME = 'Oakestra';
 
-/** `aria-current` comes from NavLink, so tab rows and link lists mark themselves. */
+/**
+ * `aria-current` comes from NavLink, so tab rows and link lists mark themselves. A caller that
+ * sets it knows better than the path (tabs that differ only in a search param), and NavLink
+ * would overwrite it, so those get a plain Link.
+ */
 function RouterLink({ href, end, ...props }: PageLinkProps) {
+  if (props['aria-current'] !== undefined) return <Link to={href} {...props} />;
   return <NavLink to={href} end={end} {...props} />;
 }
 

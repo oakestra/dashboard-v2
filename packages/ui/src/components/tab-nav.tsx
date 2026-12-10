@@ -28,8 +28,9 @@ function TabNav({ className, ...props }: TabNavProps) {
 
 interface TabNavLinkProps extends PageLinkProps {
   /**
-   * Marks the tab of the page on screen. The host's link sets `aria-current` itself; pass this
-   * only where there is no router.
+   * Marks the tab of the page on screen. The host's link sets `aria-current` from the path
+   * itself; pass this where there is no router, or where tabs share a path and the path cannot
+   * tell them apart. A given value, `false` included, wins over the host's link.
    */
   current?: boolean;
 }
@@ -38,7 +39,7 @@ function TabNavLink({ current, className, ...props }: TabNavLinkProps) {
   return (
     <PageLink
       data-slot="tab-nav-link"
-      aria-current={current ? 'page' : undefined}
+      aria-current={current === undefined ? undefined : current ? 'page' : 'false'}
       className={cn(
         "-mb-px inline-flex h-9 items-center justify-center gap-1.5 border-b-2 border-transparent px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:border-ring focus-visible:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
