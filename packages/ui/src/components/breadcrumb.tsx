@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { focusRingClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { ChevronRight, MoreHorizontal } from 'lucide-react';
 import { Slot } from 'radix-ui';
@@ -40,7 +41,11 @@ function BreadcrumbLink({ asChild, className, ...props }: BreadcrumbLinkProps) {
   return (
     <Comp
       data-slot="breadcrumb-link"
-      className={cn('transition-colors hover:text-foreground', className)}
+      className={cn(
+        'rounded-sm transition-colors hover:text-foreground',
+        focusRingClassName,
+        className,
+      )}
       {...props}
     />
   );

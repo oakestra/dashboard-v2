@@ -9,22 +9,22 @@ import {
   useTabParam,
 } from '@oakestra/dashboard-sdk';
 import {
-  Badge,
   Button,
+  captionClassName,
   ConfirmDialog,
+  DisabledReason,
   DropdownMenuItem,
   DropdownMenuSeparator,
   EmptyState,
   Page,
   QueryState,
   Stack,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
+  TabCount,
   CopyButton,
   JsonViewer,
   downloadJson,
   RowMenu,
+  cn,
 } from '@oakestra/ui';
 import { DataList, type DataListSortOption } from '@oakestra/ui/data-table';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -124,6 +124,7 @@ export function ServiceDetailPage() {
       // The placement panel explains why deploying will not help yet, so it takes the emphasis.
       variant={placementFailure ? 'outline' : 'default'}
       disabled={deployDisabled}
+      loading={deploy.isPending}
       onClick={() => deploy.mutate(serviceId)}
     >
       <PlayIcon aria-hidden /> Deploy instance
@@ -139,7 +140,9 @@ export function ServiceDetailPage() {
         data ? (
           <>
             <StatusBadge status={data.status} detail={data.status_detail} />
-            {data.microservice_namespace ? <span>{data.microservice_namespace}</span> : null}
+            {data.microservice_namespace ? (
+              <span className="font-mono text-xs">{data.microservice_namespace}</span>
+            ) : null}
             {image ? (
               <span className="inline-flex items-center gap-1">
                 <span className="font-mono text-xs">{image}</span>
@@ -153,18 +156,13 @@ export function ServiceDetailPage() {
       actions={
         data ? (
           <>
-            {waiting ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex">{deployButton}</span>
-                </TooltipTrigger>
-                <TooltipContent>
-                  Waiting for the scheduler to place the first instance
-                </TooltipContent>
-              </Tooltip>
-            ) : (
-              deployButton
-            )}
+            <DisabledReason
+              reason={
+                waiting ? 'Waiting for the scheduler to place the first instance.' : undefined
+              }
+            >
+              {deployButton}
+            </DisabledReason>
             <Button variant="outline" asChild>
               <Link to={duplicateTo}>
                 <CopyIcon aria-hidden /> Duplicate
@@ -177,9 +175,7 @@ export function ServiceDetailPage() {
                 <DownloadIcon aria-hidden />
                 <span>
                   Download SLA
-                  <span className="block text-xs text-muted-foreground">
-                    Includes environment values
-                  </span>
+                  <span className={cn('block', captionClassName)}>Includes environment values</span>
                 </span>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -228,9 +224,7 @@ export function ServiceDetailPage() {
                   label: (
                     <>
                       Instances
-                      <Badge variant="neutral" className="tabular-nums">
-                        {loaded.instance_list.length}
-                      </Badge>
+                      <TabCount count={loaded.instance_list.length} />
                     </>
                   ),
                   content: (
@@ -290,7 +284,7 @@ export function ServiceDetailPage() {
                   label: 'JSON',
                   content: (
                     <Stack>
-                      <p className="text-sm text-muted-foreground">
+                      <p className={captionClassName}>
                         Environment values are masked here. Download SLA in the more actions menu
                         includes them.
                       </p>
@@ -312,7 +306,7 @@ export function ServiceDetailPage() {
               onOpenChange={(open) => !open && setUndeploying(null)}
               title={`Undeploy instance ${undeploying?.instance_number ?? ''}?`}
               description="The instance is stopped and removed. The service stays."
-              confirmLabel="Undeploy"
+              confirmLabel="Undeploy instance"
               destructive
               pending={undeploy.isPending}
               onConfirm={() => {
@@ -328,14 +322,17 @@ export function ServiceDetailPage() {
               onOpenChange={setDeleting}
               title={`Delete ${loaded.microservice_name}?`}
               description="Its instances are stopped and removed. This cannot be undone."
-              confirmLabel="Delete"
+              confirmLabel="Delete service"
               destructive
               pending={remove.isPending}
               onConfirm={() =>
-                remove.mutate(loaded._id, {
-                  onSuccess: () => void navigate(addonPath(appId), { replace: true }),
-                  onSettled: () => setDeleting(false),
-                })
+                remove.mutate(
+                  { id: loaded._id, name: loaded.microservice_name },
+                  {
+                    onSuccess: () => void navigate(addonPath(appId), { replace: true }),
+                    onSettled: () => setDeleting(false),
+                  },
+                )
               }
             />
           </>

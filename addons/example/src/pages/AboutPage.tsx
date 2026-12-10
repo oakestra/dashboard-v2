@@ -1,21 +1,24 @@
 import { useAddonContext } from '@oakestra/dashboard-sdk';
-import { SectionCard } from '@oakestra/ui';
+import { Fact, FactList, InlineCode, Page, SectionCard } from '@oakestra/ui';
 
 export function AboutPage() {
   const { addonId, version, basePath } = useAddonContext();
   return (
-    <SectionCard
+    <Page
       title={<span data-testid="example-about">About the example addon</span>}
+      fallbackTitle="About the example addon"
       description="A second page, reached through a nested item under the addon's sidebar entry."
+      width="readable"
     >
-      <dl className="ex:grid ex:grid-cols-[auto_1fr] ex:gap-x-6 ex:gap-y-1.5 ex:text-sm">
-        <dt className="ex:text-muted-foreground">Addon</dt>
-        <dd>{addonId}</dd>
-        <dt className="ex:text-muted-foreground">Version</dt>
-        <dd>{version}</dd>
-        <dt className="ex:text-muted-foreground">Base path</dt>
-        <dd className="ex:font-mono ex:text-xs">{basePath}</dd>
-      </dl>
-    </SectionCard>
+      <SectionCard title="Addon">
+        <FactList>
+          <Fact label="Addon">{addonId}</Fact>
+          <Fact label="Version">{version}</Fact>
+          <Fact label="Base path">
+            <InlineCode>{basePath}</InlineCode>
+          </Fact>
+        </FactList>
+      </SectionCard>
+    </Page>
   );
 }

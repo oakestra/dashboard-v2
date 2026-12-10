@@ -183,6 +183,9 @@ All of them take `name` (a path, `router.timeout` for nested values), `label`, `
 value back, usually the default; it counts as an edit and is saved with the rest. Show it for
 values that have a sensible default someone might want back.
 
+In a form where most fields are required, mark the few that are not with `optional`: the label
+then reads "Description (optional)". Do not mark the required ones.
+
 Some details:
 
 ```tsx

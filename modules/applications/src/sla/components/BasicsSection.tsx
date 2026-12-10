@@ -24,11 +24,7 @@ export function BasicsSection() {
         <TextField name="name" label="Service name" placeholder="e.g. nginx" autoComplete="off" />
         <TextField name="namespace" label="Namespace" placeholder="default" autoComplete="off" />
       </FormGrid>
-      <SegmentedField
-        name="virtualization"
-        label="Virtualization"
-        options={VIRTUALIZATION_OPTIONS}
-      />
+      <SegmentedField name="virtualization" label="Runtime" options={VIRTUALIZATION_OPTIONS} />
       {virtualization === 'unikernel' ? (
         <CheckboxGroupField
           name="arch"

@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-table';
 import * as React from 'react';
 
+import { rowHoverClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { CollectionSearch } from './collection-search';
 import {
@@ -192,7 +193,7 @@ function DataList<TData extends object>({
     body = (
       <ul aria-label={label} className={collectionClassName}>
         {rows.map((row) => (
-          <li key={row.id} className={cn('relative min-w-0', !grid && 'hover:bg-accent/40')}>
+          <li key={row.id} className={cn('relative min-w-0', !grid && rowHoverClassName)}>
             {renderItem(row.original)}
           </li>
         ))}

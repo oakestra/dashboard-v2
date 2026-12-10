@@ -9,9 +9,12 @@ import {
   Badge,
   Button,
   Card,
+  CardAction,
+  CardHeader,
   ConfirmDialog,
   DropdownMenuItem,
   EmptyState,
+  MetaList,
   Page,
   QueryState,
   plural,
@@ -50,8 +53,8 @@ function OrganizationCard({
   menu: ReactNode;
 }) {
   return (
-    <Card className="hover:bg-accent/40 h-full gap-2 transition-colors">
-      <div className="flex min-h-8 items-center justify-between gap-3 px-5">
+    <Card className="hover:bg-accent/50 h-full gap-2 transition-colors">
+      <CardHeader className="items-center">
         <div className="flex min-w-0 items-center gap-2">
           <Link to={href} className={`block truncate font-semibold ${stretchedLinkClassName}`}>
             {organization.name}
@@ -60,11 +63,12 @@ function OrganizationCard({
             <Badge variant="neutral">Default</Badge>
           ) : null}
         </div>
-        {menu ? <div className="relative z-10 -mr-2">{menu}</div> : null}
-      </div>
-      <p className="text-muted-foreground px-5 text-sm tabular-nums">
-        {plural(organization.member.length, 'member')}, {plural(adminCount(organization), 'admin')}
-      </p>
+        {menu ? <CardAction className="relative z-10 self-center">{menu}</CardAction> : null}
+      </CardHeader>
+      <MetaList size="xs" className="px-5 tabular-nums">
+        <span>{plural(organization.member.length, 'member')}</span>
+        <span>{plural(adminCount(organization), 'admin')}</span>
+      </MetaList>
     </Card>
   );
 }

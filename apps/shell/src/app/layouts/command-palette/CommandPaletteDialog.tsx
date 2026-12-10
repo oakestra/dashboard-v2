@@ -4,7 +4,7 @@ import {
   useHostContext,
   type CurrentUser,
 } from '@oakestra/dashboard-sdk';
-import { SourceTag, StatusDot } from '@oakestra/ui';
+import { Kbd, SourceTag, StatusDot } from '@oakestra/ui';
 import {
   CommandDialog,
   CommandGroup,
@@ -227,7 +227,7 @@ export function CommandPaletteDialog({
         placeholder="Find or run anything"
         value={input}
         onValueChange={setInput}
-        className="h-12 text-base"
+        className="text-base"
       />
       <CommandList className="max-h-[min(26rem,calc(100dvh-10rem))]">
         {/* Typing usually means going somewhere. An empty palette leads with what can be run, the
@@ -257,10 +257,26 @@ export function CommandPaletteDialog({
           </p>
         ))}
       </div>
-      <div className="text-muted-foreground hidden gap-4 border-t px-4 py-2 text-xs sm:flex">
-        <span>Up and down to move</span>
-        <span>Enter to open</span>
-        <span>Esc to close</span>
+      <div className="text-muted-foreground hidden items-center gap-4 border-t px-4 py-2 text-xs sm:flex">
+        <span className="flex items-center gap-1.5">
+          <Kbd>
+            <span aria-hidden>↑</span>
+            <span className="sr-only">Up arrow</span>
+          </Kbd>
+          <Kbd>
+            <span aria-hidden>↓</span>
+            <span className="sr-only">Down arrow</span>
+          </Kbd>
+          to move
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Kbd>Enter</Kbd>
+          to open
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Kbd>Esc</Kbd>
+          to close
+        </span>
       </div>
     </CommandDialog>
   );

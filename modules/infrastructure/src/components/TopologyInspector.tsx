@@ -12,6 +12,8 @@ import {
   CopyButton,
   Fact,
   FactList,
+  captionClassName,
+  focusRingClassName,
   formatBytes,
   formatPercent,
   formatRelativeTime,
@@ -45,7 +47,11 @@ import {
 
 function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="text-primary text-left hover:underline">
+    <button
+      type="button"
+      onClick={onClick}
+      className={`${focusRingClassName} text-primary rounded-sm text-left hover:underline`}
+    >
       {children}
     </button>
   );
@@ -62,9 +68,7 @@ function RootBody({ clusters, onSelect }: { clusters: readonly Cluster[]; onSele
         <Fact label="Never reported">{summary.neverReported}</Fact>
         <Fact label="Workers">{summary.workers}</Fact>
       </FactList>
-      <p className="text-muted-foreground text-xs">
-        Workers are counted on reporting clusters only.
-      </p>
+      <p className={captionClassName}>Workers are counted on reporting clusters only.</p>
       {summary.notReporting.length > 0 ? (
         <InspectorSection title="Not reporting">
           <ul className="space-y-1 text-sm">
@@ -132,21 +136,21 @@ function ClusterBody({
       ) : null}
       <FactList>
         <Fact label="Location">{location}</Fact>
-        <Fact label="Workers">{activeNodes}</Fact>
+        <Fact label="Active nodes">{activeNodes}</Fact>
         {state === 'never-reported' ? null : (
           <>
             <Fact label="CPU">{gauge('CPU', cpuPercent)}</Fact>
             <Fact label="Memory">
               {gauge('Memory', memoryPercent)}
               {memoryAvailableBytes === undefined ? null : (
-                <span className="text-muted-foreground block text-xs">
+                <span className={`${captionClassName} block`}>
                   {formatBytes(memoryAvailableBytes)} available
                 </span>
               )}
             </Fact>
           </>
         )}
-        <Fact label="Runtimes">{cluster.virtualization.join(', ')}</Fact>
+        <Fact label="Runtime">{cluster.virtualization.join(', ')}</Fact>
         <Fact label="CSI drivers">{cluster.csi_drivers?.join(', ')}</Fact>
         <Fact label="Last report">{lastReport ? formatRelativeTime(lastReport) : undefined}</Fact>
       </FactList>

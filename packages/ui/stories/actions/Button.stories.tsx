@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Loader2Icon, PlusIcon, RocketIcon, Trash2Icon } from 'lucide-react';
+import { PlusIcon, RocketIcon, Trash2Icon } from 'lucide-react';
 
 import { Button } from '../../src';
 
@@ -17,6 +17,7 @@ const meta = {
       options: ['default', 'xs', 'sm', 'lg', 'icon', 'icon-xs', 'icon-sm', 'icon-lg'],
     },
     asChild: { control: false },
+    loading: { control: 'boolean' },
   },
 } satisfies Meta<typeof Button>;
 
@@ -104,12 +105,20 @@ export const IconOnly: Story = {
 };
 
 export const Loading: Story = {
-  args: { disabled: true },
+  args: { loading: true },
   render: (args) => (
-    <Button {...args}>
-      <Loader2Icon className="animate-spin" />
-      Deploying...
-    </Button>
+    <div className="flex flex-wrap items-center gap-3">
+      <Button {...args}>
+        <RocketIcon />
+        Deploying...
+      </Button>
+      <Button {...args} variant="outline">
+        Saving...
+      </Button>
+      <Button {...args} size="icon" variant="ghost" aria-label="Refresh">
+        <RocketIcon />
+      </Button>
+    </div>
   ),
 };
 

@@ -30,7 +30,9 @@ test.describe('authentication', () => {
     await page.getByLabel('Username').fill('Admin');
     await page.getByLabel('Password').fill('wrong');
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
-    await expect(page.getByTestId('login-error')).toHaveText('Invalid username or password.');
+    await expect(page.getByTestId('login-error')).toHaveText(
+      'Could not log in. Check the username and password.',
+    );
   });
 });
 

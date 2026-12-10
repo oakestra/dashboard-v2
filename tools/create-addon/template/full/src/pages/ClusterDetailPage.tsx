@@ -61,7 +61,7 @@ export function ClusterDetailPage() {
         {(found) => (
           <SectionCard title="Details">
             <FactList>
-              <Fact label="Id">
+              <Fact label="ID">
                 <span className="__PREFIX__:font-mono">{found._id}</span>
               </Fact>
               <Fact label="Location">{found.cluster_location}</Fact>

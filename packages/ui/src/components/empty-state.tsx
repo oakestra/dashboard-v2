@@ -10,6 +10,10 @@ interface EmptyStateProps extends Omit<React.ComponentProps<'div'>, 'title'> {
   actions?: React.ReactNode;
   /** Defaults to one level below the surrounding page or section, or h3 when used on its own. */
   headingLevel?: 2 | 3 | 4 | 5 | 6;
+  /** A dashed frame, for an empty state that stands in for a list or card on the page. */
+  framed?: boolean;
+  /** `sm` for an empty state inside a card or chart: less padding and a smaller icon. */
+  size?: 'default' | 'sm';
 }
 
 function EmptyState({
@@ -18,6 +22,8 @@ function EmptyState({
   description,
   actions,
   headingLevel,
+  framed = false,
+  size = 'default',
   className,
   ...props
 }: EmptyStateProps) {
@@ -25,8 +31,11 @@ function EmptyState({
   return (
     <div
       data-slot="empty-state"
+      data-size={size === 'sm' ? 'sm' : undefined}
       className={cn(
-        'flex flex-col items-center justify-center gap-1.5 rounded-lg px-6 py-12 text-center',
+        'flex flex-col items-center justify-center gap-1.5 rounded-lg px-6 text-center',
+        size === 'sm' ? 'py-6' : 'py-12',
+        framed && 'border border-dashed',
         className,
       )}
       {...props}
@@ -34,7 +43,12 @@ function EmptyState({
       {icon ? (
         <div
           aria-hidden
-          className="mb-1 text-muted-foreground/70 [&_svg]:stroke-[1.5] [&_svg:not([class*='size-'])]:size-6"
+          className={cn(
+            'mb-1 text-muted-foreground [&_svg]:stroke-[1.5]',
+            size === 'sm'
+              ? "[&_svg:not([class*='size-'])]:size-5"
+              : "[&_svg:not([class*='size-'])]:size-6",
+          )}
         >
           {icon}
         </div>

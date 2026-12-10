@@ -189,11 +189,14 @@ export function ServiceForm({
           destructive
           pending={removeSource.isPending}
           onConfirm={() =>
-            removeSource.mutate(source.id, {
-              onSettled: () => {
-                if (landing) void navigate(landing);
+            removeSource.mutate(
+              { id: source.id, name: source.name },
+              {
+                onSettled: () => {
+                  if (landing) void navigate(landing);
+                },
               },
-            })
+            )
           }
         />
       ) : null}
@@ -207,13 +210,13 @@ export function ServiceForm({
               all of them as they are.
             </DialogDescription>
           </DialogHeader>
-          <ul className="space-y-2">
+          <ul className="flex flex-col gap-2">
             {pending?.map((service, index) => (
               <li
                 key={`${service.microservice_name}-${index}`}
-                className="flex items-center justify-between gap-3 rounded-md border p-2"
+                className="flex items-center justify-between gap-3 rounded-md border py-2 pr-2 pl-3"
               >
-                <span className="text-sm">
+                <span className="min-w-0 truncate font-mono text-sm">
                   {service.microservice_name}.{service.microservice_namespace}
                 </span>
                 <Button
@@ -232,12 +235,12 @@ export function ServiceForm({
             ))}
           </ul>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setPending(null)}>
+            <Button type="button" variant="outline" onClick={() => setPending(null)}>
               Cancel
             </Button>
             <Button
               type="button"
-              disabled={create.isPending}
+              loading={create.isPending}
               onClick={() => {
                 if (pending) createAll(pending);
               }}

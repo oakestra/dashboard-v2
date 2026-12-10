@@ -25,7 +25,7 @@ describe('infrastructure cluster page (linked addon)', () => {
     expect(within(stats).getByText('Memory usage')).toBeVisible();
     expect(screen.getByRole('img', { name: /^CPU usage, latest value/ })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /^Memory usage, latest value/ })).toBeInTheDocument();
-    expect(screen.getByText('Virtualization')).toBeVisible();
+    expect(screen.getByText('Runtime')).toBeVisible();
     expect(screen.getByText('runc')).toBeVisible();
     expect(await screen.findByLabelText('Cluster location')).toBeInTheDocument();
     expect(screen.getByTestId('breadcrumbs')).toHaveTextContent(

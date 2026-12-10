@@ -3,6 +3,7 @@ import { isTransitionalAddonStatus, type InstalledAddon } from '@oakestra/api';
 import {
   Button,
   ConfirmDialog,
+  DisabledReason,
   EmptyState,
   Item,
   ItemActions,
@@ -115,13 +116,11 @@ function InstalledAddonItem({
         {hint ? <span className="text-muted-foreground text-xs">{hint}</span> : null}
         <ItemDescription>{addon.description || 'No description'}</ItemDescription>
       </ItemContent>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <span className="text-muted-foreground tabular-nums">
-          {plural(addon.services.length, 'service')}
-        </span>
+      <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <span className="tabular-nums">{plural(addon.services.length, 'service')}</span>
         {/* Above the row's button: a failed UI explains itself in a tooltip on the badge. */}
         <span className="relative z-10 flex items-center gap-2">
-          <span className="text-muted-foreground">Dashboard UI</span>
+          <span>Dashboard UI</span>
           <DashboardUiBadge entry={uiEntry} />
         </span>
       </div>
@@ -138,9 +137,8 @@ function InstalledAddonItem({
           </Button>
         ) : action === 'remove' ? (
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
-            className="text-destructive hover:text-destructive"
             aria-label={`Remove ${addon.name}`}
             onClick={() => onAction(action)}
           >
@@ -148,17 +146,20 @@ function InstalledAddonItem({
             Remove
           </Button>
         ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={`Disable ${addon.name}`}
-            disabled={transitional}
-            title={transitional ? 'Wait until the current change has finished' : undefined}
-            onClick={() => onAction('disable')}
+          <DisabledReason
+            reason={transitional ? 'Wait until the current change has finished' : undefined}
           >
-            <PowerOffIcon aria-hidden />
-            Disable
-          </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`Disable ${addon.name}`}
+              disabled={transitional}
+              onClick={() => onAction('disable')}
+            >
+              <PowerOffIcon aria-hidden />
+              Disable
+            </Button>
+          </DisabledReason>
         )}
       </ItemActions>
     </Item>

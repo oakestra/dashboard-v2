@@ -69,7 +69,7 @@ function ConfirmDialog({
               caller decides when to close (after the mutation settles). */}
           <Button
             variant={destructive ? 'destructive' : 'default'}
-            disabled={pending}
+            loading={pending}
             onClick={onConfirm}
           >
             {pending ? pendingLabel : confirmLabel}

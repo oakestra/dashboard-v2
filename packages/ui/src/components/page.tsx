@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { HeadingLevelProvider, useHeadingLevel } from '../lib/heading-level';
+import { sectionTitleClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { useDocumentTitle } from './page-chrome';
 import { PageHeader } from './page-header';
@@ -143,7 +144,7 @@ function PageSection({
     >
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0 space-y-1">
-          <Heading id={titleId} className="leading-snug font-semibold">
+          <Heading id={titleId} className={sectionTitleClassName}>
             {title}
           </Heading>
           {description ? (

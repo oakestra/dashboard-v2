@@ -282,7 +282,9 @@ describe('application detail page (linked addon)', () => {
 
     await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
     await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete service',
+      }),
     );
 
     await waitFor(() =>
@@ -301,7 +303,9 @@ describe('application detail page (linked addon)', () => {
     await user.click(await screen.findByRole('button', { name: 'Actions for warehouse' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete service',
+      }),
     );
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
@@ -318,7 +322,9 @@ describe('application detail page (linked addon)', () => {
     await user.click(await screen.findByRole('button', { name: 'More actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete application',
+      }),
     );
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
@@ -348,7 +354,9 @@ describe('application detail page (linked addon)', () => {
     await user.click(await screen.findByRole('button', { name: 'More actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete application',
+      }),
     );
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/applications'));

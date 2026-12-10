@@ -1,12 +1,15 @@
-import { Page, StatusDot, TabNav, TabNavLink } from '@oakestra/ui';
+import { useSearchParam } from '@oakestra/dashboard-sdk';
+import { Button, Page, TabCount, TabNav, TabNavLink } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Outlet } from 'react-router';
+import { PlusIcon } from 'lucide-react';
+import { Outlet, useMatch } from 'react-router';
 
 import { useAddonsAdminApi } from '../../../core/addons/addons-admin';
 import { installedAddonsQuery, marketplaceAddonsQuery } from '../api/queries';
 import { useInstallOutcomeToasts } from '../api/use-install-outcome-toasts';
 import { useReviewOutcomes } from '../api/use-review-outcomes';
 import { useUiAddonsSync } from '../api/use-ui-addons-sync';
+import { RegisterAddonDialog } from '../components/RegisterAddonDialog';
 import { INSTALLED_PATH, MARKETPLACE_PATH } from '../paths';
 
 const TABS = [
@@ -27,6 +30,9 @@ export function AddonManagerLayout() {
   const hasProblem = installed.data?.some(
     (addon) => addon.status === 'failed' || addon.status === 'partially_active',
   );
+  // The dialog is driven by a search param so the marketplace's empty state can open it too.
+  const onMarketplace = useMatch(MARKETPLACE_PATH) !== null;
+  const [register, setRegister] = useSearchParam('register');
   useUiAddonsSync(installed.data);
   useInstallOutcomeToasts(installed.data);
   useReviewOutcomes();
@@ -36,25 +42,34 @@ export function AddonManagerLayout() {
       {TABS.map((tab) => (
         <TabNavLink key={tab.to} href={tab.to}>
           {tab.label}
-          {counts[tab.to] !== undefined ? (
-            <span className="text-muted-foreground text-xs font-normal tabular-nums">
-              {counts[tab.to]}
-            </span>
-          ) : null}
-          {tab.to === INSTALLED_PATH && hasProblem ? (
-            <span className="inline-flex align-middle">
-              <StatusDot tone="warning" />
-              <span className="sr-only">Some addons need attention</span>
-            </span>
-          ) : null}
+          <TabCount
+            count={counts[tab.to]}
+            tone={tab.to === INSTALLED_PATH && hasProblem ? 'warning' : 'neutral'}
+            toneLabel="Some addons need attention"
+          />
         </TabNavLink>
       ))}
     </TabNav>
   );
 
   return (
-    <Page title="Addons" tabs={tabs}>
+    <Page
+      title="Addons"
+      tabs={tabs}
+      actions={
+        onMarketplace ? (
+          <Button onClick={() => setRegister('1')}>
+            <PlusIcon aria-hidden />
+            Register addon
+          </Button>
+        ) : undefined
+      }
+    >
       <Outlet />
+      <RegisterAddonDialog
+        open={onMarketplace && register === '1'}
+        onOpenChange={(open) => setRegister(open ? '1' : '')}
+      />
     </Page>
   );
 }

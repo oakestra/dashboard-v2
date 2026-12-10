@@ -388,3 +388,25 @@ describe('group fields and hidden labels', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true');
   });
 });
+
+describe('optional fields', () => {
+  function Optional() {
+    const form = useSchemaForm({
+      schema: z.object({ note: z.string(), name: z.string() }),
+      defaultValues: { note: '', name: '' },
+      onSubmit: vi.fn(),
+    });
+    return (
+      <Form form={form}>
+        <TextField name="note" label="Note" optional />
+        <TextField name="name" label="Name" />
+      </Form>
+    );
+  }
+
+  it('marks an optional field in its label and leaves the others alone', () => {
+    render(<Optional />);
+    expect(screen.getByRole('textbox', { name: 'Note (optional)' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Name' })).toBeInTheDocument();
+  });
+});

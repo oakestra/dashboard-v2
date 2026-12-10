@@ -435,7 +435,7 @@ import {
 <SectionCard title="Details">
   <FactList layout="columns">
     <Fact label="Pool">{pool.name}</Fact>
-    <Fact label="Id">
+    <Fact label="ID">
       <InlineCode>{pool.id}</InlineCode>
     </Fact>
     <Fact label="Last sync">
@@ -514,8 +514,20 @@ Do:
 - Keep a screen in its normal state neutral: neutral text, hairline borders, at most `shadow-xs`.
 - Use `primary` only for interactive elements: the main button, links, a selected tab.
 - Use `warning` and `destructive` only for abnormal states: a failed run, a missing capacity.
-- Pick radius by hierarchy: tags `rounded-sm`, controls `rounded-md`, panels `rounded-lg`,
-  overlays `rounded-xl`.
+- Pick radius by hierarchy: tags `rounded-sm`, controls and tooltips `rounded-md`, panels and
+  floating surfaces (menus, popovers) `rounded-lg`, dialogs `rounded-xl`.
+- Pick elevation by layer: a panel on the page has a hairline and `shadow-xs`, a floating surface
+  `shadow-md`, a dialog or sheet `shadow-lg`. The components do this for you.
+- Keep to the type scale: the page title comes from `Page`, a section or card title is
+  `sectionTitleClassName` (16px semibold, what `PageSection` and `SectionCard` render), a group
+  inside a section is `Subsection` (14px medium), body text is 14px and a note under a figure is
+  `captionClassName`. Weight alone does not make a heading.
+- Give anything clickable that you build yourself the shared focus ring (`focusRingClassName`, or
+  `focusRingInsetClassName` inside a container that clips) and, for a row or tile,
+  `rowHoverClassName`.
+- Let things move the way the components do: colours over 150 ms, overlays and expanding parts
+  over 200 ms, easing out. Reduced motion is switched off globally by the shell, so do not add
+  `motion-reduce` classes of your own.
 - Use semantic colour tokens only: `text-muted-foreground`, `bg-card`, `border`, `text-destructive`
   (with your prefix: `ex:text-muted-foreground`).
 - Use `font-mono` (`ex:font-mono`) for real identifiers and machine values only.

@@ -27,7 +27,7 @@ A button says what it does, with a verb. When it makes something, it names the t
 | Saving...    | The label while a save runs. Other actions: "Creating...", "Deleting...".             |
 | Try again    | Repeats the same request or resets a failed part in place.                            |
 | Reload page  | Only when a full browser reload is the fix, such as a script that failed to download. |
-| Delete       | The confirm button of a deletion. The dialog title names the thing.                   |
+| Delete pool  | The confirm button of a deletion: verb plus the thing, like the title.                |
 
 Rules behind the table:
 
@@ -35,13 +35,14 @@ Rules behind the table:
   away from a dialog or a create form that has nothing saved yet.
 - Use Try again, not Retry or Reload, for a request that failed. It stays where it is and asks
   again. "Reload page" is for the rare case where asking again cannot work.
-- Name the thing in the title of a destructive dialog, and keep the button to one word:
+- Name the thing in the title of a destructive dialog and again on its button, so the button
+  still says what it does when it is the only thing someone reads:
 
   ```tsx
   <ConfirmDialog
     title="Delete the pool?"
     description="Its clusters stay, only the grouping is removed."
-    confirmLabel="Delete"
+    confirmLabel="Delete pool"
     pendingLabel="Deleting..."
     destructive
     open={open}
@@ -53,6 +54,12 @@ Rules behind the table:
   The title says "Delete the pool?", not "Are you sure?". The description says what happens
   and, when it is true, that it cannot be undone.
 
+- The button that creates something has the same label and the same icon wherever it shows: in
+  the page header and in the empty state.
+- A button that cannot be used says why. Wrap it in `DisabledReason`, or give a menu item
+  `disabledReason`; a native `title` does not show on a disabled control.
+- Only the confirm button of a destructive dialog is red. What opens the dialog is a menu item or
+  an outline button.
 - Do not repeat the page in the button. "Add cluster" on a clusters page is fine, "Add a new
   cluster to the list of clusters" is not.
 
@@ -76,6 +83,8 @@ An error has two parts, and each does one job:
 Mutations take the same title as `errorMessage: 'Could not delete the pool'`, and forms as
 `errorTitle="Could not save the settings"`.
 
+Write the title in the active voice ("Could not load the pools", not "Pools could not be loaded").
+
 A message next to a field says what to do, in a full sentence with a full stop: "Enter a number.",
 "A round needs at least one learner.", "At least 30 seconds."
 
@@ -91,6 +100,24 @@ nor an apology.
 
 An empty search result is a different state ("No results", "Nothing matches your search"), and `DataList`
 shows it for you.
+
+## Messages after an action
+
+A toast names the thing first, then its name when there is one, then what happened: "Pool created",
+"Pool edge-north deleted". While something is still running, say so: "Installing analytics".
+
+## One name per thing
+
+Pick one word for a thing and use it everywhere: in titles, crumbs, buttons, dialogs and toasts.
+The dashboard's own words:
+
+| Word       | Means                                                                         |
+| ---------- | ----------------------------------------------------------------------------- |
+| Instance 3 | One running copy of a service. Not "#3" in a title or a sentence.             |
+| Node       | A machine of a cluster, in counts. "Worker" only next to the worker's own ID. |
+| Runtime    | What runs the workload (docker, runc).                                        |
+| Duplicate  | Making a copy of a service to change it. Not "Copy".                          |
+| ID         | Capitalised in labels: "Copy worker ID".                                      |
 
 ## Status words
 
@@ -122,6 +149,13 @@ value that is missing, so a gap never reads "NaN" or "undefined":
 | `<RelativeTime value={date} />` | 5 minutes ago, with the exact time as a tooltip |
 
 `formatPercent` takes a value that is already a percentage (`42.5`), not a ratio from 0 to 1.
+
+Write a share of a total as "3/4", without spaces, and "3 of 4" only inside a sentence. Facts that
+sit next to each other in one line go into a `MetaList`, which puts a dot between them; do not
+separate them with hyphens, slashes or commas.
+
+A sentence ends with a full stop, also in a description or a note. A title, a label, a placeholder
+and a short fragment such as "No description" do not.
 
 Name units in the label or the field, not in the value of a plain input: "Round timeout" with the
 unit "minutes" after the input.

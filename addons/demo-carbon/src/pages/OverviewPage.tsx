@@ -1,5 +1,6 @@
 import { useFeatureEnabled } from '@oakestra/dashboard-sdk';
 import {
+  EmptyState,
   Item,
   ItemActions,
   ItemContent,
@@ -14,6 +15,7 @@ import {
   StatusBadge,
 } from '@oakestra/ui';
 import { TimeSeriesChart } from '@oakestra/ui/chart';
+import { ServerIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { formatIntensity, formatKg, formatKw, summarize, type ClusterFootprint } from '../estimate';
@@ -25,7 +27,7 @@ export function OverviewPage() {
 
   return (
     <Page
-      title="Carbon & Energy"
+      title="Carbon and energy"
       description="Estimated power and emissions of your clusters. Demo data, not measured."
     >
       <QueryState query={query} errorTitle="Could not load clusters" skeleton="detail">
@@ -37,15 +39,15 @@ export function OverviewPage() {
           return (
             <>
               <StatGroup>
-                <StatCard label="Total power" value={none ? 'n/a' : formatKw(fleet.powerKw)} />
-                <StatCard label="CO2, last 24 h" value={none ? 'n/a' : formatKg(fleet.co2KgDay)} />
+                <StatCard label="Total power" value={none ? '-' : formatKw(fleet.powerKw)} />
+                <StatCard label="CO2, last 24 h" value={none ? '-' : formatKg(fleet.co2KgDay)} />
                 <StatCard
                   label="Average intensity"
-                  value={fleet.intensity === null ? 'n/a' : formatIntensity(fleet.intensity)}
+                  value={fleet.intensity === null ? '-' : formatIntensity(fleet.intensity)}
                 />
                 <StatCard
                   label="Greenest cluster"
-                  value={fleet.greenest?.name ?? 'n/a'}
+                  value={fleet.greenest?.name ?? '-'}
                   hint={fleet.greenest ? formatIntensity(fleet.greenest.intensity) : undefined}
                 />
               </StatGroup>
@@ -62,15 +64,24 @@ export function OverviewPage() {
                 </SectionCard>
               )}
               <SectionCard title="Clusters" flush>
-                <ItemGroup>
-                  {rows.map((footprint) => (
-                    <ClusterRow
-                      key={footprint.clusterId}
-                      footprint={footprint}
-                      linked={hasInfrastructure}
-                    />
-                  ))}
-                </ItemGroup>
+                {rows.length === 0 ? (
+                  <EmptyState
+                    size="sm"
+                    icon={<ServerIcon />}
+                    title="No clusters"
+                    description="Estimates appear once a cluster is registered."
+                  />
+                ) : (
+                  <ItemGroup>
+                    {rows.map((footprint) => (
+                      <ClusterRow
+                        key={footprint.clusterId}
+                        footprint={footprint}
+                        linked={hasInfrastructure}
+                      />
+                    ))}
+                  </ItemGroup>
+                )}
               </SectionCard>
             </>
           );

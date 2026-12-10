@@ -1,14 +1,28 @@
-import { ExternalLinkIcon } from 'lucide-react';
+import { ChevronRightIcon, ExternalLinkIcon } from 'lucide-react';
 import type * as React from 'react';
 
+import { focusRingInsetClassName, rowHoverClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { PageLink } from './page-chrome';
 
-function LinkList({ className, ...props }: React.ComponentProps<'ul'>) {
+interface LinkListProps extends React.ComponentProps<'ul'> {
+  /**
+   * Drops the list's own frame for a list that fills a `SectionCard flush`: only a top border
+   * separates it from the card's header, and the card's corners clip the last row.
+   */
+  flush?: boolean;
+}
+
+function LinkList({ flush = false, className, ...props }: LinkListProps) {
   return (
     <ul
       data-slot="link-list"
-      className={cn('divide-y overflow-hidden rounded-lg border', className)}
+      data-flush={flush || undefined}
+      className={cn(
+        'divide-y',
+        flush ? 'border-t' : 'overflow-hidden rounded-lg border bg-card shadow-xs',
+        className,
+      )}
       {...props}
     />
   );
@@ -17,8 +31,18 @@ function LinkList({ className, ...props }: React.ComponentProps<'ul'>) {
 interface LinkListItemProps {
   href: string;
   title: React.ReactNode;
+  /** A second, muted line below the title, cut off when it does not fit. */
   description?: React.ReactNode;
+  /** A decorative icon before the text, drawn muted and hidden from screen readers. */
   icon?: React.ReactNode;
+  /**
+   * Content before the text that means something, such as a `StatusBadge`. It is part of the
+   * link's name. Give `leadingClassName` a width (`w-28`) so the titles of several rows line up.
+   */
+  leading?: React.ReactNode;
+  leadingClassName?: string;
+  /** Content after the text, before the arrow, such as a `StatusBadge` or a count. */
+  trailing?: React.ReactNode;
   /** Opens in a new tab and shows an external-link icon. */
   external?: boolean;
   className?: string;
@@ -29,35 +53,52 @@ function LinkListItem({
   title,
   description,
   icon,
+  leading,
+  leadingClassName,
+  trailing,
   external = false,
   className,
 }: LinkListItemProps) {
+  // px-5 lines the text up with the px-5 header of a SectionCard the list sits in.
   const linkClassName = cn(
-    'group hover:bg-muted/60 focus-visible:bg-muted/60 flex items-center gap-3 px-4 py-2.5 outline-none',
+    'group flex items-center gap-3 px-5 py-3',
+    rowHoverClassName,
+    focusRingInsetClassName,
     className,
   );
   const content = (
     <>
       {icon ? (
-        <span aria-hidden className="text-muted-foreground shrink-0 [&_svg]:size-4">
+        <span aria-hidden className="shrink-0 text-muted-foreground [&_svg]:size-4">
           {icon}
         </span>
       ) : null}
+      {leading ? (
+        <span className={cn('flex shrink-0 items-center', leadingClassName)}>{leading}</span>
+      ) : null}
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{title}</span>
+        <span className="block truncate text-sm font-medium">{title}</span>
         {description ? (
-          <span className="text-muted-foreground block text-xs">{description}</span>
+          <span className="block truncate text-xs leading-5 text-muted-foreground">
+            {description}
+          </span>
         ) : null}
       </span>
+      {trailing ? <span className="flex shrink-0 items-center gap-2">{trailing}</span> : null}
       {external ? (
         <>
           <ExternalLinkIcon
             aria-hidden
-            className="text-muted-foreground/60 group-hover:text-foreground size-4 shrink-0"
+            className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
           />
           <span className="sr-only"> (opens in a new tab)</span>
         </>
-      ) : null}
+      ) : (
+        <ChevronRightIcon
+          aria-hidden
+          className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+        />
+      )}
     </>
   );
   return (
@@ -76,4 +117,4 @@ function LinkListItem({
 }
 
 export { LinkList, LinkListItem };
-export type { LinkListItemProps };
+export type { LinkListItemProps, LinkListProps };

@@ -1,6 +1,7 @@
 'use client';
 
 import type * as React from 'react';
+import { focusRingClassName, overlayTitleClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { XIcon } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
@@ -49,6 +50,13 @@ const dialogSizeClassName: Record<DialogSize, string> = {
   xl: 'sm:max-w-4xl',
 };
 
+/**
+ * A 32px ghost icon button in the top right corner. Its centre lines up with the first line of a
+ * title in the `p-5` padding (20px plus half the 24px line).
+ */
+const overlayCloseClassName =
+  'absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none';
+
 interface DialogContentProps extends React.ComponentProps<typeof DialogPrimitive.Content> {
   showCloseButton?: boolean;
   size?: DialogSize;
@@ -67,11 +75,13 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border bg-popover p-5 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+          'fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border bg-popover p-5 shadow-lg duration-200 ease-out outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
           // Never taller than the viewport. With a DialogBody only that part scrolls, so header
           // and footer stay in view; without one the whole dialog scrolls. The body may sit
           // inside a form (`display: contents`), so it is matched as a descendant.
           'max-h-[calc(100dvh-2rem)] not-has-[[data-slot=dialog-body]]:overflow-y-auto has-[[data-slot=dialog-body]]:flex has-[[data-slot=dialog-body]]:flex-col',
+          // The close button sits in the header's corner; keep a long title clear of it.
+          showCloseButton && '[&_[data-slot=dialog-header]]:pr-8',
           dialogSizeClassName[size],
           className,
         )}
@@ -81,9 +91,9 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className={cn(overlayCloseClassName, focusRingClassName)}
           >
-            <XIcon />
+            <XIcon className="size-4" aria-hidden />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         )}
@@ -145,7 +155,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('text-lg leading-none font-semibold', className)}
+      className={cn(overlayTitleClassName, className)}
       {...props}
     />
   );

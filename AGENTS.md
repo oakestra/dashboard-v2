@@ -465,9 +465,27 @@ defaultSort })` keeps search, filters, sort and page in search params and return
   `StoredSecretInput` (write-only, "replace" or "remove" instead of an empty field) and
   `OneTimeSecret` (shown once, with copy). Dialogs: `Dialog`/`Sheet` take `size` (`sm` to `xl`),
   `DialogBody` is the scrolling part.
-- `EmptyState` (icon, title, description, `actions`), `PageHeader` (title, description, actions),
+- **Class recipes** (`lib/recipes.ts`, root exports): `focusRingClassName` and
+  `focusRingInsetClassName` (the one focus ring of everything that is not a bordered input; inset
+  inside a parent that clips), `rowHoverClassName` (the one hover tint of clickable rows and
+  tiles), `sectionTitleClassName` (16px semibold: section, card and panel titles),
+  `overlayTitleClassName` (dialog, sheet) and `captionClassName` (a note under a section or
+  figure). Components and pages use these instead of writing the classes again; `styles.css` scans
+  the file.
+- `MetaList` (inline facts with a middle dot between them, `size="xs"` under an item title; it
+  opens fragments but not components, so pass separate elements; `PageHeader` draws `meta` with
+  it), `TabCount` (the count next to a tab label, `tone="warning"` adds the attention mark),
+  `DisabledReason` (wraps a disabled button so it still explains itself: tooltip plus
+  `aria-describedby`; `RowMenuItem` takes `disabledReason` instead, a second line, because a
+  disabled menu item shows no tooltip). `Button` has `loading` (spinner in place of the leading
+  icon, `aria-busy`, disabled; ignored with `asChild`), which `SubmitButton`, `ConfirmDialog`
+  (`pending`) and `QueryErrorAlert` (`retrying`) use.
+- `EmptyState` (icon, title, description, `actions`, `framed` for the dashed border, `size="sm"`
+  inside a card or chart), `PageHeader` (title, description, actions),
   `ConfirmDialog` (`destructive`, `pending`, `pendingLabel`, `error`; the caller closes it when
-  the mutation settles), `LinkList`/`LinkListItem` (rows that are links, `external`),
+  the mutation settles), `LinkList`/`LinkListItem` (rows that are links: `leading`, `description`,
+  `trailing`, `external`; `flush` inside a `SectionCard flush`; use it instead of a hand-built
+  `ul` of linked rows),
   `FilterChips` (one exclusive filter, `null` is "All"; pairs with `useListParams`),
   `OptionSelect` (a `Select` from an options array, `emptyOption`), `RelativeTime` ("5 min ago",
   refreshes every 30 s, the absolute time is its `title`), `CodeBlock` and `InlineCode` (identifiers
@@ -812,8 +830,26 @@ to spot: use neutrals for content, `primary` only for interactive elements, and 
 `destructive` only for abnormal states (`StatCard`'s `tone` colors the value for those two only). No
 tinted icon boxes, gradients or uppercase eyebrow labels. Cards and panels get a hairline and at most
 `shadow-xs`. Related `StatCard`s go in a `StatGroup`. Radius follows hierarchy: tags `rounded-sm`,
-controls `rounded-md`, panels `rounded-lg`, overlays `rounded-xl`. `font-mono` is for real identifiers
-and machine values only.
+controls and tooltips `rounded-md`, panels and floating surfaces (menus, popovers, hover cards)
+`rounded-lg`, dialogs `rounded-xl`. Elevation follows the layer: panels `shadow-xs`, floating
+surfaces `shadow-md`, dialogs and sheets `shadow-lg`, all overlays on `bg-popover`. `font-mono` is
+for real identifiers and machine values only.
+
+Type has one scale: page title 24px (`Page`), dialog title 18px, section and card title 16px
+semibold (`sectionTitleClassName`), group heading 14px medium (`Subsection`), body 14px, caption
+12px. Hierarchy never rests on weight alone, and pages do not write heading classes themselves.
+Focus, hover and these titles come from the class recipes (see "Shared components"). Motion:
+colours 150 ms, overlays and expanding parts 200 ms ease-out (a sheet opens in 300 ms). Reduced
+motion is one global rule in `styles.css` (spinners exempt), so components carry no
+`motion-reduce` classes. Tooltips wait 300 ms (`TooltipProvider` in `app/providers.tsx` and the
+one inside `SidebarProvider`).
+
+Page conventions (wording in `docs/addons/wording.md`): the create action
+sits in the `Page` header and repeats with the same label and icon in the empty state; destructive
+actions are a menu item or an outline button that opens a `ConfirmDialog`, only the confirm button
+is red and it names the thing ("Delete application"); a disabled control says why
+(`DisabledReason`, `disabledReason`), never through a native `title`; facts in one line go through
+`MetaList`; toasts read "<Thing> <name> <what happened>".
 
 Collections are lists and cards, not tables: `DataList` with `Item`s or `Card`s (see "Shared
 components"). `DataTable` stays public for addons, the dashboard's own pages do not use it.
@@ -1092,7 +1128,11 @@ plus `app/layouts/command-palette/`. Its contract (`command.actions`, `command.s
   download the code again.
 - The shell's own error screens are `PageMessage` states from `@oakestra/ui`: `NotFoundPage`
   (404 route), `ForbiddenPage` (`requireRole` and role-gated addon routes) and `RouteErrorPage`
-  (`CrashState` with Reload page), all `standalone` so the title is the h1. A page with data shows
+  (`CrashState` "Could not show this page" with Reload page), all `standalone` so the title is the
+  h1. As the `errorElement` of a layout route it gets `fullscreen` and renders in
+  `StandaloneFrame` (centred, with the logo), which `ConfigErrorPage` shares, because no app
+  chrome is around it then. `AppLoading` (`app/errors`) is the pulsing logo of the hydrate
+  fallback. A page with data shows
   the same states inline through `QueryState`.
 - `app/layouts/AddonIssuesNotice.tsx` tells Admins (with the addon manager enabled) about remote
   addons that are `failed` for 30 s (`ADDON_ISSUE_GRACE_MS`, the container of a new install fails
@@ -1165,7 +1205,9 @@ with counts and a warning dot on Installed) and an `Outlet`; the two pages rende
 content. `installed` (DataList, detail sheet with an "Open settings" link for an addon that
 declares `settings`, disable then remove, "Dashboard UI" column from the addon
 registry showing `addonLabel(entry)`, the definition's `label` once loaded, plus a section for registry UIs without an installed record such as dev overrides) and
-`marketplace` (card grid, install, register, delete a definition). `/addon-manager` and the old
+`marketplace` (card grid, install, register, delete a definition; "Register addon" is a header
+action of the layout, shown on the marketplace route, and its dialog opens through `?register=1`,
+so the empty state can offer the same action). `/addon-manager` and the old
 `/settings/addons` redirect to `installed`; the prefix is not `/addons` because `/addons/:addonId/*`
 belongs to addon pages. The installed query polls every 2.5s while an addon is installing or
 disabling and every 10s otherwise (while the tab is visible), because the monitor reports crashes

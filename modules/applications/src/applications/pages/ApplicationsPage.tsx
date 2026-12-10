@@ -9,6 +9,11 @@ import {
 import {
   Button,
   Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  cn,
   DropdownMenuItem,
   DropdownMenuSeparator,
   BodySkeleton,
@@ -21,6 +26,8 @@ import {
   plural,
   stretchedLinkClassName,
   RowMenu,
+  rowHoverClassName,
+  Stack,
   ToggleGroup,
   ToggleGroupItem,
 } from '@oakestra/ui';
@@ -75,22 +82,22 @@ function ApplicationCard({
   });
   const { running = 0, total = 0 } = health?.instances ?? {};
   return (
-    <Card className="hover:bg-accent/40 h-full gap-3 transition-colors">
-      <div className="flex items-start justify-between gap-3 px-5">
-        <div className="min-w-0">
-          <Link to={href} className={`block truncate font-semibold ${stretchedLinkClassName}`}>
+    <Card className={cn('h-full gap-3', rowHoverClassName)}>
+      <CardHeader>
+        <CardTitle className="min-w-0">
+          <Link to={href} className={cn('block truncate', stretchedLinkClassName)}>
             {application.application_name}
           </Link>
-          <div className="text-muted-foreground truncate font-mono text-xs">
-            {application.application_namespace}
-          </div>
-        </div>
-        <div className="relative z-10 -mt-1 -mr-2">{menu}</div>
-      </div>
-      <p className="text-muted-foreground line-clamp-2 min-h-10 px-5 text-sm">
+        </CardTitle>
+        <CardDescription className="min-w-0 truncate font-mono text-xs">
+          {application.application_namespace}
+        </CardDescription>
+        <CardAction className="relative z-10">{menu}</CardAction>
+      </CardHeader>
+      <p className="line-clamp-2 min-h-10 px-5 text-sm text-muted-foreground">
         {application.application_desc || 'No description'}
       </p>
-      <div className="mt-auto space-y-2.5 px-5">
+      <Stack gap="sm" className="mt-auto px-5">
         <Progress
           aria-label={`Running instances of ${application.application_name}`}
           value={total > 0 ? (running / total) * 100 : 0}
@@ -102,13 +109,13 @@ function ApplicationCard({
           ) : (
             <Skeleton className="h-5 w-20" />
           )}
-          <span className="text-muted-foreground truncate tabular-nums">
+          <span className="truncate text-muted-foreground tabular-nums">
             {health
               ? describeServiceCounts(health)
               : plural(application.microservices.length, 'service')}
           </span>
         </div>
-      </div>
+      </Stack>
     </Card>
   );
 }
@@ -169,7 +176,11 @@ function ApplicationList({
               icon={<BoxesIcon />}
               title="No applications yet"
               description="Create an application, then add services to deploy."
-              actions={<Button onClick={onCreate}>New application</Button>}
+              actions={
+                <Button onClick={onCreate}>
+                  <PlusIcon aria-hidden /> New application
+                </Button>
+              }
             />
           }
         />

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type * as React from 'react';
+import { focusRingInsetClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { OutlineProvider, useOutline } from './form-registry';
 import { StatusDot } from './status-badge';
@@ -100,7 +101,9 @@ function SectionOutline({ minSections = 3, className, ...props }: SectionOutline
                   ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }}
               className={cn(
-                'flex items-center gap-2 py-1 whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground aria-[current=location]:font-medium aria-[current=location]:text-foreground',
+                // The ring is drawn inside: the row scrolls sideways below `xl` and would clip it.
+                'flex items-center gap-2 rounded-sm py-1 whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=location]:font-medium aria-[current=location]:text-foreground max-xl:px-1 xl:rounded-l-none',
+                focusRingInsetClassName,
                 'xl:-ml-px xl:justify-between xl:border-l-2 xl:border-transparent xl:py-0.5 xl:pr-2 xl:pl-3 xl:whitespace-normal xl:hover:border-border xl:aria-[current=location]:border-primary',
               )}
             >

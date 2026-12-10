@@ -1,4 +1,3 @@
-import { LoaderCircleIcon } from 'lucide-react';
 import type * as React from 'react';
 import { plural } from '../lib/format';
 import { cn } from '../lib/utils';
@@ -21,15 +20,8 @@ function SubmitButton({
   ...props
 }: SubmitButtonProps) {
   return (
-    <Button type={type} disabled={disabled || pending} {...props}>
-      {pending ? (
-        <>
-          <LoaderCircleIcon aria-hidden className="animate-spin motion-reduce:animate-none" />
-          {pendingLabel}
-        </>
-      ) : (
-        children
-      )}
+    <Button type={type} disabled={disabled} loading={pending} {...props}>
+      {pending ? pendingLabel : children}
     </Button>
   );
 }

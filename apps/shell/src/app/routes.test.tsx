@@ -38,7 +38,7 @@ const cases: Case[] = [
   },
   {
     url: () => `${serviceBase()}/instances/0`,
-    heading: /^frontend #0/,
+    heading: /^Instance 0/,
     crumbs: 'ApplicationswebshopfrontendInstance 0',
   },
   { url: () => '/infrastructure', heading: 'Infrastructure' },

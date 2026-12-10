@@ -6,6 +6,7 @@ import {
   ItemContent,
   ItemDescription,
   ItemTitle,
+  MetaList,
   Page,
   Progress,
   QueryState,
@@ -37,7 +38,7 @@ export function ProjectsPage() {
       title="Federated learning"
       description="Models trained across several clusters. The training data stays on each cluster."
     >
-      <QueryState query={projects} errorTitle="Projects could not be loaded" skeleton="list">
+      <QueryState query={projects} errorTitle="Could not load the projects" skeleton="list">
         {(data) => {
           const running = data.filter((project) => project.status === 'running');
           const learners = running.reduce((sum, project) => sum + project.learners.length, 0);
@@ -83,11 +84,14 @@ export function ProjectsPage() {
                         </Link>
                       </ItemTitle>
                       <ItemDescription>
-                        {project.model}, {plural(project.learners.length, 'learner')} on{' '}
-                        {plural(
-                          new Set(project.learners.map((learner) => learner.cluster)).size,
-                          'cluster',
-                        )}
+                        <MetaList size="xs">
+                          {project.model}
+                          {plural(project.learners.length, 'learner')}
+                          {plural(
+                            new Set(project.learners.map((learner) => learner.cluster)).size,
+                            'cluster',
+                          )}
+                        </MetaList>
                       </ItemDescription>
                     </ItemContent>
                     <ItemActions className="fl:gap-4">

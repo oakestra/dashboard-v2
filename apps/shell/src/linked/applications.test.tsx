@@ -115,7 +115,7 @@ describe('applications page (linked addon)', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('also deletes its 2 services');
 
-    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete application' }));
 
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: 'analytics' })).not.toBeInTheDocument(),

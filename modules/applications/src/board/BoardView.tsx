@@ -12,7 +12,7 @@ import {
   ToggleGroupItem,
   useSearchText,
 } from '@oakestra/ui';
-import { BoxesIcon, SearchXIcon } from 'lucide-react';
+import { BoxesIcon, PlusIcon, SearchXIcon } from 'lucide-react';
 import { useDeferredValue, useId, useMemo } from 'react';
 
 import { ClusterBoard } from './ClusterBoard';
@@ -80,7 +80,7 @@ function Loaded({ data, onCreate }: { data: BoardData; onCreate: () => void }) {
         <QueryErrorAlert
           variant="warning"
           role="status"
-          title="Could not refresh"
+          title="Could not refresh the board"
           error={data.error}
           onRetry={data.retry}
         >
@@ -137,7 +137,11 @@ function Loaded({ data, onCreate }: { data: BoardData; onCreate: () => void }) {
           icon={<BoxesIcon />}
           title="No applications yet"
           description="Once an application is deployed, its services show up on the cards of their clusters."
-          actions={<Button onClick={onCreate}>New application</Button>}
+          actions={
+            <Button onClick={onCreate}>
+              <PlusIcon aria-hidden /> New application
+            </Button>
+          }
         />
       ) : null}
 

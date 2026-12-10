@@ -17,7 +17,7 @@ export function GeneralSettingsPage() {
         icon={<SlidersHorizontalIcon />}
         title="No platform settings yet"
         description="Settings that apply to everyone on this dashboard will appear here. Your theme is in the account menu."
-        className="rounded-lg border border-dashed"
+        framed
       />
     );
   }
@@ -35,7 +35,6 @@ export function GeneralSettingsPage() {
             href={link.href}
             title={link.label}
             description={link.description}
-            className="px-5"
           />
         ))}
       </LinkList>

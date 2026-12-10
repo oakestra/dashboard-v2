@@ -1,4 +1,4 @@
-import { Item, ItemContent, ItemDescription, ItemTitle } from '@oakestra/ui';
+import { Item, ItemContent, ItemDescription, ItemTitle, SectionCard } from '@oakestra/ui';
 
 import { addonLabel, type AddonEntry } from '../../../core/addons/addon-registry';
 import { DashboardUiBadge, dashboardUiProblem } from './DashboardUiBadge';
@@ -46,20 +46,13 @@ function UiList({
   if (entries.length === 0) return null;
 
   return (
-    <section data-testid={testId} className="space-y-3">
-      <div>
-        <h2 className="text-sm font-semibold">{title}</h2>
-        <p className="text-muted-foreground text-sm">{description}</p>
-      </div>
-      <ul
-        aria-label={title}
-        className="bg-card divide-y overflow-hidden rounded-lg border shadow-xs"
-      >
+    <SectionCard data-testid={testId} title={title} description={description} flush>
+      <ul aria-label={title} className="divide-y border-t">
         {entries.map((entry) => {
           const problem = dashboardUiProblem(entry);
           return (
             <li key={entry.name}>
-              <Item data-testid={`unmatched-ui-${entry.name}`}>
+              <Item data-testid={`unmatched-ui-${entry.name}`} className="px-5">
                 <ItemContent className="basis-64">
                   <ItemTitle>{addonLabel(entry)}</ItemTitle>
                   {addonLabel(entry) !== entry.name ? (
@@ -72,11 +65,9 @@ function UiList({
                   ) : null}
                   <NavItemKeys entry={entry} />
                 </ItemContent>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                  <span className="text-muted-foreground tabular-nums">
-                    Version {entry.version}
-                  </span>
-                  <span className="text-muted-foreground">
+                <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                  <span className="tabular-nums">Version {entry.version}</span>
+                  <span>
                     SDK <span className="font-mono text-xs">{entry.sdk}</span>
                   </span>
                   <DashboardUiBadge entry={entry} />
@@ -86,6 +77,6 @@ function UiList({
           );
         })}
       </ul>
-    </section>
+    </SectionCard>
   );
 }

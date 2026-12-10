@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { HeadingLevelProvider, useHeadingLevel } from '../lib/heading-level';
+import { sectionTitleClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { CardAction, CardContent, CardDescription, CardFooter, CardHeader } from './card';
 
@@ -53,7 +54,7 @@ function SectionCard({
       {...props}
     >
       <CardHeader className="gap-1 px-5">
-        <Heading id={titleId} data-slot="card-title" className="leading-snug font-semibold">
+        <Heading id={titleId} data-slot="card-title" className={sectionTitleClassName}>
           {title}
         </Heading>
         {description ? <CardDescription>{description}</CardDescription> : null}

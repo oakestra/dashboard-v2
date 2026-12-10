@@ -8,6 +8,7 @@ import {
   Stack,
   StatCard,
   StatGroup,
+  captionClassName,
   formatBytes,
 } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -39,13 +40,13 @@ export function InfrastructurePage() {
           <Button variant="outline" asChild>
             <a href={grafanaUrl} target="_blank" rel="noreferrer">
               Open Grafana
-              <ExternalLinkIcon />
+              <ExternalLinkIcon aria-hidden />
             </a>
           </Button>
         ) : null
       }
     >
-      <QueryState query={clusters} errorTitle="Could not load clusters">
+      <QueryState query={clusters} errorTitle="Could not load the clusters" skeleton="list">
         {(list) => (list.length === 0 ? <ClustersEmptyState /> : <Loaded clusters={list} />)}
       </QueryState>
     </Page>
@@ -76,7 +77,7 @@ function Loaded({ clusters }: { clusters: Parameters<typeof clusterTotals>[0] })
             <StatCard label="GPU cores" value={totals.gpuCores} icon={<GpuIcon />} />
           ) : null}
         </StatGroup>
-        <p className="text-muted-foreground text-xs">Capacity counts active clusters only.</p>
+        <p className={captionClassName}>Capacity counts active clusters only.</p>
       </Stack>
       <InfrastructureTopology clusters={clusters} />
       <PageSection title="Clusters">

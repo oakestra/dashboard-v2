@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { focusRingInsetClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { PageLink, type PageLinkProps } from './page-chrome';
 
@@ -41,7 +42,9 @@ function TabNavLink({ current, className, ...props }: TabNavLinkProps) {
       data-slot="tab-nav-link"
       aria-current={current === undefined ? undefined : current ? 'page' : 'false'}
       className={cn(
-        "-mb-px inline-flex h-9 items-center justify-center gap-1.5 border-b-2 border-transparent px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:border-ring focus-visible:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        // Inset ring: the bar scrolls sideways and would clip a ring drawn outside the link.
+        focusRingInsetClassName,
+        "-mb-px inline-flex h-9 items-center justify-center gap-1.5 rounded-t-md border-b-2 border-transparent px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}

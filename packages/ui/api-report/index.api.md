@@ -185,6 +185,7 @@ export function Button(input: ButtonProps): React_2.JSX.Element;
 export interface ButtonProps extends React_2.ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
     // (undocumented)
     asChild?: boolean;
+    loading?: boolean;
 }
 
 // @public (undocumented)
@@ -195,6 +196,9 @@ export const buttonVariants: (props?: ({
 
 // @public (undocumented)
 export const BYTES_PER_MB: number;
+
+// @public
+export const captionClassName = "text-xs leading-5 text-muted-foreground";
 
 // @public (undocumented)
 export function Card(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
@@ -415,6 +419,17 @@ export function DialogTitle(input: React_2.ComponentProps<typeof Dialog_2.Title>
 export function DialogTrigger(input: React_2.ComponentProps<typeof Dialog_2.Trigger>): React_2.JSX.Element;
 
 // @public
+export function DisabledReason(input: DisabledReasonProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface DisabledReasonProps {
+    children: React_2.ReactElement;
+    // (undocumented)
+    className?: string;
+    reason?: React_2.ReactNode;
+}
+
+// @public
 export function downloadJson(filename: string, data: unknown): void;
 
 // @public
@@ -493,15 +508,20 @@ export interface EmptyStateProps extends Omit<React_2.ComponentProps<'div'>, 'ti
     actions?: React_2.ReactNode;
     // (undocumented)
     description?: React_2.ReactNode;
+    framed?: boolean;
     headingLevel?: 2 | 3 | 4 | 5 | 6;
     // (undocumented)
     icon?: React_2.ReactNode;
+    size?: 'default' | 'sm';
     // (undocumented)
     title: React_2.ReactNode;
 }
 
 // @public
 export function Fact(input: FactProps): React_2.JSX.Element | null;
+
+// @public
+export type FactLabelWidth = 'auto' | 'sm' | 'md' | 'lg' | (string & {});
 
 // @public
 export function FactList(input: FactListProps): React_2.JSX.Element;
@@ -511,7 +531,7 @@ export type FactListLayout = 'rows' | 'columns' | 'grid' | 'inline';
 
 // @public (undocumented)
 export interface FactListProps extends React_2.ComponentProps<'dl'> {
-    labelWidth?: React_2.CSSProperties['width'];
+    labelWidth?: FactLabelWidth;
     layout?: FactListLayout;
 }
 
@@ -606,6 +626,12 @@ export interface FilterChipsProps {
     options: readonly FilterChipOption[];
     value: string | null;
 }
+
+// @public
+export const focusRingClassName = "outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+
+// @public
+export const focusRingInsetClassName = "outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset";
 
 // @public
 export function ForbiddenState(input: ForbiddenStateProps): React_2.JSX.Element;
@@ -838,7 +864,7 @@ export function Label(input: React_2.ComponentProps<typeof Label_2.Root>): React
 export type LayoutGap = 'xs' | 'sm' | 'md' | 'lg';
 
 // @public (undocumented)
-export function LinkList(input: React_2.ComponentProps<'ul'>): React_2.JSX.Element;
+export function LinkList(input: LinkListProps): React_2.JSX.Element;
 
 // @public (undocumented)
 export function LinkListItem(input: LinkListItemProps): React_2.JSX.Element;
@@ -847,15 +873,22 @@ export function LinkListItem(input: LinkListItemProps): React_2.JSX.Element;
 export interface LinkListItemProps {
     // (undocumented)
     className?: string;
-    // (undocumented)
     description?: React_2.ReactNode;
     external?: boolean;
     // (undocumented)
     href: string;
-    // (undocumented)
     icon?: React_2.ReactNode;
+    leading?: React_2.ReactNode;
+    // (undocumented)
+    leadingClassName?: string;
     // (undocumented)
     title: React_2.ReactNode;
+    trailing?: React_2.ReactNode;
+}
+
+// @public (undocumented)
+export interface LinkListProps extends React_2.ComponentProps<'ul'> {
+    flush?: boolean;
 }
 
 // @public
@@ -864,6 +897,14 @@ export interface MapStyleUrls {
     dark: string;
     // (undocumented)
     light: string;
+}
+
+// @public
+export function MetaList(input: MetaListProps): React_2.JSX.Element | null;
+
+// @public (undocumented)
+export interface MetaListProps extends React_2.ComponentProps<'span'> {
+    size?: 'default' | 'xs';
 }
 
 // @public (undocumented)
@@ -946,6 +987,9 @@ export interface OptionSelectProps {
     placeholder?: string;
     value: string;
 }
+
+// @public
+export const overlayTitleClassName = "text-lg leading-6 font-semibold tracking-tight";
 
 // @public
 export function Page(input: PageProps): React_2.JSX.Element;
@@ -1122,6 +1166,7 @@ export interface QueryErrorAlertProps extends Omit<ComponentProps<typeof Alert>,
     error: unknown;
     // (undocumented)
     onRetry: () => void;
+    retrying?: boolean;
     // (undocumented)
     title: ReactNode;
 }
@@ -1179,7 +1224,18 @@ export interface RelativeTimeProps {
 type RevealInputProps = Omit<React_2.ComponentProps<typeof Input>, 'type'>;
 
 // @public
+export const rowHoverClassName = "transition-colors hover:bg-accent/50";
+
+// @public
 export function RowMenu(input: RowMenuProps): JSX.Element;
+
+// @public
+export function RowMenuItem(input: RowMenuItemProps): JSX.Element;
+
+// @public (undocumented)
+export interface RowMenuItemProps extends ComponentProps<typeof DropdownMenuItem> {
+    disabledReason?: string;
+}
 
 // @public (undocumented)
 export interface RowMenuProps {
@@ -1276,6 +1332,9 @@ export function SectionSkeleton(input: SectionSkeletonProps): React_2.JSX.Elemen
 export interface SectionSkeletonProps extends React_2.ComponentProps<'div'> {
     rows?: number;
 }
+
+// @public
+export const sectionTitleClassName = "text-base leading-6 font-semibold";
 
 // @public (undocumented)
 export function Select(input: React_2.ComponentProps<typeof Select_2.Root>): React_2.JSX.Element;
@@ -1545,7 +1604,12 @@ export function SidebarRail(input: React_2.ComponentProps<'button'>): React_2.JS
 export function SidebarSeparator(input: React_2.ComponentProps<typeof Separator>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function SidebarTrigger(input: React_2.ComponentProps<typeof Button>): React_2.JSX.Element;
+export function SidebarTrigger(input: SidebarTriggerProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SidebarTriggerProps extends React_2.ComponentProps<typeof Button> {
+    shortcutHint?: string;
+}
 
 // @public (undocumented)
 export interface SingleQueryStateProps<T> extends QueryStateOptions {
@@ -1666,7 +1730,7 @@ export interface StoredSecretInputProps extends Omit<SecretInputProps, 'value' |
 }
 
 // @public
-export const stretchedLinkClassName = "underline-offset-4 outline-none hover:underline after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-ring";
+export const stretchedLinkClassName = "underline-offset-4 outline-none hover:underline after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-ring/50";
 
 // @public
 export function SubmitButton(input: SubmitButtonProps): React_2.JSX.Element;
@@ -1686,6 +1750,16 @@ export interface SubsectionProps extends Omit<React_2.ComponentProps<'div'>, 'ti
 
 // @public (undocumented)
 export function Switch(input: React_2.ComponentProps<typeof Switch_2.Root>): React_2.JSX.Element;
+
+// @public
+export function TabCount(input: TabCountProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface TabCountProps extends Omit<React_2.ComponentProps<'span'>, 'children'> {
+    count?: number;
+    tone?: 'neutral' | 'warning';
+    toneLabel?: string;
+}
 
 // @public (undocumented)
 export function Table(input: React_2.ComponentProps<'table'>): React_2.JSX.Element;

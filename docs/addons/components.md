@@ -41,6 +41,9 @@ Every page starts with `Page`. See [The page frame](design.md#the-page-frame) an
   limits the width (`default`, `readable`, `form` or `full`) and names the browser tab.
 - `PageHeader`: the header on its own, for a layout that owns the header of several pages. `Page`
   already contains one.
+- `MetaList`: short facts on one wrapping line, separated by a middle dot, such as "4 services ·
+  0/1 running". The `meta` of a page header is drawn with it, so pass the facts there as separate
+  elements. `size="xs"` for the second line of a list item.
 - `PageSection`: a titled part of a page without a frame, for content that draws its own (a list,
   a grid of cards).
 - `Subsection`: a titled group inside a section or card, one heading level lower.
@@ -57,6 +60,8 @@ Every page starts with `Page`. See [The page frame](design.md#the-page-frame) an
 - `PageSkeleton`: the placeholder for a whole page, header included.
 - `TabNav`, `TabNavLink`: tabs that are separate pages (each has its own URL) below one header. See
   [Pages that share a header](design.md#pages-that-share-a-header).
+- `TabCount`: the count after a tab label, in `TabNavLink` and `TabsTrigger` alike, with
+  `tone="warning"` for a marker that something behind the tab needs attention.
 - `PageLink`: a link that navigates inside the dashboard without a page load.
 - `PageChromeProvider`, `UnsavedChangesGuard`, `useDocumentTitle`: how a host lends its router, tab
   title and "leave without saving" prompt to the components. The dashboard provides them; you only
@@ -97,12 +102,15 @@ See [Collections](design.md#collections).
   `ItemFooter`, `ItemGroup`, `ItemSeparator`: one row of a list. Use it inside `DataList`.
 - `stretchedLinkClassName`: makes the main link of a row or card cover the whole row.
 - `RowMenu`: the "more actions" menu of a row or of a page header.
+- `RowMenuItem`: an entry of that menu that can say why it is disabled (`disabledReason`).
 - `CollectionSearch`, `useSearchText`: a search box whose text lives in the URL, for a page
   without a `DataList`.
 - `FilterChips`: one exclusive filter, such as a status, with "All" as the way back. See
   [Filtering by a category](design.md#filtering-by-a-category).
 - `OptionSelect`: a drop-down built from a list of options, with an optional "none" choice.
-- `LinkList`, `LinkListItem`: rows that are links, for "go to" lists.
+- `LinkList`, `LinkListItem`: rows that are links, for "go to" lists, with an optional status or
+  icon before the text, a second line and a status after it. `flush` drops the list's frame inside
+  a `SectionCard` with `flush`.
 - `Pagination`, `PaginationContent`, `PaginationItem`, `PaginationLink`, `PaginationPrevious`,
   `PaginationNext`, `PaginationEllipsis`: page links, when you page a collection without
   `DataList`.
@@ -131,7 +139,9 @@ See [Status](design.md#status) and [Status words](wording.md#status-words).
 
 See [Facts and numbers](design.md#facts-and-numbers).
 
-- `FactList`, `Fact`: label and value pairs, for the details of one thing.
+- `FactList`, `Fact`: label and value pairs, for the details of one thing. `labelWidth` (`auto`,
+  `sm`, `md`, `lg` or a CSS track) lines up the label column of several lists; a value may hold
+  badges, code with a `CopyButton` or links.
 - `RelativeTime`: "5 minutes ago", kept fresh, with the exact time as its title.
 - `CodeBlock`: several lines of code or output, with a copy button.
 - `InlineCode`: an identifier or a short value inside a sentence.
@@ -185,7 +195,8 @@ Layout parts, from `@oakestra/ui`:
 - `Slider`: a number in a range.
 - `Toggle`, `toggleVariants`, `ToggleGroup`, `ToggleGroupItem`: a pressed state, and a set of
   exclusive or combinable choices as buttons.
-- `Button`, `buttonVariants`: every button and button-like link.
+- `Button`, `buttonVariants`: every button and button-like link. `loading` shows a spinner and
+  disables the button while its action runs.
 
 Bound parts, from `@oakestra/ui/form`:
 
@@ -207,13 +218,20 @@ Bound parts, from `@oakestra/ui/form`:
 - `countDirty`, `countErrors`, `focusFirstInvalid`: the helpers behind the save bar, for a form
   you assemble from the parts.
 
+Every bound field takes `optional`, which adds a muted "(optional)" after its label. Set it by
+hand, it is not read from the schema.
+
 ## Feedback and overlays
 
 See [Errors](wording.md#errors) and [Buttons](wording.md#buttons) for the words.
 
-- `QueryErrorAlert`: the inline error of one failed query, with a "Try again" button.
+- `QueryErrorAlert`: the inline error of one failed query, with a "Try again" button (`retrying`
+  shows it busy).
 - `EmptyState`: what a list or section shows when it has nothing to show, with an action to start.
+  `framed` draws a dashed frame where the list would be, `size="sm"` fits it into a card or chart.
 - `ConfirmDialog`: a question before a destructive or irreversible action.
+- `DisabledReason`: wraps a disabled button so a tooltip and screen readers say why it is
+  disabled. In a menu use `RowMenuItem` instead.
 - `Dialog`, `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`,
   `DialogBody`, `DialogFooter`, `DialogClose`, `DialogOverlay`, `DialogPortal`: a window above
   the page. `size` sets its width and `DialogBody` is the part that scrolls.
@@ -279,6 +297,21 @@ See [Charts](design.md#charts). These come from `@oakestra/ui/chart`.
 - `useColorScheme`: the active theme, `light` or `dark`, for code that cannot use CSS variables.
 - `useIsMobile`: whether the window is narrow.
 - `useSearchText`: see [Collections](#collections).
+
+## Class recipes
+
+A few class strings that the components share, for the rare element you build yourself. Compose
+them with `cn()` so it looks like the rest. Like `stretchedLinkClassName`, they are unprefixed
+classes that the dashboard's stylesheet already contains, so they work in an addon as they are.
+
+- `focusRingClassName`: the keyboard focus ring of anything that is not a bordered input, such as
+  a custom button, a tile or a link.
+- `focusRingInsetClassName`: the same ring drawn inside the element, for rows and tiles in a
+  container that clips.
+- `rowHoverClassName`: the hover tint of a row or tile that can be clicked.
+- `sectionTitleClassName`: the title of a section, card or panel you draw yourself.
+- `overlayTitleClassName`: the title of a dialog or sheet you lay out yourself.
+- `captionClassName`: a short muted note under a section or figure.
 
 ## Dashboard shell parts
 

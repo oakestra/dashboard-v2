@@ -41,6 +41,11 @@ interface BoundFieldProps {
   /** Path of the value in the form, dots for nesting: `router.timeout`. */
   name: string;
   label: React.ReactNode;
+  /**
+   * Adds a muted "(optional)" after the label. Set it by hand: reading it from the schema would
+   * guess wrong for defaults and transforms.
+   */
+  optional?: boolean;
   description?: React.ReactNode;
   /** Overrides the layout the surrounding form gives its fields. */
   layout?: FieldLayout;
@@ -77,7 +82,8 @@ interface ShellOptions extends BoundFieldProps {
 /** Label, description, error and layout around one bound control. */
 function FieldShell({
   name,
-  label,
+  label: labelText,
+  optional = false,
   description,
   layout: layoutProp,
   span,
@@ -96,6 +102,13 @@ function FieldShell({
   const { field, fieldState } = useController({ name, control: form.control });
   const layout = layoutProp ?? formLayout;
   const id = `${formId}-${name.replace(/[^a-zA-Z0-9]+/g, '-')}`;
+  const label = optional ? (
+    <>
+      {labelText} <span className="font-normal text-muted-foreground">(optional)</span>
+    </>
+  ) : (
+    labelText
+  );
   const error = fieldState.error?.message;
   const invalid = fieldState.invalid;
   // SettingRow reports itself; the stacked variant has no row to do it.
@@ -521,32 +534,36 @@ function SegmentedField({ options, ...shell }: SegmentedFieldProps) {
       readOnlyText={(value) => options.find((option) => option.value === value)?.label ?? '-'}
     >
       {(field, control) => (
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          id={control.id}
-          aria-labelledby={`${control.id}-label`}
-          aria-describedby={control['aria-describedby']}
-          aria-invalid={control['aria-invalid']}
-          disabled={control.disabled}
-          value={(field.value as string | undefined) ?? ''}
-          // Radix reports "" when the active item is clicked again; one choice always stays set.
-          onValueChange={(next) => {
-            if (next) field.onChange(next);
-          }}
-          onBlur={field.onBlur}
-        >
-          {options.map((option) => (
-            <ToggleGroupItem
-              key={option.value}
-              value={option.value}
-              disabled={option.disabled}
-              className="flex-none px-3"
-            >
-              {option.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        // The wrapper takes the field's full width, so the group keeps its own: a stretched group
+        // would draw its shadow across the whole row.
+        <div>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            id={control.id}
+            aria-labelledby={`${control.id}-label`}
+            aria-describedby={control['aria-describedby']}
+            aria-invalid={control['aria-invalid']}
+            disabled={control.disabled}
+            value={(field.value as string | undefined) ?? ''}
+            // Radix reports "" when the active item is clicked again; one choice always stays set.
+            onValueChange={(next) => {
+              if (next) field.onChange(next);
+            }}
+            onBlur={field.onBlur}
+          >
+            {options.map((option) => (
+              <ToggleGroupItem
+                key={option.value}
+                value={option.value}
+                disabled={option.disabled}
+                className="flex-none px-3"
+              >
+                {option.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
       )}
     </FieldShell>
   );
@@ -739,6 +756,7 @@ function split<P extends BoundFieldProps>(props: P) {
   const {
     name,
     label,
+    optional,
     description,
     layout,
     span,
@@ -749,7 +767,18 @@ function split<P extends BoundFieldProps>(props: P) {
     ...rest
   } = props;
   return {
-    shell: { name, label, description, layout, span, disabled, hideLabel, resetTo, resetLabel },
+    shell: {
+      name,
+      label,
+      optional,
+      description,
+      layout,
+      span,
+      disabled,
+      hideLabel,
+      resetTo,
+      resetLabel,
+    },
     rest,
   };
 }

@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Slider as SliderPrimitive } from 'radix-ui';
+import { focusRingClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 
 interface SliderProps extends React.ComponentProps<typeof SliderPrimitive.Root> {
@@ -58,7 +59,10 @@ function Slider({
           data-slot="slider-thumb"
           aria-label={labelFor(index)}
           aria-valuetext={thumbValueText}
-          className="block size-4 shrink-0 rounded-full border border-primary bg-background transition-[box-shadow] hover:ring-4 hover:ring-ring/20 focus-visible:ring-4 focus-visible:ring-ring/30 focus-visible:outline-hidden disabled:pointer-events-none"
+          className={cn(
+            'block size-4 shrink-0 rounded-full border border-primary bg-background transition-[box-shadow] hover:ring-2 hover:ring-ring/20 disabled:pointer-events-none',
+            focusRingClassName,
+          )}
         />
       ))}
     </SliderPrimitive.Root>

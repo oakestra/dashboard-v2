@@ -1,3 +1,4 @@
+import { focusRingClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 
 interface FilterChipOption {
@@ -45,10 +46,11 @@ function FilterChips({
             if (!chip.selected) onValueChange(chip.next);
           }}
           className={cn(
-            'focus-visible:ring-ring/30 focus-visible:border-ring inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2',
+            'inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors',
+            focusRingClassName,
             chip.selected
               ? 'bg-accent text-accent-foreground border-foreground/30'
-              : 'text-muted-foreground hover:bg-muted hover:text-foreground bg-transparent',
+              : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground bg-transparent',
           )}
         >
           {chip.label}

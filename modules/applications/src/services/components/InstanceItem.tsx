@@ -6,6 +6,7 @@ import {
   ItemContent,
   ItemDescription,
   ItemTitle,
+  MetaList,
   formatBytes,
   formatPercent,
   stretchedLinkClassName,
@@ -57,11 +58,11 @@ export function InstanceItem({
           </span>
         </ItemTitle>
         {problem ? <ItemDescription className="text-xs">{problem}</ItemDescription> : null}
-        <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+        <MetaList size="xs">
           <span>{clusterName ?? 'No cluster'}</span>
           {host ? <span className="font-mono">{host}</span> : null}
           {instance.publicip ? <span className="font-mono">{instance.publicip}</span> : null}
-        </div>
+        </MetaList>
       </ItemContent>
       <dl className="flex gap-4">
         <Metric label="CPU" value={metrics ? formatPercent(instance.cpu_percent) : '-'} />

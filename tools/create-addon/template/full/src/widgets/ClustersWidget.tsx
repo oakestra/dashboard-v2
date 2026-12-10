@@ -1,5 +1,5 @@
 import { clustersQuery, useAddonPath, useOakestraApi } from '@oakestra/dashboard-sdk';
-import { plural } from '@oakestra/ui';
+import { Button, plural } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
@@ -12,11 +12,13 @@ export function ClustersWidget() {
   const active = clusters.data.filter((cluster) => cluster.active).length;
 
   return (
-    <p className="__PREFIX__:text-sm">
-      {plural(active, 'active cluster')} of {clusters.data.length}.{' '}
-      <Link className="__PREFIX__:underline" to={addonPath()}>
-        Open __LABEL__
-      </Link>
-    </p>
+    <div className="__PREFIX__:space-y-2">
+      <p className="__PREFIX__:text-sm">
+        {plural(active, 'active cluster')} of {clusters.data.length}.
+      </p>
+      <Button asChild variant="outline" size="sm">
+        <Link to={addonPath()}>Open __LABEL__</Link>
+      </Button>
+    </div>
   );
 }

@@ -44,7 +44,7 @@ describe('<ClustersTile>', () => {
       addon,
     });
 
-    expect(await screen.findByText('Could not load clusters')).toBeVisible();
+    expect(await screen.findByText('Could not load the clusters')).toBeVisible();
     expect(tile()).toHaveTextContent('-');
   });
 });

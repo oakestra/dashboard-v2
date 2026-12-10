@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { focusRingInsetClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { CopyButton } from './copy-button';
 
@@ -26,11 +27,15 @@ function CodeBlock({
 }: CodeBlockProps) {
   const hasHeader = Boolean(title || language || copy);
   return (
-    <figure className={cn('bg-muted/30 overflow-hidden rounded-md border', className)}>
+    <figure className={cn('bg-muted/30 overflow-hidden rounded-lg border', className)}>
       {hasHeader ? (
         <figcaption className="flex items-center justify-between gap-2 border-b px-3 py-1">
           <span className="text-muted-foreground flex min-w-0 items-center gap-2 text-xs">
-            {title ? <span className="text-foreground truncate font-medium">{title}</span> : null}
+            {title ? (
+              <span className="text-foreground truncate font-medium" title={title}>
+                {title}
+              </span>
+            ) : null}
             {language ? <span>{language}</span> : null}
           </span>
           {copy ? <CopyButton value={code} label={title ? `Copy ${title}` : 'Copy code'} /> : null}
@@ -43,6 +48,7 @@ function CodeBlock({
         style={maxHeight === undefined ? undefined : { maxHeight }}
         className={cn(
           'overflow-auto p-3 font-mono text-xs leading-relaxed',
+          focusRingInsetClassName,
           wrap && 'break-words whitespace-pre-wrap',
         )}
       >

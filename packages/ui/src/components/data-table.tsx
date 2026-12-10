@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 
+import { focusRingClassName, focusRingInsetClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { Button } from './button';
 import { CollectionSearch, useSearchText } from './collection-search';
@@ -415,10 +416,7 @@ function DataTable<TData extends object>({
         <TableRow
           key={row.id}
           data-clickable={clickable || undefined}
-          className={cn(
-            clickable &&
-              'cursor-pointer outline-none focus-visible:bg-muted/60 focus-visible:shadow-[inset_2px_0_0_var(--ring)]',
-          )}
+          className={cn(clickable && cn('cursor-pointer', focusRingInsetClassName))}
           tabIndex={clickable ? 0 : undefined}
           onClick={
             clickable
@@ -475,7 +473,7 @@ function DataTable<TData extends object>({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-lg border bg-card">
+      <div className="overflow-hidden rounded-lg border bg-card shadow-xs">
         <Table aria-label={label}>
           <TableHeader className="bg-muted/60">
             {table.getHeaderGroups().map((group) => (
@@ -504,7 +502,8 @@ function DataTable<TData extends object>({
                         <button
                           type="button"
                           className={cn(
-                            'group/sort -mx-1.5 inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 data-[sorted=true]:text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
+                            'group/sort -mx-1.5 inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium transition-colors hover:text-foreground data-[sorted=true]:text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
+                            focusRingClassName,
                             align === 'right' && 'flex-row-reverse',
                           )}
                           data-sorted={sorted !== false}
@@ -518,7 +517,7 @@ function DataTable<TData extends object>({
                           ) : (
                             <ArrowUpDownIcon
                               aria-hidden
-                              className="opacity-0 transition-opacity group-hover/sort:opacity-60 group-focus-visible/sort:opacity-60"
+                              className="text-muted-foreground opacity-0 transition-opacity group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100"
                             />
                           )}
                         </button>

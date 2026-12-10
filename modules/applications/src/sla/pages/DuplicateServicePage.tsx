@@ -20,7 +20,7 @@ export function DuplicateServicePage() {
   const customerId = useCurrentUser()?.organization ?? null;
   const application = useQuery(seededApplicationQuery(api, queryClient, appId));
   const service = useQuery(seededServiceQuery(api, queryClient, serviceId));
-  // Set by "Copy with these limits" on the service page.
+  // Set by "Duplicate with these limits" on the service page.
   const [searchParams] = useSearchParams();
   const memory = parseLimitParam(searchParams.get('memory'));
   const vcpus = parseLimitParam(searchParams.get('vcpus'));

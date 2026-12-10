@@ -3,6 +3,7 @@ import { parseClusterLocation, type Cluster } from '@oakestra/api';
 import { Slot, useAddonPath, useContributedActions, useOakestraApi } from '@oakestra/dashboard-sdk';
 import {
   Alert,
+  AlertDescription,
   AlertTitle,
   Badge,
   Card,
@@ -20,6 +21,8 @@ import {
   StatCard,
   StatGroup,
   CopyButton,
+  Fact,
+  FactList,
   DropdownMenuItem,
   RowMenu,
   formatBytes,
@@ -60,7 +63,7 @@ export function ClusterDetailPage() {
       title={found?.cluster_name}
       fallbackTitle="Cluster"
       pending={cluster.isPending}
-      meta={found ? <ClusterMeta cluster={found} /> : null}
+      meta={found ? clusterMeta(found) : null}
       actions={
         // The page has no actions of its own, so the menu only exists for contributed ones.
         found && contributedActions.length > 0 ? (
@@ -104,7 +107,7 @@ export function ClusterDetailPage() {
   );
 }
 
-function ClusterMeta({ cluster }: { cluster: Cluster }) {
+function clusterMeta(cluster: Cluster) {
   const { state } = clusterPresentation(cluster);
   return (
     <>
@@ -146,7 +149,7 @@ function ClusterDetail({ cluster }: { cluster: Cluster }) {
         : `${cores} cores`;
   const coordinates = location ? `${location.latitude}, ${location.longitude}` : null;
   const capabilities = [
-    { title: 'Virtualization', items: cluster.virtualization },
+    { title: 'Runtime', items: cluster.virtualization },
     { title: 'Supported addons', items: cluster.supported_addons },
     { title: 'CSI drivers', items: cluster.csi_drivers },
     { title: 'GPU drivers', items: cluster.gpu_drivers },
@@ -161,11 +164,16 @@ function ClusterDetail({ cluster }: { cluster: Cluster }) {
           <TriangleAlertIcon aria-hidden />
           <AlertTitle>
             {state === 'never-reported'
-              ? 'This cluster has not reported yet. There are no values to show.'
-              : hasUsage
-                ? `This cluster is not reporting. Last report ${lastReport}; the figures below are last known, not current.`
-                : `This cluster is not reporting. Last report ${lastReport}.`}
+              ? 'This cluster has not reported yet'
+              : 'This cluster is not reporting'}
           </AlertTitle>
+          <AlertDescription>
+            {state === 'never-reported'
+              ? 'There are no values to show.'
+              : hasUsage
+                ? `Last report ${lastReport}. The figures below are last known, not current.`
+                : `Last report ${lastReport}.`}
+          </AlertDescription>
         </Alert>
       )}
 
@@ -234,51 +242,47 @@ function ClusterDetail({ cluster }: { cluster: Cluster }) {
         </CardGrid>
       ) : null}
 
-      <SectionCard title="Capabilities">
-        {reported.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            No virtualization, addons, CSI or GPU drivers reported.
-          </p>
-        ) : (
-          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
-            {reported.map((group) => (
-              <div key={group.title} className="contents">
-                <dt
-                  className="text-muted-foreground text-sm"
-                  id={`cap-${group.title.replaceAll(' ', '-')}`}
-                >
-                  {group.title}
-                </dt>
-                <dd className="flex flex-wrap gap-1">
-                  {group.items.map((item) => (
-                    <Badge key={item} variant="secondary">
-                      {item}
-                    </Badge>
-                  ))}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </SectionCard>
-
-      {location ? (
-        <SectionCard
-          title="Location"
-          description={
-            <span className="inline-flex items-center gap-1">
-              <span>
-                <span className="font-mono">{coordinates}</span>
-                {location.radius ? `, radius ${location.radius} km` : null}
-              </span>
-              <CopyButton value={coordinates ?? ''} label="Copy coordinates" size="icon-xs" />
-            </span>
-          }
-          flush
-        >
-          <ClusterMap clusters={[cluster]} className="h-56 w-full" ariaLabel="Cluster location" />
+      <CardGrid>
+        <SectionCard title="Capabilities">
+          {reported.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              No runtime, addons, CSI or GPU drivers reported.
+            </p>
+          ) : (
+            <FactList>
+              {reported.map((group) => (
+                <Fact key={group.title} label={group.title}>
+                  <span className="flex flex-wrap gap-1">
+                    {group.items.map((item) => (
+                      <Badge key={item} variant="secondary">
+                        {item}
+                      </Badge>
+                    ))}
+                  </span>
+                </Fact>
+              ))}
+            </FactList>
+          )}
         </SectionCard>
-      ) : null}
+
+        {location ? (
+          <SectionCard
+            title="Location"
+            description={
+              <span className="inline-flex items-center gap-1">
+                <span>
+                  <span className="font-mono">{coordinates}</span>
+                  {location.radius ? `, radius ${location.radius} km` : null}
+                </span>
+                <CopyButton value={coordinates ?? ''} label="Copy coordinates" size="icon-xs" />
+              </span>
+            }
+            flush
+          >
+            <ClusterMap clusters={[cluster]} className="h-56 w-full" ariaLabel="Cluster location" />
+          </SectionCard>
+        ) : null}
+      </CardGrid>
 
       <Slot
         point="cluster.widgets"

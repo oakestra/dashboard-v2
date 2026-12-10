@@ -16,6 +16,7 @@ import {
   Badge,
   Button,
   ConfirmDialog,
+  DisabledReason,
   DropdownMenuItem,
   DropdownMenuSeparator,
   EmptyState,
@@ -30,6 +31,7 @@ import {
   QueryState,
   plural,
   RowMenu,
+  RowMenuItem,
   initials,
 } from '@oakestra/ui';
 import { DataList, type DataListSortOption } from '@oakestra/ui/data-table';
@@ -182,18 +184,23 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
     return users.filter((user) => !taken.has(user._id)).map((u) => ({ id: u._id, name: u.name }));
   }, [organization.member, users]);
 
-  const summary = `${plural(organization.member.length, 'member')}, ${plural(adminCount(organization), 'admin')}`;
-
   // Forms stay open after a failure so the input is not lost; the confirm dialog always closes.
   const send = (member: OrganizationMember[], done: () => void, closeOnFailure = false) =>
     setMembers.mutate(member, closeOnFailure ? { onSettled: done } : { onSuccess: done });
   const selfName = me?.username;
   const isSelf = (row: MemberRow) => row.name !== null && row.name === selfName;
+  const addBlock = usersFailed
+    ? 'The user list could not be loaded'
+    : usersLoading
+      ? 'Loading the users...'
+      : undefined;
   const addButton = (
-    <Button onClick={() => setAdding(true)} disabled={usersLoading || usersFailed}>
-      <PlusIcon aria-hidden />
-      Add member
-    </Button>
+    <DisabledReason reason={addBlock}>
+      <Button onClick={() => setAdding(true)} disabled={addBlock !== undefined}>
+        <PlusIcon aria-hidden />
+        Add member
+      </Button>
+    </DisabledReason>
   );
 
   return (
@@ -203,8 +210,9 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
         <>
           {isRoot ? <Badge variant="neutral">Default</Badge> : null}
           <span className="tabular-nums" data-testid="member-summary">
-            {summary}
+            {plural(organization.member.length, 'member')}
           </span>
+          <span className="tabular-nums">{plural(adminCount(organization), 'admin')}</span>
         </>
       }
       description={
@@ -235,7 +243,7 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
       {usersFailed ? (
         <Alert variant="destructive">
           <AlertDescription>
-            The user list could not be loaded, so members show as ids and none can be added.
+            The user list could not be loaded, so members show as IDs and none can be added.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -262,15 +270,15 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
                     Edit roles
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem
+                  <RowMenuItem
                     variant="destructive"
                     disabled={removeBlock !== null}
-                    title={removeBlock ?? undefined}
+                    disabledReason={removeBlock ?? undefined}
                     onSelect={() => setRemoving(row)}
                   >
                     <Trash2Icon aria-hidden />
                     Remove member
-                  </DropdownMenuItem>
+                  </RowMenuItem>
                 </RowMenu>
               }
             />
@@ -279,7 +287,7 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
         emptyState={
           <EmptyState
             icon={<UsersIcon />}
-            title="No members"
+            title="No members yet"
             description="Add users to give them roles in this organization."
             actions={addButton}
           />
@@ -291,7 +299,7 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
           title="Rename organization"
           description="Members keep their roles. Users log in with the organization name, so tell them about the new one."
           initialName={organization.name}
-          submitLabel="Save changes"
+          submitLabel="Rename organization"
           pendingLabel="Saving..."
           mutation={rename}
           onClose={() => setRenaming(false)}

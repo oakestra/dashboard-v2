@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { focusRingInsetClassName, rowHoverClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { Skeleton } from './skeleton';
 import type { StatusTone } from './status-badge';
@@ -63,8 +64,11 @@ function StatCard({
     // group clips at its edge. Borders would need to know each cell's position in the grid, and
     // that is not known here: tiles come from addons and rows wrap.
     'in-data-[slot=stat-group]:rounded-none in-data-[slot=stat-group]:border-0 in-data-[slot=stat-group]:bg-transparent in-data-[slot=stat-group]:shadow-[1px_0_0_var(--border),0_1px_0_var(--border)]',
-    interactive &&
-      'cursor-pointer outline-none hover:bg-accent/60 in-data-[slot=stat-group]:hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+    interactive && [
+      'cursor-pointer in-data-[slot=stat-group]:hover:bg-accent/50',
+      rowHoverClassName,
+      focusRingInsetClassName,
+    ],
     className,
   );
 
@@ -77,7 +81,12 @@ function StatCard({
             {icon}
           </span>
         ) : null}
-        <span className="min-w-0 truncate text-sm">{label}</span>
+        <span
+          className="min-w-0 truncate text-sm"
+          title={typeof label === 'string' ? label : undefined}
+        >
+          {label}
+        </span>
       </span>
       {loading ? (
         <>
@@ -95,7 +104,12 @@ function StatCard({
             {value}
           </span>
           {hint !== undefined && hint !== null ? (
-            <span className="truncate text-xs text-muted-foreground">{hint}</span>
+            <span
+              className="truncate text-xs text-muted-foreground"
+              title={typeof hint === 'string' ? hint : undefined}
+            >
+              {hint}
+            </span>
           ) : null}
         </>
       )}

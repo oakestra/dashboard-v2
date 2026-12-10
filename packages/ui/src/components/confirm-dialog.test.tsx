@@ -7,7 +7,10 @@ const base = { open: true, onOpenChange: () => {}, onConfirm: () => {}, title: '
 describe('ConfirmDialog', () => {
   it('shows the pending label on the disabled confirm button', () => {
     render(<ConfirmDialog {...base} confirmLabel="Delete" pending pendingLabel="Deleting..." />);
-    expect(screen.getByRole('button', { name: 'Deleting...' })).toBeDisabled();
+    const confirm = screen.getByRole('button', { name: 'Deleting...' });
+    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAttribute('aria-busy', 'true');
+    expect(confirm.querySelector('svg')).toHaveClass('animate-spin');
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   });
 

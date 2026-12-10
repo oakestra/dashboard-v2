@@ -23,7 +23,8 @@ function RevealInput({ className, disabled, ...props }: RevealInputProps) {
         type="button"
         variant="ghost"
         size="icon-sm"
-        className="absolute top-1/2 right-0.5 -translate-y-1/2"
+        // 28px inside the 36px input, so the margins around it are even.
+        className="absolute top-1/2 right-1 size-7 -translate-y-1/2"
         aria-label={shown ? 'Hide value' : 'Show value'}
         aria-pressed={shown}
         disabled={disabled}

@@ -126,6 +126,7 @@ export {
   SidebarTrigger,
   useSidebar,
   type SidebarMenuSubButtonProps,
+  type SidebarTriggerProps,
   type SidebarProviderProps,
   type SidebarProps,
   type SidebarGroupLabelProps,
@@ -179,10 +180,12 @@ export {
   useSearchText,
   type CollectionSearchProps,
 } from './components/collection-search';
+export { DisabledReason, type DisabledReasonProps } from './components/disabled-reason';
 export { EmptyState, type EmptyStateProps } from './components/empty-state';
 export {
   Fact,
   FactList,
+  type FactLabelWidth,
   type FactListLayout,
   type FactListProps,
   type FactProps,
@@ -195,7 +198,12 @@ export {
   type InspectorPanelProps,
   type InspectorSectionProps,
 } from './components/inspector-panel';
-export { RowMenu, type RowMenuProps } from './components/row-menu';
+export {
+  RowMenu,
+  RowMenuItem,
+  type RowMenuItemProps,
+  type RowMenuProps,
+} from './components/row-menu';
 export {
   Item,
   ItemActions,
@@ -211,7 +219,16 @@ export {
   type ItemMediaProps,
 } from './components/item';
 export { stretchedLinkClassName } from './lib/stretched-link';
+export {
+  captionClassName,
+  focusRingClassName,
+  focusRingInsetClassName,
+  overlayTitleClassName,
+  rowHoverClassName,
+  sectionTitleClassName,
+} from './lib/recipes';
 export { PageHeader, type PageHeaderProps } from './components/page-header';
+export { MetaList, type MetaListProps } from './components/meta-list';
 export {
   Page,
   PageSection,
@@ -305,6 +322,7 @@ export {
   type StoredSecretInputProps,
 } from './components/secret-input';
 export { TabNav, TabNavLink, type TabNavLinkProps, type TabNavProps } from './components/tab-nav';
+export { TabCount, type TabCountProps } from './components/tab-count';
 export { SectionCard, type SectionCardProps } from './components/section-card';
 export { StatCard, StatGroup, type StatCardProps } from './components/stat-card';
 export {
@@ -372,7 +390,12 @@ export { CopyButton, type CopyButtonProps } from './components/copy-button';
 export { JsonViewer, type JsonViewerProps } from './components/json-viewer';
 export { CodeBlock, InlineCode, type CodeBlockProps } from './components/code-block';
 export { RelativeTime, type RelativeTimeProps } from './components/relative-time';
-export { LinkList, LinkListItem, type LinkListItemProps } from './components/link-list';
+export {
+  LinkList,
+  LinkListItem,
+  type LinkListItemProps,
+  type LinkListProps,
+} from './components/link-list';
 export {
   FilterChips,
   type FilterChipOption,

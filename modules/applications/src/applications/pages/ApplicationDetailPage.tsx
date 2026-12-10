@@ -9,15 +9,13 @@ import {
 import {
   Alert,
   Button,
+  DisabledReason,
   DropdownMenuItem,
   DropdownMenuSeparator,
   Page,
   QueryState,
   Stack,
   StatusBadge,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   QueryErrorAlert,
   plural,
   RowMenu,
@@ -98,7 +96,12 @@ export function ApplicationDetailPage() {
             )}
             <span className="text-foreground">{bannerText}</span>
           </span>
-          <Button size="sm" disabled={!canDeploy} onClick={deployUndeployed}>
+          <Button
+            size="sm"
+            disabled={!canDeploy}
+            loading={deployAll.isPending}
+            onClick={deployUndeployed}
+          >
             <PlayIcon aria-hidden />{' '}
             {onlyStuck ? 'Try again' : undeployed.length === 1 ? 'Deploy it' : 'Deploy them'}
           </Button>
@@ -149,19 +152,22 @@ export function ApplicationDetailPage() {
                 <PlusIcon aria-hidden /> New service
               </Link>
             </Button>
-            <Tooltip>
-              {/* A disabled button swallows pointer events, so the span carries the tooltip. */}
-              <TooltipTrigger asChild>
-                <span tabIndex={canDeploy ? undefined : 0}>
-                  <Button variant="outline" disabled={!canDeploy} onClick={deployUndeployed}>
-                    <PlayIcon aria-hidden /> Deploy all
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              {!canDeploy && !deployAll.isPending ? (
-                <TooltipContent>Every service already has an instance</TooltipContent>
-              ) : null}
-            </Tooltip>
+            <DisabledReason
+              reason={
+                !canDeploy && !deployAll.isPending
+                  ? 'Every service already has an instance.'
+                  : undefined
+              }
+            >
+              <Button
+                variant="outline"
+                disabled={!canDeploy}
+                loading={deployAll.isPending}
+                onClick={deployUndeployed}
+              >
+                <PlayIcon aria-hidden /> Deploy all
+              </Button>
+            </DisabledReason>
             <RowMenu label="More actions" size="icon">
               <DropdownMenuItem onSelect={() => setEditing(true)}>
                 <PencilIcon aria-hidden /> Edit

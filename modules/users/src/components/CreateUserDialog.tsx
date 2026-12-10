@@ -1,6 +1,4 @@
 import {
-  Alert,
-  AlertDescription,
   Button,
   CopyButton,
   Dialog,
@@ -9,16 +7,19 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Fact,
+  FactList,
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
   Input,
+  OneTimeSecret,
   downloadText,
   formatLegacyDate,
 } from '@oakestra/ui';
 import { FormDialog, TextField, useSchemaForm } from '@oakestra/ui/form';
-import { CircleCheckIcon, DicesIcon, DownloadIcon, TriangleAlertIcon } from 'lucide-react';
+import { CircleCheckIcon, DicesIcon, DownloadIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Controller, useController, useFormContext } from 'react-hook-form';
 import { z } from 'zod';
@@ -99,17 +100,15 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
                 </DialogTitle>
                 <DialogDescription>Hand these credentials to the new user.</DialogDescription>
               </DialogHeader>
-              <Alert variant="warning">
-                <TriangleAlertIcon aria-hidden />
-                <AlertDescription>
-                  Copy or download the password now. It is not shown again.
-                </AlertDescription>
-              </Alert>
-              <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
-                <CredentialRow label="Username" value={created.username} />
-                <CredentialRow label="Email" value={created.email} />
-                <CredentialRow label="Password" value={created.password} mono />
-              </dl>
+              <FactList labelWidth="auto" className="items-center">
+                <Fact label="Username">
+                  <CredentialValue label="username" value={created.username} />
+                </Fact>
+                <Fact label="Email">
+                  <CredentialValue label="email" value={created.email} />
+                </Fact>
+              </FactList>
+              <OneTimeSecret label="Password" value={created.password} />
               <DialogFooter>
                 <Button
                   variant="outline"
@@ -177,14 +176,11 @@ function RolesField() {
   );
 }
 
-function CredentialRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+function CredentialValue({ label, value }: { label: string; value: string }) {
   return (
-    <>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="bg-muted/50 flex min-w-0 items-center justify-between gap-2 rounded-md border py-1 pr-1 pl-3">
-        <span className={mono ? 'truncate font-mono' : 'truncate'}>{value}</span>
-        <CopyButton value={value} label={`Copy ${label.toLowerCase()}`} />
-      </dd>
-    </>
+    <span className="flex min-w-0 items-center gap-1">
+      <span className="truncate">{value}</span>
+      <CopyButton value={value} label={`Copy ${label}`} size="icon-xs" />
+    </span>
   );
 }

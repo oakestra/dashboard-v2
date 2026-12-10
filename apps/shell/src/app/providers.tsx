@@ -56,7 +56,7 @@ export function Providers({ config, services, children }: ProvidersProps) {
                     <HostContext.Provider value={host}>
                       <SlotRendererContext.Provider value={Slot}>
                         <ContributionHostContext.Provider value={contributionHost}>
-                          <TooltipProvider delayDuration={0}>
+                          <TooltipProvider delayDuration={300} skipDelayDuration={150}>
                             {children}
                             <Toaster position="bottom-right" theme={resolvedTheme} />
                           </TooltipProvider>

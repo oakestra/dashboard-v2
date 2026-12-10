@@ -4,8 +4,8 @@ import {
   Badge,
   Item,
   ItemContent,
-  ItemDescription,
   ItemTitle,
+  MetaList,
   PointerGauge,
   cn,
   formatBytes,
@@ -113,10 +113,8 @@ function ClusterRow({ cluster, href }: { cluster: Cluster; href: string }) {
   const { cpuPercent, memoryPercent, memoryAvailableBytes, activeNodes, lastKnown } =
     clusterUsage(cluster);
   const gpuCores = cluster.total_gpu_cores ?? 0;
-  const capacity = [
-    ...(activeNodes === undefined ? [] : [plural(activeNodes, 'active node')]),
-    ...(gpuCores > 0 ? [plural(gpuCores, 'GPU core')] : []),
-  ];
+  const reportedNothing = activeNodes === undefined && gpuCores === 0;
+  const qualifier = lastKnown ? ' (last known)' : '';
   const lastSeen = cluster.last_modified_timestamp;
   return (
     <Item className="gap-x-6 gap-y-2 rounded-none px-4 py-3">
@@ -127,10 +125,11 @@ function ClusterRow({ cluster, href }: { cluster: Cluster; href: string }) {
           </Link>
           <ClusterStatusBadge cluster={cluster} />
         </ItemTitle>
-        <ItemDescription className="line-clamp-1 tabular-nums">
-          {capacity.join(', ') || 'No nodes reported'}
-          {lastKnown && capacity.length > 0 ? ' (last known)' : ''}
-        </ItemDescription>
+        <MetaList size="xs" className="tabular-nums">
+          {reportedNothing ? 'No nodes reported' : null}
+          {activeNodes === undefined ? null : `${plural(activeNodes, 'active node')}${qualifier}`}
+          {gpuCores > 0 ? plural(gpuCores, 'GPU core') : null}
+        </MetaList>
       </ItemContent>
       {/* The percentage is mean usage over the workers, the bytes what is left: two facts.
           Below `lg` the figures take a line of their own under the name. */}
@@ -168,7 +167,7 @@ function ClusterRow({ cluster, href }: { cluster: Cluster; href: string }) {
           ))}
         </div>
         <span className="text-muted-foreground text-xs">
-          {lastSeen ? `Last seen ${formatRelativeTime(lastSeen)}` : 'Never seen'}
+          {lastSeen ? `Last seen ${formatRelativeTime(lastSeen)}` : 'Never reported'}
         </span>
       </div>
     </Item>

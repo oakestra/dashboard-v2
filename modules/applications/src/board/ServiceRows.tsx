@@ -1,6 +1,6 @@
 import { isAbnormalTone } from '@oakestra/api';
 import { useAddonPath } from '@oakestra/dashboard-sdk';
-import { cn, Item, PointerGauge } from '@oakestra/ui';
+import { cn, focusRingInsetClassName, Item, PointerGauge, rowHoverClassName } from '@oakestra/ui';
 import { Link } from 'react-router';
 
 import {
@@ -18,8 +18,11 @@ import { Mark } from './Mark';
 /** Enough marks to count at a glance; beyond that a number reads faster than a row of dots. */
 const MAX_MARKS = 4;
 
-const boardRowClassName =
-  'hover:bg-accent/50 focus-visible:ring-ring min-h-8 w-full flex-nowrap gap-3 px-3 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset';
+const boardRowClassName = cn(
+  'min-h-8 w-full flex-nowrap gap-3 px-3 py-1 text-left',
+  rowHoverClassName,
+  focusRingInsetClassName,
+);
 
 function HealthMarks({ instances }: { instances: readonly BoardInstance[] }) {
   const sorted = sortInstances(instances);

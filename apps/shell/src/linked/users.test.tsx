@@ -55,7 +55,7 @@ describe('users (linked addon)', () => {
     expect(await screen.findByText('Could not load the roles')).toBeVisible();
     expect(await findRow('alice')).toBeVisible();
     await openActions(user, 'alice');
-    expect(screen.getByRole('menuitem', { name: 'Edit roles' })).toHaveAttribute(
+    expect(screen.getByRole('menuitem', { name: /^Edit roles/ })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
@@ -77,7 +77,7 @@ describe('users (linked addon)', () => {
 
     expect(await findRow('alice')).toBeVisible();
     await openActions(user, 'alice');
-    expect(screen.getByRole('menuitem', { name: 'Edit roles' })).toHaveAttribute(
+    expect(screen.getByRole('menuitem', { name: /^Edit roles/ })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
@@ -85,7 +85,7 @@ describe('users (linked addon)', () => {
     releaseRoles();
     await rolesLoaded();
     await openActions(user, 'alice');
-    expect(screen.getByRole('menuitem', { name: 'Edit roles' })).not.toHaveAttribute(
+    expect(screen.getByRole('menuitem', { name: /^Edit roles/ })).not.toHaveAttribute(
       'aria-disabled',
       'true',
     );

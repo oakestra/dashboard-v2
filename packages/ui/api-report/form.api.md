@@ -31,6 +31,7 @@ export interface BoundFieldProps {
     label: React_2.ReactNode;
     layout?: FieldLayout;
     name: string;
+    optional?: boolean;
     resetLabel?: string;
     resetTo?: unknown;
     span?: 'auto' | 'full';

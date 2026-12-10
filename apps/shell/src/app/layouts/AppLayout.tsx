@@ -10,6 +10,7 @@ import {
   PageSkeleton,
   SidebarTrigger,
   cn,
+  focusRingClassName,
 } from '@oakestra/ui';
 import { useCurrentUser, usePreference } from '@oakestra/dashboard-sdk';
 import { lazy, Suspense } from 'react';
@@ -22,6 +23,7 @@ import { Breadcrumbs } from './Breadcrumbs';
 import { CommandPalette } from './CommandPalette';
 import { OrganizationBadge } from './OrganizationBadge';
 import { ShellPageChrome } from './ShellPageChrome';
+import { modKeyHint } from './shortcuts';
 import { usePageScroll } from './use-page-scroll';
 import { UserMenu } from './UserMenu';
 
@@ -53,12 +55,18 @@ export function AppLayout() {
           event.preventDefault();
           document.getElementById('page-content')?.focus();
         }}
-        className="bg-card focus-visible:ring-ring sr-only z-50 rounded-md px-3 py-1.5 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus-visible:ring-2"
+        className={cn(
+          'bg-card sr-only z-50 rounded-md border px-3 py-1.5 text-sm font-medium shadow-md focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2',
+          focusRingClassName,
+        )}
       >
         Skip to content
       </a>
       <Sidebar collapsible="icon" variant="inset">
-        <SidebarHeader className="h-12 justify-center">
+        {/* 55px: the app header is --oak-header-height tall including its 1px bottom border, so its
+            row is centred 27.5px below the panel's top. The panel's m-2 and this container's p-2
+            are both 8px, so the logo shares that centre when this header is 55px tall. */}
+        <SidebarHeader className="h-[calc(var(--oak-header-height)-1px)] justify-center">
           <Link
             to="/"
             aria-label="Oakestra home"
@@ -93,8 +101,14 @@ export function AppLayout() {
         {/* z-20: rows put their controls on z-10 above the stretched link (stretchedLinkClassName), and
             the page column below isolates its stacking context, so nothing in a page can paint
             over this header while scrolling. */}
-        <header className="bg-background/85 h-app-header sticky top-0 z-20 flex shrink-0 items-center gap-2 border-b px-4 backdrop-blur md:px-6">
-          <SidebarTrigger className="-ml-1" />
+        <header className="bg-background/85 h-app-header sticky top-0 z-20 flex shrink-0 items-center gap-2 border-b px-(--oak-gutter-x) backdrop-blur">
+          {/* -ml-1.5: the 16px icon sits 6px inside the 28px button, this puts it on the gutter,
+              in line with the page title below. */}
+          <SidebarTrigger
+            className="-ml-1.5"
+            shortcutHint={modKeyHint('b')}
+            aria-keyshortcuts="Meta+B Control+B"
+          />
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
           <Breadcrumbs />
           <div className="ml-auto flex shrink-0 items-center gap-2">

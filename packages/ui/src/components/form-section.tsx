@@ -2,6 +2,12 @@ import { ChevronDownIcon } from 'lucide-react';
 import { createContext, useContext, useId, useLayoutEffect, useState } from 'react';
 import type * as React from 'react';
 import { HeadingLevelProvider, useHeadingLevel } from '../lib/heading-level';
+import {
+  focusRingClassName,
+  focusRingInsetClassName,
+  rowHoverClassName,
+  sectionTitleClassName,
+} from '../lib/recipes';
 import { cn } from '../lib/utils';
 import {
   SectionStatusContext,
@@ -92,14 +98,35 @@ function FormSection({
   const shown = !collapsible || open;
 
   const card = variant === 'card';
-  const headingClassName = card
-    ? 'leading-snug font-semibold'
-    : 'text-sm leading-snug font-semibold';
+  // A plain section sits inside a card or a dialog, one step below a card's title. It stays
+  // semibold, because the field labels below it are medium.
+  const headingClassName = card ? sectionTitleClassName : 'text-sm leading-snug font-semibold';
   const descriptionNode = description ? (
     <span className="block text-sm font-normal text-pretty text-muted-foreground">
       {description}
     </span>
   ) : null;
+
+  const content = (
+    <div
+      id={contentId}
+      data-slot="form-section-content"
+      data-layout={layout}
+      className={cn(
+        'min-w-0',
+        layout === 'rows' && 'divide-y',
+        layout === 'rows' && (card ? 'border-t *:px-5 *:py-4' : 'mt-2 border-y *:py-4'),
+        layout === 'stack' && 'flex flex-col gap-5',
+        layout === 'stack' && (card ? 'px-5 pb-5' : 'mt-3'),
+      )}
+    >
+      <NestedContext.Provider value>
+        <SectionStatusContext.Provider value={status}>
+          <HeadingLevelProvider level={level}>{children}</HeadingLevelProvider>
+        </SectionStatusContext.Provider>
+      </NestedContext.Provider>
+    </div>
+  );
 
   return (
     <section
@@ -124,8 +151,11 @@ function FormSection({
             aria-controls={contentId}
             onClick={() => setOpen((current) => !current)}
             className={cn(
-              'flex w-full cursor-pointer items-center justify-between gap-3 text-left outline-none hover:bg-muted/60 focus-visible:bg-muted/60',
-              card ? 'rounded-lg px-5 py-4' : '-mx-2 w-[calc(100%+1rem)] rounded-md px-2 py-1.5',
+              'flex w-full cursor-pointer items-center justify-between gap-3 text-left',
+              rowHoverClassName,
+              card
+                ? ['rounded-lg px-5 py-4', focusRingInsetClassName]
+                : ['-mx-2 w-[calc(100%+1rem)] rounded-md px-2 py-1.5', focusRingClassName],
               card && open && 'rounded-b-none',
             )}
           >
@@ -137,7 +167,10 @@ function FormSection({
               {!open && summary ? <span>{summary}</span> : null}
               <ChevronDownIcon
                 aria-hidden
-                className={cn('size-4 text-muted-foreground/60', open && 'rotate-180')}
+                className={cn(
+                  'size-4 text-muted-foreground transition-transform duration-200',
+                  open && 'rotate-180',
+                )}
               />
             </span>
           </button>
@@ -158,25 +191,25 @@ function FormSection({
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
         </div>
       )}
-      <div
-        id={contentId}
-        hidden={!shown}
-        data-slot="form-section-content"
-        data-layout={layout}
-        className={cn(
-          'min-w-0',
-          layout === 'rows' && 'divide-y',
-          layout === 'rows' && (card ? 'border-t *:px-5 *:py-4' : 'mt-2 border-y *:py-4'),
-          layout === 'stack' && 'flex flex-col gap-5',
-          layout === 'stack' && (card ? 'px-5 pb-5' : 'mt-3'),
-        )}
-      >
-        <NestedContext.Provider value>
-          <SectionStatusContext.Provider value={status}>
-            <HeadingLevelProvider level={level}>{children}</HeadingLevelProvider>
-          </SectionStatusContext.Provider>
-        </NestedContext.Provider>
-      </div>
+      {collapsible ? (
+        // Animates the height through the grid row instead of toggling `hidden`. The content stays
+        // mounted (fields keep validating); `visibility` takes it out of the focus order and the
+        // accessibility tree once the row has closed, and the transition delays that until then.
+        <div
+          inert={!shown}
+          style={shown ? undefined : { visibility: 'hidden' }}
+          className={cn(
+            'grid transition-[grid-template-rows,visibility] duration-200 ease-out',
+            shown ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+          )}
+        >
+          {/* The negative margin and padding leave room for the focus rings of fields at the
+              edge, which the clipping would otherwise cut. */}
+          <div className="-mx-1 -mb-1 min-h-0 overflow-hidden px-1 pb-1">{content}</div>
+        </div>
+      ) : (
+        content
+      )}
     </section>
   );
 }

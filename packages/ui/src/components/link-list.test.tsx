@@ -48,4 +48,35 @@ describe('LinkList', () => {
     expect(screen.getByRole('link', { name: 'Internal' })).toHaveAttribute('data-host-link');
     expect(screen.getByRole('link', { name: /External/ })).not.toHaveAttribute('data-host-link');
   });
+
+  it('places leading and trailing content around the text, inside the link', () => {
+    render(
+      <LinkList>
+        <LinkListItem
+          href="/apps/shop"
+          title="shop"
+          description="4 services"
+          leading={<span>Running</span>}
+          leadingClassName="w-24"
+          trailing={<span>2 problems</span>}
+        />
+      </LinkList>,
+    );
+    const link = screen.getByRole('link', { name: /shop/ });
+    expect(link).toHaveTextContent('Runningshop4 services2 problems');
+    expect(screen.getByText('Running').parentElement).toHaveClass('w-24');
+    expect(screen.getByText('4 services')).toHaveClass('truncate');
+    // The chevron of an internal link is decoration only.
+    expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('drops its frame when flush', () => {
+    const { container, rerender } = render(<LinkList />);
+    expect(container.querySelector('ul')).toHaveClass('rounded-lg', 'border', 'bg-card');
+    rerender(<LinkList flush />);
+    const list = container.querySelector('ul');
+    expect(list).toHaveClass('border-t');
+    expect(list).not.toHaveClass('rounded-lg');
+    expect(list).toHaveAttribute('data-flush', 'true');
+  });
 });

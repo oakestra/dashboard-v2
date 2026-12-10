@@ -1,5 +1,5 @@
 import { useCurrentUser, useOakestraApi } from '@oakestra/dashboard-sdk';
-import { Page, QueryState } from '@oakestra/ui';
+import { Page, QueryState, SectionCard, SettingRow, Stack } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
 
 import { profileQuery } from '../api/queries';
@@ -17,21 +17,16 @@ export function ProfilePage() {
     <Page width="readable" title="Profile" description="Your account and what you can do with it.">
       <QueryState query={profile} errorTitle="Could not load your profile" skeleton="detail">
         {(data) => (
-          <div className="bg-card divide-y rounded-lg border">
+          <Stack gap="lg">
             <AccountCard profile={data} user={user} />
-            <section aria-label="Security" className="py-3">
-              <h2 className="px-4 pb-2 text-sm font-semibold">Security</h2>
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 text-sm">
-                <div>
-                  <div>Password</div>
-                  <div className="text-muted-foreground">Change the password you log in with.</div>
-                </div>
-                <ChangePasswordDialog username={user.username} />
-              </div>
-            </section>
+            <SectionCard title="Security">
+              <SettingRow label="Password" description="Change the password you log in with.">
+                {() => <ChangePasswordDialog username={user.username} />}
+              </SettingRow>
+            </SectionCard>
             {/* Roles from the profile are fresher than the token's, which only change on refresh. */}
             <RolesCard roles={data.roles ?? user.roles} />
-          </div>
+          </Stack>
         )}
       </QueryState>
     </Page>

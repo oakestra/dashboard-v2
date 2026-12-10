@@ -12,7 +12,6 @@ import {
   Badge,
   Button,
   ConfirmDialog,
-  DropdownMenuItem,
   DropdownMenuSeparator,
   EmptyState,
   Item,
@@ -31,9 +30,14 @@ import {
   useIsMobile,
   QueryErrorAlert,
   formatDate,
+  focusRingClassName,
   formatDateTime,
   parseLegacyDate,
   RowMenu,
+  RowMenuItem,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   initials,
 } from '@oakestra/ui';
 import { DataList, type DataListSortOption } from '@oakestra/ui/data-table';
@@ -57,7 +61,7 @@ interface UserRow {
   created: Date | undefined;
 }
 
-/** Compact items show at most this many role badges; the rest is a "+N" with the names in a title. */
+/** Compact items show at most this many role badges; the rest is a "+N" with the names in a tooltip. */
 const COMPACT_ROLE_LIMIT = 2;
 
 const ALL_ROLES = 'all';
@@ -89,9 +93,15 @@ function UserRoles({ roles, compact }: { roles: UserRow['roles']; compact: boole
         </Badge>
       ))}
       {hidden.length > 0 ? (
-        <Badge variant="secondary" title={hidden.map(roleLabel).join(', ')}>
-          +{hidden.length}
-        </Badge>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            {/* Focusable so keyboard users can reach the hidden role names. */}
+            <Badge variant="secondary" tabIndex={0} className={focusRingClassName}>
+              +{hidden.length}
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent>{hidden.map(roleLabel).join(', ')}</TooltipContent>
+        </Tooltip>
       ) : null}
     </>
   );
@@ -224,18 +234,22 @@ export function UsersPage() {
                   compact={compact}
                   menu={
                     <RowMenu label={`Actions for ${row.name}`}>
-                      <DropdownMenuItem disabled={!rolesKnown} onSelect={() => setEditing(row)}>
+                      <RowMenuItem
+                        disabled={!rolesKnown}
+                        disabledReason="Roles could not be loaded"
+                        onSelect={() => setEditing(row)}
+                      >
                         <PencilIcon aria-hidden />
                         Edit roles
-                      </DropdownMenuItem>
+                      </RowMenuItem>
                       {/* Hidden, not disabled: deleting yourself is never an option worth explaining. */}
                       {isSelf ? null : (
                         <>
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(row)}>
+                          <RowMenuItem variant="destructive" onSelect={() => setDeleting(row)}>
                             <Trash2Icon aria-hidden />
                             Delete user
-                          </DropdownMenuItem>
+                          </RowMenuItem>
                         </>
                       )}
                     </RowMenu>
@@ -260,6 +274,12 @@ export function UsersPage() {
                   icon={<UsersIcon />}
                   title="No users yet"
                   description="Create the first account for your organization."
+                  actions={
+                    <Button onClick={() => setCreateOpen(true)}>
+                      <PlusIcon aria-hidden />
+                      Create user
+                    </Button>
+                  }
                 />
               )
             }

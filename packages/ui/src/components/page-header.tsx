@@ -1,5 +1,6 @@
 import type * as React from 'react';
 import { cn } from '../lib/utils';
+import { MetaList } from './meta-list';
 
 interface PageHeaderProps extends Omit<React.ComponentProps<'div'>, 'title'> {
   title: React.ReactNode;
@@ -28,15 +29,12 @@ function PageHeader({
     <div data-slot="page-header" className={cn('flex flex-col gap-4', className)} {...props}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <h1 className="text-2xl leading-8 font-semibold tracking-tight">{title}</h1>
-          {meta ? (
-            <div
-              data-slot="page-header-meta"
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground"
-            >
-              {meta}
-            </div>
-          ) : null}
+          {/* As tall as a default button: tabs of one header must not jump when only one of them
+              has an action. */}
+          <h1 className="flex min-h-9 items-center text-2xl leading-8 font-semibold tracking-tight">
+            {title}
+          </h1>
+          {meta ? <MetaList data-slot="page-header-meta">{meta}</MetaList> : null}
           {description ? (
             <p className="max-w-prose text-sm text-pretty text-muted-foreground">{description}</p>
           ) : null}

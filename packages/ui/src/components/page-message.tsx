@@ -1,6 +1,7 @@
 import { LockIcon, SearchXIcon, TriangleAlertIcon } from 'lucide-react';
 import type * as React from 'react';
 import { useHeadingLevel } from '../lib/heading-level';
+import { focusRingClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { Button } from './button';
 import { PageLink } from './page-chrome';
@@ -47,14 +48,24 @@ function PageMessage({
             <span
               aria-hidden
               className={cn(
-                'shrink-0 [&_svg]:size-4',
+                // Sized to the title it sits next to.
+                standalone ? 'shrink-0 [&_svg]:size-5' : 'shrink-0 [&_svg]:size-4',
                 tone === 'destructive' ? 'text-destructive' : 'text-muted-foreground',
               )}
             >
               {icon}
             </span>
           ) : null}
-          <Heading className="text-base font-semibold text-balance">{title}</Heading>
+          <Heading
+            className={cn(
+              'text-balance',
+              standalone
+                ? 'text-2xl leading-8 font-semibold tracking-tight'
+                : 'text-base leading-6 font-semibold',
+            )}
+          >
+            {title}
+          </Heading>
           {code !== undefined ? (
             <span className="text-sm text-muted-foreground tabular-nums">{code}</span>
           ) : null}
@@ -66,7 +77,14 @@ function PageMessage({
         ) : null}
         {detail ? (
           <details className="mt-3 text-sm text-muted-foreground">
-            <summary className="cursor-pointer select-none">Error details</summary>
+            <summary
+              className={cn(
+                'w-fit cursor-pointer rounded-sm transition-colors select-none hover:text-foreground',
+                focusRingClassName,
+              )}
+            >
+              Error details
+            </summary>
             <pre className="mt-2 font-mono text-xs break-words whitespace-pre-wrap">{detail}</pre>
           </details>
         ) : null}

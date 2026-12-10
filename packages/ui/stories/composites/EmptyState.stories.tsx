@@ -40,3 +40,19 @@ export const NoResults: Story = {
 export const TitleOnly: Story = {
   args: { icon: undefined, description: undefined, actions: undefined, title: 'Nothing here yet' },
 };
+
+export const Framed: Story = { args: { framed: true } };
+
+export const SmallInACard: Story = {
+  args: {
+    size: 'sm',
+    actions: undefined,
+    title: 'No metrics yet',
+    description: 'The cluster has not reported any values.',
+  },
+  render: (args) => (
+    <div className="w-96 max-w-[calc(100vw-2rem)] rounded-lg border bg-card shadow-xs">
+      <EmptyState {...args} />
+    </div>
+  ),
+};

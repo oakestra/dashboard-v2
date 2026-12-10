@@ -12,15 +12,19 @@ import {
 import {
   Alert,
   AlertDescription,
+  AlertTitle,
   Button,
+  cn,
   ConfirmDialog,
   EmptyState,
+  focusRingClassName,
   NotFoundState,
   Page,
   QueryState,
   SectionCard,
   StatCard,
   StatGroup,
+  Subsection,
   CopyButton,
   formatBytes,
   formatPercent,
@@ -90,9 +94,11 @@ export function InstanceDetailPage() {
 
   return (
     <Page
-      title={
-        instance
-          ? `${service.data?.microservice_name ?? ''} #${instance.instance_number}`
+      // The breadcrumbs name the service; the browser tab has no breadcrumbs, so it names both.
+      title={instance ? `Instance ${instance.instance_number}` : undefined}
+      documentTitle={
+        instance && service.data
+          ? `${service.data.microservice_name}, instance ${instance.instance_number}`
           : undefined
       }
       fallbackTitle="Instance"
@@ -134,7 +140,7 @@ export function InstanceDetailPage() {
                 onOpenChange={setConfirming}
                 title={`Undeploy instance ${instance.instance_number}?`}
                 description="The instance is stopped and removed. The service stays."
-                confirmLabel="Undeploy"
+                confirmLabel="Undeploy instance"
                 destructive
                 pending={undeploy.isPending}
                 onConfirm={() =>
@@ -185,7 +191,7 @@ function InstanceBody({
         <CopyButton value={value} label={`Copy ${value}`} size="icon-xs" />
       </span>
     ) : undefined;
-  const { tone: statusTone } = describeStatus(instance.status);
+  const { tone: statusTone, label: statusLabel } = describeStatus(instance.status);
   const problem = instanceProblem(instance);
   const measured = hasMetrics(instance);
   const cpuLabel = measured ? formatPercent(instance.cpu_percent) : '-';
@@ -196,7 +202,7 @@ function InstanceBody({
       canOpenCluster ? (
         <Link
           to={`/infrastructure/clusters/${instance.cluster_id}`}
-          className="font-medium text-primary hover:underline"
+          className={cn('rounded-sm font-medium text-primary hover:underline', focusRingClassName)}
         >
           {clusterName}
         </Link>
@@ -209,6 +215,7 @@ function InstanceBody({
     <>
       {problem ? (
         <Alert variant={isAbnormalTone(statusTone) ? statusTone : 'default'}>
+          <AlertTitle>{statusLabel}</AlertTitle>
           <AlertDescription>{problem}</AlertDescription>
         </Alert>
       ) : null}
@@ -245,34 +252,29 @@ function InstanceBody({
         {locations.length > 0 ? (
           <LocationMap locations={locations} ariaLabel="Cluster location" className="h-44 w-full" />
         ) : (
-          <EmptyState icon={<MapPinOffIcon />} title="No location reported yet" className="py-4" />
+          <EmptyState icon={<MapPinOffIcon />} title="No location reported yet" size="sm" />
         )}
       </SectionCard>
 
       <SectionCard
         title="Usage"
-        description="Recent samples, refreshed every 15 s"
+        description="Recent samples, refreshed every 15 s."
         contentClassName="grid gap-x-8 gap-y-4 lg:grid-cols-2"
       >
-        <div>
-          <div className="mb-2 flex items-baseline justify-between text-sm">
-            <h3 className="font-semibold">CPU</h3>
-            <span className="tabular-nums">{cpuLabel}</span>
-          </div>
+        <Subsection title="CPU" actions={<span className="text-sm tabular-nums">{cpuLabel}</span>}>
           <TimeSeriesChart title="CPU usage" unit="percent" data={instance.cpu_history} />
-        </div>
-        <div>
-          <div className="mb-2 flex items-baseline justify-between text-sm">
-            <h3 className="font-semibold">Memory</h3>
-            <span className="tabular-nums">{memoryLabel}</span>
-          </div>
+        </Subsection>
+        <Subsection
+          title="Memory"
+          actions={<span className="text-sm tabular-nums">{memoryLabel}</span>}
+        >
           <TimeSeriesChart
             title="Memory usage"
             color="var(--chart-2)"
             unit="bytes"
             data={instance.memory_history}
           />
-        </div>
+        </Subsection>
       </SectionCard>
 
       <LogsCard

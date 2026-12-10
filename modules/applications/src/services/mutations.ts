@@ -52,8 +52,8 @@ export function useUndeployInstance() {
     mutationFn: ({ serviceId, instanceNumber }: { serviceId: string; instanceNumber: number }) =>
       api.instances.undeploy(serviceId, instanceNumber),
     meta: { errorMessage: 'Could not undeploy the instance' },
-    onSuccess: async () => {
-      notify.success('Instance undeployed');
+    onSuccess: async (_result, { instanceNumber }) => {
+      notify.success(`Instance ${instanceNumber} undeployed`);
       await invalidate();
     },
   });
@@ -64,10 +64,11 @@ export function useDeleteService() {
   const notify = useNotify();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (serviceId: string) => api.services.delete(serviceId),
+    // The name only words the toast.
+    mutationFn: ({ id }: { id: string; name: string }) => api.services.delete(id),
     meta: { errorMessage: 'Could not delete the service' },
-    onSuccess: async (_result, serviceId) => {
-      notify.success('Service deleted');
+    onSuccess: async (_result, { id: serviceId, name }) => {
+      notify.success(`Service ${name} deleted`);
       // The application lists its service ids, so its cached copy is stale too.
       await invalidateAfterDelete(queryClient, {
         id: serviceId,

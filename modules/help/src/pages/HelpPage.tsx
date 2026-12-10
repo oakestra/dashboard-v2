@@ -47,7 +47,7 @@ export function HelpPage() {
       <PageSection title="Frequently asked questions">
         <Accordion
           type="single"
-          className="overflow-hidden rounded-lg border"
+          className="bg-card overflow-hidden rounded-lg border shadow-xs"
           collapsible
           value={open}
           onValueChange={(value) => setChosen({ hash, value })}
@@ -59,8 +59,8 @@ export function HelpPage() {
               id={`${FAQ_PREFIX}${item.id}`}
               className="scroll-mt-20 last:border-b-0"
             >
-              <AccordionTrigger className="px-4 py-2.5">{item.question}</AccordionTrigger>
-              <AccordionContent className="text-muted-foreground max-w-prose px-4">
+              <AccordionTrigger className="px-5 py-2.5">{item.question}</AccordionTrigger>
+              <AccordionContent className="text-muted-foreground max-w-prose px-5">
                 {item.answer}
               </AccordionContent>
             </AccordionItem>

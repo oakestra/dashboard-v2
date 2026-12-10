@@ -269,13 +269,13 @@ the same in-memory mocks as in `pnpm dev:mock` (MSW in a service worker), with t
 placement demo's clusters. Changes last until the page is reloaded. Three addons are real Module
 Federation remotes served next to the shell:
 
-| Addon                                    | State in the demo               | Shows                                                        |
-| ---------------------------------------- | ------------------------------- | ------------------------------------------------------------ |
-| [Example](../addons/example)             | Installed                       | Every extension point, including a widget that crashes       |
-| [Carbon & Energy](../addons/demo-carbon) | Installed                       | Pages, an overview card and a widget on cluster detail pages |
-| [FLOps](../addons/demo-flops)            | Install it from the marketplace | The UI of a newly installed addon appearing without a reload |
+| Addon                                      | State in the demo               | Shows                                                        |
+| ------------------------------------------ | ------------------------------- | ------------------------------------------------------------ |
+| [Example](../addons/example)               | Installed                       | Every extension point, including a widget that crashes       |
+| [Carbon and energy](../addons/demo-carbon) | Installed                       | Pages, an overview card and a widget on cluster detail pages |
+| [FLOps](../addons/demo-flops)              | Install it from the marketplace | The UI of a newly installed addon appearing without a reload |
 
-Carbon & Energy and FLOps exist only for the demo; their numbers are made up.
+Carbon and energy and FLOps exist only for the demo; their numbers are made up.
 
 The build is `vite build --mode demo` plus the three addon builds, put together by
 `pnpm build:demo` into `apps/shell/dist-demo/`. The site lives below `/dashboard-v2/` (set

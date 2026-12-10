@@ -14,6 +14,7 @@
 /* Components ship as source, so Tailwind has to scan them from here. */
 @source '../components';
 @source '../lib/stretched-link.ts';
+@source '../lib/recipes.ts';
 
 /*
  * Self-hosted, because a dashboard running next to an edge cluster may have no route to a font CDN.
@@ -161,6 +162,20 @@
   body {
     @apply bg-background text-sm text-foreground antialiased;
   }
+  /*
+   * One switch for reduced motion instead of a variant per component: nothing slides, fades or
+   * zooms. A spinner is the exception, a frozen one reads as a hang.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    *:not(.animate-spin),
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
   /* A slashed zero matters here: ids, IPs and resource figures are read digit by digit. */
   code,
   kbd,
@@ -210,13 +225,13 @@
     @apply outline-none!;
   }
   .react-flow__node:focus-visible > [data-slot='flow-node'] {
-    @apply ring-[3px] ring-ring/50;
+    @apply ring-2 ring-ring/50;
   }
   .react-flow__controls {
     @apply overflow-hidden! rounded-md! border! bg-background! shadow-xs!;
   }
   .react-flow__controls-button {
-    @apply size-7! border-0! border-b! bg-background! p-1.5! text-foreground!;
+    @apply size-7! border-0! border-b! bg-background! p-1.5! text-foreground! transition-colors;
   }
   .react-flow__controls-button:last-child {
     @apply border-b-0!;
@@ -234,8 +249,9 @@
   .react-flow__controls-button:disabled {
     @apply text-muted-foreground/50!;
   }
+  /* Inset: the controls frame clips. */
   .react-flow__controls-button:focus-visible {
-    @apply ring-[3px] ring-ring/50 outline-none!;
+    @apply ring-2 ring-ring/50 ring-inset outline-none!;
   }
   /* Stays visible: React Flow is MIT licensed and asks for the credit, so it is made small instead. */
   .react-flow__attribution {

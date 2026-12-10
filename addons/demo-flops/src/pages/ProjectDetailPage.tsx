@@ -2,6 +2,7 @@ import { useAddonPath, useNotify, type AddonCrumbProps } from '@oakestra/dashboa
 import {
   Button,
   CardGrid,
+  DisabledReason,
   EmptyState,
   Item,
   ItemActions,
@@ -22,7 +23,14 @@ import {
 } from '@oakestra/ui';
 import { TimeSeriesChart } from '@oakestra/ui/chart';
 import { useQuery } from '@tanstack/react-query';
-import { BrainCircuitIcon, PlayIcon } from 'lucide-react';
+import {
+  BrainCircuitIcon,
+  NetworkIcon,
+  PlayIcon,
+  RepeatIcon,
+  TargetIcon,
+  TrendingDownIcon,
+} from 'lucide-react';
 import { useParams } from 'react-router';
 
 import { latestMetric, type FlProject } from '../data';
@@ -61,13 +69,17 @@ export function ProjectDetailPage() {
       }
       actions={
         project ? (
-          <Button
-            disabled={project.status !== 'running'}
-            onClick={() => notify.success(`Round ${project.roundsDone + 1} requested`)}
+          <DisabledReason
+            reason={project.status !== 'running' ? 'The project is not running' : undefined}
           >
-            <PlayIcon />
-            Start new round
-          </Button>
+            <Button
+              disabled={project.status !== 'running'}
+              onClick={() => notify.success(`Round ${project.roundsDone + 1} requested`)}
+            >
+              <PlayIcon aria-hidden />
+              Start new round
+            </Button>
+          </DisabledReason>
         ) : null
       }
     >
@@ -105,20 +117,23 @@ function ProjectDetail({ project }: { project: FlProject }) {
       <StatGroup>
         <StatCard
           label="Rounds"
-          value={`${project.roundsDone} / ${project.roundsTotal}`}
+          icon={<RepeatIcon />}
+          value={`${project.roundsDone}/${project.roundsTotal}`}
           hint={`${roundPercent(project.roundsDone, project.roundsTotal)}% done`}
         />
         <StatCard
           label="Accuracy"
+          icon={<TargetIcon />}
           value={latest ? formatPercent(latest.accuracy, 1) : '-'}
           hint={project.model}
         />
         <StatCard
           label="Loss"
+          icon={<TrendingDownIcon />}
           value={latest ? latest.loss.toFixed(3) : '-'}
           hint={project.strategy}
         />
-        <StatCard label="Learners" value={project.learners.length} />
+        <StatCard label="Learners" value={project.learners.length} icon={<NetworkIcon />} />
       </StatGroup>
       <Progress
         value={roundPercent(project.roundsDone, project.roundsTotal)}
@@ -150,21 +165,32 @@ function ProjectDetail({ project }: { project: FlProject }) {
         description={`${plural(project.learners.length, 'learner')}, each training on its own cluster.`}
         flush
       >
-        <ItemGroup>
-          {project.learners.map((learner) => (
-            <Item key={learner.id}>
-              <ItemContent>
-                <ItemTitle>{learner.cluster}</ItemTitle>
-                <ItemDescription>{learner.samples.toLocaleString()} local samples</ItemDescription>
-              </ItemContent>
-              <ItemActions className="fl:text-muted-foreground fl:text-sm fl:tabular-nums">
-                {learner.lastRound > 0
-                  ? `${learner.lastRoundShare}% of round ${learner.lastRound}`
-                  : 'Not started'}
-              </ItemActions>
-            </Item>
-          ))}
-        </ItemGroup>
+        {project.learners.length === 0 ? (
+          <EmptyState
+            size="sm"
+            icon={<NetworkIcon />}
+            title="No learners"
+            description="Learners appear here once a cluster joins the project."
+          />
+        ) : (
+          <ItemGroup>
+            {project.learners.map((learner) => (
+              <Item key={learner.id}>
+                <ItemContent>
+                  <ItemTitle>{learner.cluster}</ItemTitle>
+                  <ItemDescription>
+                    {learner.samples.toLocaleString()} local samples
+                  </ItemDescription>
+                </ItemContent>
+                <ItemActions className="fl:text-muted-foreground fl:text-sm fl:tabular-nums">
+                  {learner.lastRound > 0
+                    ? `${learner.lastRoundShare}% of round ${learner.lastRound}`
+                    : 'Not started'}
+                </ItemActions>
+              </Item>
+            ))}
+          </ItemGroup>
+        )}
       </SectionCard>
     </>
   );

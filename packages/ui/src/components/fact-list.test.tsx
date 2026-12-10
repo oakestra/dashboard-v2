@@ -38,4 +38,37 @@ describe('FactList', () => {
     expect(container.querySelectorAll('[data-slot="fact"]')).toHaveLength(1);
     expect(screen.getByText('edge').tagName).toBe('DD');
   });
+
+  it.each([
+    ['sm', '7rem minmax(0px, 1fr)'],
+    ['lg', '12rem minmax(0px, 1fr)'],
+    ['auto', 'max-content minmax(0px, 1fr)'],
+  ] as const)('takes the label width %s in the rows layout', (labelWidth, columns) => {
+    const { container } = render(
+      <FactList labelWidth={labelWidth}>
+        <Fact label="Name">edge</Fact>
+      </FactList>,
+    );
+    const list = container.querySelector('dl');
+    expect(list?.style.gridTemplateColumns).toBe(columns);
+    expect(list?.className).not.toContain('grid-cols-[auto_minmax(0,1fr)]');
+  });
+
+  it('keeps rich values in the value cell', () => {
+    render(
+      <FactList>
+        <Fact label="Image">
+          <span>
+            <code>nginx:1</code>
+            <button type="button">Copy image</button>
+          </span>
+        </Fact>
+        <Fact label="Docs">
+          <a href="/docs">Read</a>
+        </Fact>
+      </FactList>,
+    );
+    expect(screen.getByRole('button', { name: 'Copy image' }).closest('dd')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'Read' }).closest('dd')).not.toBeNull();
+  });
 });

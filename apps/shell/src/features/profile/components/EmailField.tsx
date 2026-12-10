@@ -21,7 +21,8 @@ export function EmailField({ username, email }: { username: string; email: strin
       <div className="flex-1">
         <TextField
           name="email"
-          label={<span className="sr-only">Email address</span>}
+          label="Email address"
+          hideLabel
           type="email"
           autoComplete="email"
           placeholder="name@example.com"

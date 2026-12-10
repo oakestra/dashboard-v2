@@ -27,8 +27,13 @@ export function useCreateServices(applicationId: string) {
     // The form shows the backend's reason inline.
     meta: { silent: true },
     onSuccess: async (result) => {
+      const [first] = result.deployed_services;
       notify.success(
-        result.deployed_services.length > 1 ? 'Services created' : 'Service created',
+        result.deployed_services.length > 1
+          ? `${result.deployed_services.length} services created`
+          : first?.service_name
+            ? `Service ${first.service_name} created`
+            : 'Service created',
         result.failed_services.length > 0
           ? { description: describeFailures(result.failed_services) }
           : undefined,

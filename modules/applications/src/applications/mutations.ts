@@ -33,8 +33,8 @@ export function useCreateApplication() {
     },
     // The dialog shows the backend's reason (e.g. duplicate name) next to the form.
     meta: { silent: true },
-    onSuccess: async () => {
-      notify.success('Application created');
+    onSuccess: async (_created, values) => {
+      notify.success(`Application ${values.application_name} created`);
       await queryClient.invalidateQueries({ queryKey: platformQueryKeys.applications() });
     },
   });
@@ -47,8 +47,12 @@ export function useUpdateApplication(applicationId: string) {
   return useMutation({
     mutationFn: (update: ApplicationUpdate) => api.applications.update(applicationId, update),
     meta: { silent: true },
-    onSuccess: async () => {
-      notify.success('Application updated');
+    onSuccess: async (_result, update) => {
+      notify.success(
+        update.application_name
+          ? `Application ${update.application_name} updated`
+          : 'Application updated',
+      );
       await queryClient.invalidateQueries({ queryKey: platformQueryKeys.applications() });
     },
   });
@@ -59,10 +63,11 @@ export function useDeleteApplication() {
   const queryClient = useQueryClient();
   const notify = useNotify();
   return useMutation({
-    mutationFn: (applicationId: string) => api.applications.delete(applicationId),
+    // The name only words the toast.
+    mutationFn: ({ id }: { id: string; name: string }) => api.applications.delete(id),
     meta: { errorMessage: 'Could not delete the application' },
-    onSuccess: async (_result, applicationId) => {
-      notify.success('Application deleted');
+    onSuccess: async (_result, { id: applicationId, name }) => {
+      notify.success(`Application ${name} deleted`);
       // The backend removes the application's services with it.
       await invalidateAfterDelete(queryClient, {
         id: applicationId,

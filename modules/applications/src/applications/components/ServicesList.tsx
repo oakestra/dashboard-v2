@@ -11,13 +11,14 @@ import {
   ItemContent,
   ItemDescription,
   ItemTitle,
+  MetaList,
   formatMegabytes,
   plural,
   stretchedLinkClassName,
   RowMenu,
 } from '@oakestra/ui';
 import { DataList, type DataListSortOption } from '@oakestra/ui/data-table';
-import { CopyIcon, PlayIcon, ServerIcon, Trash2Icon } from 'lucide-react';
+import { CopyIcon, PlayIcon, PlusIcon, ServerIcon, Trash2Icon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -95,7 +96,7 @@ function ServiceItem({
           </span>
         </ItemTitle>
         {showNamespace ? (
-          <div className="truncate text-xs text-muted-foreground">
+          <div className="truncate font-mono text-xs text-muted-foreground">
             {service.microservice_namespace}
           </div>
         ) : null}
@@ -103,11 +104,11 @@ function ServiceItem({
           <ItemDescription className="font-mono text-xs break-all">{image}</ItemDescription>
         ) : null}
         {resources.length > 0 ? (
-          <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular-nums">
+          <MetaList size="xs" className="tabular-nums">
             {resources.map((text) => (
               <span key={text}>{text}</span>
             ))}
-          </div>
+          </MetaList>
         ) : null}
       </ItemContent>
       <InstanceCount service={service} />
@@ -179,7 +180,9 @@ export function ServicesList({
             description="Add a service to describe what this application runs."
             actions={
               <Button asChild>
-                <Link to={addonPath(applicationId, 'services', 'new')}>New service</Link>
+                <Link to={addonPath(applicationId, 'services', 'new')}>
+                  <PlusIcon aria-hidden /> New service
+                </Link>
               </Button>
             }
           />
@@ -190,12 +193,15 @@ export function ServicesList({
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Delete ${deleting?.microservice_name ?? 'service'}?`}
         description="Its instances are stopped and removed. This cannot be undone."
-        confirmLabel="Delete"
+        confirmLabel="Delete service"
         destructive
         pending={remove.isPending}
         onConfirm={() => {
           if (!deleting) return;
-          remove.mutate(deleting._id, { onSettled: () => setDeleting(null) });
+          remove.mutate(
+            { id: deleting._id, name: deleting.microservice_name },
+            { onSettled: () => setDeleting(null) },
+          );
         }}
       />
     </>

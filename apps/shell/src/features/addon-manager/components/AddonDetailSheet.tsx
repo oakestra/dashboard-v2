@@ -5,6 +5,9 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
+  DisabledReason,
+  Fact,
+  FactList,
   ScrollArea,
   Separator,
   Sheet,
@@ -13,6 +16,7 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
+  Subsection,
   CopyButton,
 } from '@oakestra/ui';
 import { PowerOffIcon, SettingsIcon, Trash2Icon } from 'lucide-react';
@@ -68,31 +72,33 @@ export function AddonDetailSheet({
                 {addon.name}
                 <AddonStatusBadge status={addon.status} />
               </SheetTitle>
-              <SheetDescription>{addon.description || 'No description.'}</SheetDescription>
+              <SheetDescription>{addon.description || 'No description'}</SheetDescription>
             </SheetHeader>
             <ScrollArea className="min-h-0 flex-1">
               <div className="space-y-4 px-4 pb-4">
-                <dl className="grid grid-cols-[7rem_1fr] items-center gap-x-6 gap-y-1.5 text-sm">
-                  <dt className="text-muted-foreground">Services</dt>
-                  <dd className="tabular-nums">{addon.services.length}</dd>
-                  <dt className="text-muted-foreground">Dashboard UI</dt>
-                  <dd>
+                <FactList labelWidth="sm">
+                  <Fact label="Services">
+                    <span className="tabular-nums">{addon.services.length}</span>
+                  </Fact>
+                  <Fact label="Dashboard UI">
                     <DashboardUiBadge entry={uiEntry} />
-                  </dd>
+                  </Fact>
                   {navItemKeys(uiEntry).length > 0 ? (
-                    <>
-                      <dt className="text-muted-foreground self-start">Nav item keys</dt>
-                      <dd className="min-w-0">
-                        <NavItemKeys entry={uiEntry} />
-                      </dd>
-                    </>
+                    <Fact label="Nav item keys">
+                      <NavItemKeys entry={uiEntry} />
+                    </Fact>
                   ) : null}
-                  <dt className="text-muted-foreground">Marketplace id</dt>
-                  <dd className="flex min-w-0 items-center gap-1">
-                    <code className="truncate font-mono text-xs">{addon.marketplace_id}</code>
-                    <CopyButton value={addon.marketplace_id} label="Copy marketplace id" />
-                  </dd>
-                </dl>
+                  <Fact label="Marketplace ID">
+                    <span className="flex min-w-0 items-center gap-1">
+                      <code className="truncate font-mono text-xs">{addon.marketplace_id}</code>
+                      <CopyButton
+                        value={addon.marketplace_id}
+                        label="Copy marketplace ID"
+                        size="icon-xs"
+                      />
+                    </span>
+                  </Fact>
+                </FactList>
 
                 {failedServices.length > 0 || uiProblem || addon.logs ? (
                   <section className="space-y-3 border-t pt-4" aria-label="Problems">
@@ -119,11 +125,10 @@ export function AddonDetailSheet({
                     ) : null}
 
                     {addon.logs ? (
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <h3 className="text-sm font-semibold">Logs</h3>
-                          <CopyButton value={addon.logs} label="Copy logs" />
-                        </div>
+                      <Subsection
+                        title="Logs"
+                        actions={<CopyButton value={addon.logs} label="Copy logs" size="icon-xs" />}
+                      >
                         {/* Focusable so keyboard users can scroll long logs. */}
                         <pre
                           className="bg-muted max-h-80 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-words"
@@ -134,7 +139,7 @@ export function AddonDetailSheet({
                         >
                           {addon.logs}
                         </pre>
-                      </div>
+                      </Subsection>
                     ) : null}
                   </section>
                 ) : null}
@@ -158,7 +163,7 @@ export function AddonDetailSheet({
                 </Button>
               ) : null}
               {action === 'remove' ? (
-                <Button variant="destructive" onClick={() => onAction(action, addon)}>
+                <Button variant="outline" onClick={() => onAction(action, addon)}>
                   <Trash2Icon aria-hidden />
                   Remove addon
                 </Button>
@@ -168,14 +173,18 @@ export function AddonDetailSheet({
                   Disable anyway
                 </Button>
               ) : (
-                <Button
-                  variant="outline"
-                  disabled={transitional}
-                  onClick={() => onAction('disable', addon)}
+                <DisabledReason
+                  reason={transitional ? 'Wait until the current change has finished' : undefined}
                 >
-                  <PowerOffIcon aria-hidden />
-                  Disable addon
-                </Button>
+                  <Button
+                    variant="outline"
+                    disabled={transitional}
+                    onClick={() => onAction('disable', addon)}
+                  >
+                    <PowerOffIcon aria-hidden />
+                    Disable addon
+                  </Button>
+                </DisabledReason>
               )}
             </SheetFooter>
           </>

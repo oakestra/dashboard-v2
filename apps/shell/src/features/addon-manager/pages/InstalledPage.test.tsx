@@ -258,7 +258,7 @@ describe('<InstalledPage>', () => {
       within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Disable addon' }),
     );
 
-    expect(await screen.findByText('example was already disabled')).toBeVisible();
+    expect(await screen.findByText('Addon example was already disabled')).toBeVisible();
     expect(remove).not.toHaveBeenCalled();
     expect(mockAddons.state.installed.some((a) => a.name === 'example')).toBe(true);
   });

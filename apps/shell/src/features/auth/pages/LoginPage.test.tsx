@@ -32,7 +32,7 @@ describe('login', () => {
     await user.type(screen.getByLabelText('Password'), 'wrong');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
     expect(await screen.findByTestId('login-error')).toHaveTextContent(
-      'Invalid username or password.',
+      'Could not log in. Check the username and password.',
     );
 
     await user.click(screen.getByRole('button', { name: 'Log in to an organization' }));
@@ -42,7 +42,7 @@ describe('login', () => {
     await user.click(screen.getByRole('button', { name: 'Log in' }));
     await waitFor(() =>
       expect(screen.getByTestId('login-error')).toHaveTextContent(
-        'There is no organization with this name.',
+        'Could not log in. There is no organization with this name.',
       ),
     );
   });

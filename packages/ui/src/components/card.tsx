@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { sectionTitleClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 
 function Card({ className, ...props }: React.ComponentProps<'div'>) {
@@ -28,13 +29,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 function CardTitle({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="card-title"
-      className={cn('leading-snug font-semibold', className)}
-      {...props}
-    />
-  );
+  return <div data-slot="card-title" className={cn(sectionTitleClassName, className)} {...props} />;
 }
 
 function CardDescription({ className, ...props }: React.ComponentProps<'div'>) {

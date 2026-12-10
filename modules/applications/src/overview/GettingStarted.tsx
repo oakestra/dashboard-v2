@@ -24,13 +24,13 @@ export function GettingStarted({ onCreate }: { onCreate: () => void }) {
           <li key={title} className="flex gap-3">
             <span
               aria-hidden
-              className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary tabular-nums"
+              className="flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium text-muted-foreground tabular-nums"
             >
               {index + 1}
             </span>
-            <span className="min-w-0 space-y-0.5">
-              <span className="block text-sm font-medium">{title}</span>
-              <span className="block text-sm text-pretty text-muted-foreground">{description}</span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-sm font-medium">{title}</span>
+              <span className="text-sm text-pretty text-muted-foreground">{description}</span>
             </span>
           </li>
         ))}

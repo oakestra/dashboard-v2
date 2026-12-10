@@ -117,13 +117,18 @@ function CollapsibleNavGroup({
         disabled={rail}
       >
         <SidebarGroupLabel asChild>
+          {/* Looks like the other group labels at rest; the chevron and a darker label on hover
+              tell it apart, a hover fill would make it the odd one out. */}
           <CollapsibleTrigger
-            className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground w-full"
+            className="hover:text-sidebar-foreground w-full transition-[margin,opacity,color]"
             data-testid={`nav-group-toggle-${id}`}
           >
             {label}
             <ChevronDownIcon
-              className={cn('ml-auto transition-transform', !open && '-rotate-90')}
+              className={cn(
+                'ml-auto transition-transform duration-200 ease-out',
+                !open && '-rotate-90',
+              )}
               aria-hidden
             />
           </CollapsibleTrigger>
@@ -190,7 +195,7 @@ function NavMenu({
             >
               <link.icon className="size-4" />
               <span>{link.label}</span>
-              <ExternalLinkIcon className="text-sidebar-foreground/60 ml-auto size-3" aria-hidden />
+              <ExternalLinkIcon className="text-sidebar-foreground/70 ml-auto size-3" aria-hidden />
             </a>
           </SidebarMenuButton>
         </SidebarMenuItem>
