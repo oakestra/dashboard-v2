@@ -72,7 +72,7 @@ function SettingsPage({ readOnly = false, fail = false }: { readOnly?: boolean; 
     },
   });
   return (
-    <Page width="readable" title="Settings" description="How the runner uses the cluster.">
+    <Page title="Settings" description="How the runner uses the cluster.">
       <SettingsForm form={form} readOnly={readOnly} errorTitle="Could not save the settings">
         <FormSection id="capacity" title="Capacity" description="What the runner may use.">
           <NumberField

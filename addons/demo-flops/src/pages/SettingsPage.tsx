@@ -41,11 +41,7 @@ export function SettingsPage() {
   });
 
   return (
-    <Page
-      width="readable"
-      title="Settings"
-      description="Defaults for new federated learning projects."
-    >
+    <Page title="Settings" description="Defaults for new federated learning projects.">
       <SettingsForm form={form} errorTitle="Could not save the settings">
         <FormSection id="aggregation" title="Aggregation">
           <SelectField

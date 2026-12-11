@@ -29,7 +29,7 @@ export function HelpPage() {
   }, [linkedId]);
 
   return (
-    <Page title="Help" width="readable">
+    <Page title="Help">
       <PageSection title="Get in touch" description={CONTACT_TEXT}>
         <LinkList>
           {HELP_LINKS.map((link) => (

@@ -86,10 +86,9 @@ How addon routes behave:
   route, and a child can restrict further. A denied page shows the same "Access denied" page as
   core pages; the sidebar and breadcrumbs stay. For a denied child, it appears in the parent's
   `<Outlet />`. See [Users and roles](#users-and-roles).
-- A page's width is the page's own choice: `<Page width="full">` from `@oakestra/ui` gives a
-  canvas, an editor or a split view the whole width next to the sidebar. `default`, `readable` and
-  `form` are capped and left-aligned. Content that does not render a `Page` is held in the same
-  centered column as `default` by the shell.
+- A page's width is the page's own choice. `Page` from `@oakestra/ui` spans the whole panel next
+  to the sidebar by default; `width="readable"` (long prose) and `width="form"` (one form) narrow
+  it, left-aligned. Content that does not render a `Page` spans the panel too.
 
 Nested routes and a lazy page:
 

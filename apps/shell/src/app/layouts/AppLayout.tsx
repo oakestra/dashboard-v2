@@ -116,10 +116,8 @@ export function AppLayout() {
             <OrganizationBadge />
           </div>
         </header>
-        {/* SidebarInset already is the <main> landmark. Pages share one gutter. `Page` caps its own
-            width (`width="full"` escapes the cap), so this column has none; whatever is not a
-            `Page` (a page of an older addon, the addon notice) is held to the same column by the
-            variant below. */}
+        {/* SidebarInset already is the <main> landmark. Pages share one gutter and span the panel;
+            a `Page` that wants a narrower column (`readable`, `form`) narrows itself. */}
         <div
           id="page-content"
           tabIndex={-1}
@@ -127,8 +125,7 @@ export function AppLayout() {
           className={cn(
             // The gutters are variables so page parts can reach the panel edge or stick below the
             // header (`--oak-gutter-x`, `--oak-header-height`) without repeating numbers.
-            'isolate mx-auto flex w-full min-w-0 flex-1 flex-col px-(--oak-gutter-x) py-(--oak-gutter-y) outline-none',
-            '[&>:not([data-slot=page])]:mx-auto [&>:not([data-slot=page])]:w-full [&>:not([data-slot=page])]:max-w-page',
+            'isolate flex w-full min-w-0 flex-1 flex-col px-(--oak-gutter-x) py-(--oak-gutter-y) outline-none',
           )}
         >
           <ShellPageChrome>

@@ -10,7 +10,6 @@ export function DetailsPage() {
       title={<span data-testid="example-details">Item {itemId}</span>}
       fallbackTitle={`Item ${itemId ?? ''}`}
       description="A nested page of the example addon."
-      width="readable"
       actions={
         <Button asChild variant="outline">
           <Link to={addonPath()}>Back</Link>

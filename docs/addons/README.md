@@ -531,7 +531,7 @@ import { EmptyState, Page } from '@oakestra/ui';
 
 export function SettingsPage() {
   return (
-    <Page width="readable" title="Insights settings">
+    <Page title="Insights settings">
       <EmptyState
         title="Nothing to set yet"
         description="Settings of the insights addon will appear here."

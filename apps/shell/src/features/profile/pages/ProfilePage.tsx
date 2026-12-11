@@ -14,7 +14,7 @@ export function ProfilePage() {
   const profile = useQuery(profileQuery(api, user.username));
 
   return (
-    <Page width="readable" title="Profile" description="Your account and what you can do with it.">
+    <Page title="Profile" description="Your account and what you can do with it.">
       <QueryState query={profile} errorTitle="Could not load your profile" skeleton="detail">
         {(data) => (
           <Stack gap="lg">

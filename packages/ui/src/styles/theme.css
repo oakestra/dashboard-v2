@@ -14,9 +14,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  /* Page frame: h-app-header, top-app-header, scroll-mt-app-header, max-w-page/readable/form. */
+  /* Page frame: h-app-header, top-app-header, scroll-mt-app-header, max-w-readable/form. */
   --spacing-app-header: var(--oak-header-height);
-  --container-page: var(--oak-page-max);
   --container-readable: var(--oak-readable-max);
   --container-form: var(--oak-form-max);
   --font-sans: var(--font-ui);

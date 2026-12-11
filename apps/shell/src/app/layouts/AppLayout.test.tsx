@@ -21,11 +21,10 @@ const modules: CoreModule[] = [
         handle: { crumb: 'Infrastructure' },
       },
       {
-        path: 'map',
-        element: <UiPage title="Map" width="full" />,
-        handle: { crumb: 'Map' },
+        path: 'notes',
+        element: <UiPage title="Notes" width="readable" />,
+        handle: { crumb: 'Notes' },
       },
-      { path: 'legacy', element: <h1>Legacy</h1>, handle: { crumb: 'Legacy' } },
     ],
     contributions: {
       'nav.items': [
@@ -170,20 +169,16 @@ describe('<AppLayout>', () => {
     expect(screen.queryByTestId('organization-badge')).not.toBeInTheDocument();
   });
 
-  it('leaves the width to the page, and holds a page without Page to the shared column', async () => {
+  it('spans the panel by default and leaves narrower widths to the page', async () => {
     const { router } = renderApp({ modules, route: '/infra' });
     const page = async (name: string) =>
       (await screen.findByRole('heading', { name })).closest('[data-slot=page]');
-    expect(await page('Infrastructure')).toHaveAttribute('data-page-width', 'default');
-    expect(screen.getByTestId('page-content')).not.toHaveClass('max-w-7xl');
+    expect(await page('Infrastructure')).toHaveAttribute('data-page-width', 'full');
+    // jsdom computes no styles, so this checks the classes.
+    expect(screen.getByTestId('page-content').className).not.toMatch(/max-w-/);
 
-    await act(() => router.navigate('/map'));
-    expect(await page('Map')).toHaveAttribute('data-page-width', 'full');
-
-    await act(() => router.navigate('/legacy'));
-    expect(await screen.findByRole('heading', { name: 'Legacy' })).not.toHaveAttribute('data-slot');
-    // jsdom computes no styles, so the rule that caps it is checked on the column that carries it.
-    expect(screen.getByTestId('page-content')).toHaveClass('[&>:not([data-slot=page])]:max-w-page');
+    await act(() => router.navigate('/notes'));
+    expect(await page('Notes')).toHaveAttribute('data-page-width', 'readable');
   });
 
   describe('nested nav items', () => {

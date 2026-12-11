@@ -87,7 +87,7 @@ export function SettingsPage() {
   });
 
   return (
-    <Page width="readable" title="Settings" description="Defaults for new projects.">
+    <Page title="Settings" description="Defaults for new projects.">
       <QueryState query={settings} skeleton="form" errorTitle="Could not load the settings">
         {(saved) => <SettingsEditor saved={saved} />}
       </QueryState>
@@ -546,7 +546,7 @@ export function PortPage({
   const dirty = port !== saved;
 
   return (
-    <Page width="readable" title="Settings">
+    <Page title="Settings">
       <form
         noValidate
         className="ex:flex ex:flex-col ex:gap-6"

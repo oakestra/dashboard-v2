@@ -25,7 +25,7 @@ export function SettingsPage() {
   });
 
   return (
-    <Page width="readable" title="Settings" description="How __LABEL__ shows the clusters.">
+    <Page title="Settings" description="How __LABEL__ shows the clusters.">
       <QueryState query={settings} errorTitle="Could not load the settings" skeleton="form">
         {(saved) => <SettingsBody saved={saved} save={save.mutateAsync} />}
       </QueryState>

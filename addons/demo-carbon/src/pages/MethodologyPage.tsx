@@ -2,11 +2,7 @@ import { Page, SectionCard } from '@oakestra/ui';
 
 export function MethodologyPage() {
   return (
-    <Page
-      width="readable"
-      title="Methodology"
-      description="How the numbers on these pages are made."
-    >
+    <Page title="Methodology" description="How the numbers on these pages are made.">
       <SectionCard title="These are estimates">
         <div className="co:space-y-3 co:text-sm">
           <p>

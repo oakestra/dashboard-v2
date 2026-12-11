@@ -3,7 +3,7 @@ import { Outlet } from 'react-router';
 
 export function SettingsLayout() {
   return (
-    <Page width="readable" title="Settings">
+    <Page title="Settings">
       <Outlet />
     </Page>
   );

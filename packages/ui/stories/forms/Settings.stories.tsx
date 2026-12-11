@@ -66,7 +66,6 @@ function SettingsExample({ readOnly = false }: { readOnly?: boolean }) {
 
   return (
     <Page
-      width="readable"
       title="Settings"
       description="How the assistant uses the cluster. Changes apply to jobs started after saving."
     >

@@ -436,14 +436,13 @@ defaultSort })` keeps search, filters, sort and page in search params and return
   `className`, `headerClassName` also exist).
 - **Page scaffold** (root): `Page` is the root of every route component. It owns the header
   (`title`, `description`, `meta`, `actions`, `tabs`), the one vertical rhythm and the width:
-  `default` (`max-w-page`, 76rem), `readable` (48rem, prose and settings) and `form` (a single
-  form), both left-aligned inside the default frame so the left edge never moves, and `full` (the
-  whole panel: boards, canvases, wide lists); `fill` makes the last child take the remaining
-  viewport height. `title={undefined}` with `pending` shows a placeholder, `fallbackTitle` names a
-  title that is markup or missing. `Page` also names the browser tab (`useDocumentTitle`). The shell's
-  `AppLayout` therefore sets no width: its `#page-content` column holds anything that is not a
-  `[data-slot=page]` (an older addon's page, the issues notice) to `max-w-page`, and a `Page` caps
-  itself. Inside: `PageSection` (titled, unframed) and `Subsection` (one heading level lower, via
+  `full` (the default, the whole panel), `readable` (48rem, long prose only) and `form` (42rem, a
+  single create or edit form), both left-aligned so the left edge never moves; `fill` makes the
+  last child take the remaining viewport height. `title={undefined}` with `pending` shows a
+  placeholder, `fallbackTitle` names a title that is markup or missing. `Page` also names the
+  browser tab (`useDocumentTitle`). The shell's `AppLayout` therefore sets no width: its
+  `#page-content` column spans the panel, and a `Page` with `readable` or `form` narrows itself.
+  Inside: `PageSection` (titled, unframed) and `Subsection` (one heading level lower, via
   `HeadingLevelProvider`), `SectionCard`/`WidgetFrame`/`ChartCard` (framed), layout primitives
   `Stack`, `Inline` and `CardGrid` (gap tokens, no raw `gap-*` per page). `QueryState` (below the
   header, not around the page) renders loading, error, 403 and not-found for `query` or `queries`
@@ -865,8 +864,8 @@ components"). `DataTable` stays public for addons, the dashboard's own pages do 
 The page scrolls inside the panel, where neither the browser nor react-router manage it:
 `usePageScroll` (`app/layouts`) opens a new path at the top and restores the offset on back. It
 ignores search params, which hold page state. Widths and gutters are variables of `styles.css`
-(`--oak-page-max` 76rem, `--oak-readable-max`, `--oak-form-max`, `--oak-gutter-x/y`,
-`--oak-header-height`), mapped to `max-w-page/readable/form` and `h-app-header` in `theme.css`:
+(`--oak-readable-max`, `--oak-form-max`, `--oak-gutter-x/y`, `--oak-header-height`), mapped to
+`max-w-readable/form` and `h-app-header` in `theme.css`:
 use `Page width`, not a `max-w-*` of your own, and the variables for anything that must reach the
 panel edge or stick below the header.
 

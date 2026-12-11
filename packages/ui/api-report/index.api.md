@@ -1086,7 +1086,7 @@ export interface PageSkeletonProps extends React_2.ComponentProps<'div'> {
 }
 
 // @public
-export type PageWidth = 'default' | 'full' | 'readable' | 'form';
+export type PageWidth = 'full' | 'readable' | 'form';
 
 // @public (undocumented)
 export function Pagination(input: React_2.ComponentProps<'nav'>): React_2.JSX.Element;

@@ -7,11 +7,10 @@ import { PageHeader } from './page-header';
 import { Skeleton } from './skeleton';
 
 /**
- * `default` is the shared page width. `readable` is for prose and settings, `form` for a single
- * form; both stay left-aligned inside the default frame so the left edge never moves between
- * pages. `full` uses the whole panel (boards, canvases, wide tables).
+ * `full`, the default, uses the whole panel. `readable` narrows the column for long prose, `form`
+ * for a single form; both stay left-aligned, so the left edge never moves between pages.
  */
-type PageWidth = 'default' | 'full' | 'readable' | 'form';
+type PageWidth = 'full' | 'readable' | 'form';
 
 interface PageProps extends Omit<React.ComponentProps<'div'>, 'title'> {
   /** `undefined` while the data that names the page is loading. */
@@ -53,7 +52,7 @@ function Page({
   actions,
   tabs,
   pending = false,
-  width = 'default',
+  width = 'full',
   fill = false,
   className,
   children,
@@ -77,8 +76,7 @@ function Page({
       data-page-width={width}
       data-page-fill={fill ? '' : undefined}
       className={cn(
-        'mx-auto flex w-full min-w-0 flex-col',
-        width !== 'full' && 'max-w-page',
+        'flex w-full min-w-0 flex-col',
         // Below md the window scrolls, so the remaining height has to be computed.
         fill &&
           'min-h-0 flex-1 max-md:h-[calc(100svh-var(--oak-header-height)-2*var(--oak-gutter-y))] max-md:min-h-[32rem]',

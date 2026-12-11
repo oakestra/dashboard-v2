@@ -38,7 +38,7 @@ Every page starts with `Page`. See [The page frame](design.md#the-page-frame) an
 [Loading, errors and missing things](design.md#loading-errors-and-missing-things).
 
 - `Page`: the root of a route component. It draws the header, keeps the spacing between sections,
-  limits the width (`default`, `readable`, `form` or `full`) and names the browser tab.
+  sets the width (`full` by default, `readable` or `form`) and names the browser tab.
 - `PageHeader`: the header on its own, for a layout that owns the header of several pages. `Page`
   already contains one.
 - `MetaList`: short facts on one wrapping line, separated by a middle dot, such as "4 services ·

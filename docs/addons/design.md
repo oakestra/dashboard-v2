@@ -52,8 +52,8 @@ What each prop is for:
 - `actions` are the header buttons and menus. The primary action is the only `Button` with the
   default variant.
 - `tabs` is a `TabNav` for pages that share one header (see below).
-- `width` is `default`, `readable` (prose and settings), `form` (one form) or `full` (boards and
-  wide canvases). All but `full` stay left-aligned, so the left edge does not move between pages.
+- `width` is `full` (the default, the whole panel), `readable` (long prose) or `form` (one create
+  or edit form). The narrower two stay left-aligned, so the left edge does not move between pages.
 - `fill` makes the page take the height left in the viewport and gives its last child that
   height, for chat or canvas pages that scroll inside themselves.
 - `pending` and `fallbackTitle` are for detail pages, see

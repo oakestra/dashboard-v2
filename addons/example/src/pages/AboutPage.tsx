@@ -8,7 +8,6 @@ export function AboutPage() {
       title={<span data-testid="example-about">About the example addon</span>}
       fallbackTitle="About the example addon"
       description="A second page, reached through a nested item under the addon's sidebar entry."
-      width="readable"
     >
       <SectionCard title="Addon">
         <FactList>
