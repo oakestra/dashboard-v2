@@ -3,12 +3,14 @@ import { useState } from 'react';
 
 import {
   FormGrid,
+  FormGridItem,
   FormLayout,
   FormSection,
   Input,
   OneTimeSecret,
   Page,
   SaveBar,
+  SectionOutline,
   Select,
   SelectContent,
   SelectItem,
@@ -284,3 +286,56 @@ export const NewSecret: Story = {
     </div>
   ),
 };
+
+function GridExample() {
+  return (
+    <div className="max-w-form">
+      <FormSection id="limits" title="Limits per job" layout="stack">
+        <FormGrid>
+          <SettingRow label="Timeout (minutes)" control="below">
+            <Input type="number" defaultValue="30" />
+          </SettingRow>
+          <SettingRow label="Steps" control="below">
+            <Input type="number" defaultValue="40" />
+          </SettingRow>
+          <FormGridItem span="full">
+            <SettingRow
+              label="Notes"
+              description="Shown to other admins. This row spans both columns."
+              control="below"
+            >
+              <Textarea />
+            </SettingRow>
+          </FormGridItem>
+        </FormGrid>
+      </FormSection>
+    </div>
+  );
+}
+
+/** `FormGridItem span="full"` gives a field the whole row of a `FormGrid`. */
+export const GridSpan: Story = { render: () => <GridExample /> };
+
+function OutlineExample() {
+  return (
+    <FormLayout outline={false}>
+      <SectionOutline minSections={2} />
+      <FormSection id="capacity" title="Capacity">
+        <SettingRow label="Jobs at the same time" controlWidth="sm">
+          <Input type="number" defaultValue="2" />
+        </SettingRow>
+      </FormSection>
+      <FormSection id="polling" title="Polling">
+        <SettingRow label="Poll interval" description="Seconds." controlWidth="sm">
+          <Input type="number" defaultValue="300" />
+        </SettingRow>
+      </FormSection>
+    </FormLayout>
+  );
+}
+
+/**
+ * `FormLayout` shows the outline by itself from three sections on. Placed by hand, here with
+ * `outline={false}` and a lower `minSections`, it links to the sections of the layout around it.
+ */
+export const Outline: Story = { render: () => <OutlineExample /> };

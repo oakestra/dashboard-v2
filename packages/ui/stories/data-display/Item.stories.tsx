@@ -7,7 +7,9 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
+  ItemFooter,
   ItemGroup,
+  ItemHeader,
   ItemMedia,
   ItemSeparator,
   ItemTitle,
@@ -78,5 +80,28 @@ export const AsLinksInAGroup: Story = {
         </div>
       ))}
     </ItemGroup>
+  ),
+};
+
+export const WithHeaderAndFooter: Story = {
+  render: (args) => (
+    <Item variant="outline" {...args}>
+      <ItemHeader>
+        <ItemTitle>ingest-pipeline</ItemTitle>
+        <StatusBadge tone="warning">Degraded</StatusBadge>
+      </ItemHeader>
+      <ItemContent>
+        <ItemDescription>Collects sensor readings and forwards them to storage.</ItemDescription>
+      </ItemContent>
+      <ItemFooter>
+        <MetaList size="xs">
+          <span>3 services</span>
+          <span>Updated 2 h ago</span>
+        </MetaList>
+        <Button size="sm" variant="outline">
+          Open
+        </Button>
+      </ItemFooter>
+    </Item>
   ),
 };

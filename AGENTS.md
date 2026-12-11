@@ -940,6 +940,9 @@ Rules: a docs page renders all stories of a file at once, so use `useId()` inste
 tag stories that render an open modal with `tags: ['!autodocs']`. Keep docs previews inline:
 `docs.story.inline: false` iframes do not get the theme global (the sidebar story contains its
 position-fixed layout with a `transform` frame instead). CI builds it after `pnpm build`.
+`src/stories-coverage.test.ts` fails when a story does not import a runtime export of an entry from
+that entry (hooks, helpers, sub-parts and host plumbing are listed in its `NO_STORY` with a reason);
+it shares the export reader `src/entry-exports.ts` with `components-docs.test.ts`.
 
 ## Import boundaries
 

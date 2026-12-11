@@ -4,11 +4,16 @@ import { z } from 'zod';
 
 import { Button, FormGrid, FormSection, Page } from '../../src';
 import {
+  CheckboxField,
   CheckboxGroupField,
   ChoiceField,
+  Form,
   FormDialog,
+  FormSaveBar,
+  FormServerAlert,
   ListField,
   NumberField,
+  PasswordField,
   PresetField,
   SecretField,
   SegmentedField,
@@ -233,3 +238,40 @@ function PoolDialog() {
 
 /** A dialog that is a form. With edits in it, Escape and a click outside do not close it. */
 export const InDialog: Story = { render: () => <PoolDialog /> };
+
+const accountSchema = z
+  .object({
+    username: z.string().min(1, 'Enter a username.'),
+    password: z.string().min(8, 'At least 8 characters.'),
+    terms: z.boolean().refine((accepted) => accepted, 'Accept the terms to continue.'),
+  })
+  .strict();
+
+function AccountForm() {
+  const form = useSchemaForm({
+    schema: accountSchema,
+    defaultValues: { username: '', password: '', terms: false },
+    onSubmit: async () => {
+      await wait(600);
+      throw new Error('The username is taken.');
+    },
+  });
+  return (
+    <Page width="form" title="Create account">
+      <Form form={form} guard={false} className="flex flex-col gap-5">
+        <FormServerAlert title="Could not create the account" />
+        <TextField name="username" label="Username" />
+        <PasswordField name="password" label="Password" />
+        <CheckboxField name="terms" label="I accept the terms of use" />
+        <FormSaveBar mode="create" submitLabel="Create account" pendingLabel="Creating..." />
+      </Form>
+    </Page>
+  );
+}
+
+/**
+ * A page form without sections: `Form`, bound fields (`PasswordField` for the user's own password,
+ * `CheckboxField`), `FormServerAlert` for a failure that belongs to no field and `FormSaveBar` in
+ * `create` mode. Submit it empty for field errors, filled in to see the server error.
+ */
+export const CreateForm: Story = { render: () => <AccountForm /> };
