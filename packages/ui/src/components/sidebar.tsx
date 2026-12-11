@@ -185,6 +185,8 @@ function Sidebar({
             } as React.CSSProperties
           }
           side={side}
+          // The navigation is part of the app frame, so it stays on the viewport edge.
+          variant="flush"
         >
           <SheetHeader className="sr-only">
             <SheetTitle>Sidebar</SheetTitle>

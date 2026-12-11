@@ -467,7 +467,12 @@ defaultSort })` keeps search, filters, sort and page in search params and return
   token, masked, not offered to password managers), `PasswordInput` (the user's own),
   `StoredSecretInput` (write-only, "replace" or "remove" instead of an empty field) and
   `OneTimeSecret` (shown once, with copy). Dialogs: `Dialog`/`Sheet` take `size` (`sm` to `xl`),
-  `DialogBody` is the scrolling part.
+  `DialogBody` and `SheetBody` are the scrolling parts. A sheet floats (a 0.5rem margin, the
+  dialog's radius; `variant="flush"` only for the mobile sidebar) and is only for a quick look at
+  a row without a page of its own, with the open item in a search param and no overlay opened from
+  it except a `ConfirmDialog`; a record with sections, a log or live state is a route, a canvas
+  selection an `InspectorPanel`
+  (`docs/addons/design.md`, "Opening one item").
 - **Class recipes** (`lib/recipes.ts`, root exports): `focusRingClassName` and
   `focusRingInsetClassName` (the one focus ring of everything that is not a bordered input; inset
   inside a parent that clips), `rowHoverClassName` (the one hover tint of clickable rows and
@@ -834,7 +839,7 @@ to spot: use neutrals for content, `primary` only for interactive elements, and 
 tinted icon boxes, gradients or uppercase eyebrow labels. Cards and panels get a hairline and at most
 `shadow-xs`. Related `StatCard`s go in a `StatGroup`. Radius follows hierarchy: tags `rounded-sm`,
 controls and tooltips `rounded-md`, panels and floating surfaces (menus, popovers, hover cards)
-`rounded-lg`, dialogs `rounded-xl`. Elevation follows the layer: panels `shadow-xs`, floating
+`rounded-lg`, dialogs and sheets `rounded-xl`. Elevation follows the layer: panels `shadow-xs`, floating
 surfaces `shadow-md`, dialogs and sheets `shadow-lg`, all overlays on `bg-popover`. `font-mono` is
 for real identifiers and machine values only.
 

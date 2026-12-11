@@ -90,6 +90,7 @@ export { RadioGroup, RadioGroupItem } from './components/radio-group';
 export { Separator } from './components/separator';
 export {
   Sheet,
+  SheetBody,
   SheetClose,
   SheetContent,
   SheetDescription,
@@ -99,6 +100,7 @@ export {
   SheetTrigger,
   type SheetContentProps,
   type SheetSize,
+  type SheetVariant,
 } from './components/sheet';
 export {
   Sidebar,

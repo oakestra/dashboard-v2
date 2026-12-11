@@ -1420,6 +1420,9 @@ export interface SettingRowProps extends Omit<React_2.ComponentProps<'div'>, 'ch
 // @public (undocumented)
 export function Sheet(input: React_2.ComponentProps<typeof Dialog_2.Root>): React_2.JSX.Element;
 
+// @public
+export function SheetBody(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
+
 // @public (undocumented)
 export function SheetClose(input: React_2.ComponentProps<typeof Dialog_2.Close>): React_2.JSX.Element;
 
@@ -1431,9 +1434,11 @@ export interface SheetContentProps extends React_2.ComponentProps<typeof Dialog_
     // (undocumented)
     showCloseButton?: boolean;
     // (undocumented)
-    side?: 'top' | 'right' | 'bottom' | 'left';
+    side?: SheetSide;
     // (undocumented)
     size?: SheetSize;
+    // (undocumented)
+    variant?: SheetVariant;
 }
 
 // @public (undocumented)
@@ -1445,6 +1450,9 @@ export function SheetFooter(input: React_2.ComponentProps<'div'>): React_2.JSX.E
 // @public (undocumented)
 export function SheetHeader(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
+// @public (undocumented)
+type SheetSide = 'top' | 'right' | 'bottom' | 'left';
+
 // @public
 export type SheetSize = 'sm' | 'md' | 'lg' | 'xl';
 
@@ -1453,6 +1461,9 @@ export function SheetTitle(input: React_2.ComponentProps<typeof Dialog_2.Title>)
 
 // @public (undocumented)
 export function SheetTrigger(input: React_2.ComponentProps<typeof Dialog_2.Trigger>): React_2.JSX.Element;
+
+// @public
+export type SheetVariant = 'floating' | 'flush';
 
 // @public (undocumented)
 export function Sidebar(input: SidebarProps): React_2.JSX.Element;

@@ -299,6 +299,79 @@ Things to know:
 Use `EmptyState` on its own wherever a section has nothing to show. It always says what will
 appear and how to add the first one.
 
+### Opening one item
+
+There are three ways to show the details of one thing. Which one depends on what the thing is:
+
+| Use              | When                                                                                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| A page           | The default. Anything people come back to, share a link to or watch while it changes; anything with sections of its own, a log or a form. |
+| A `Sheet`        | A quick look at a row that has no page of its own: a few facts and at most two actions, read and closed again without leaving the list.   |
+| `InspectorPanel` | The selection inside a canvas (a `FlowGraph`, a map), where the surroundings must stay visible and usable. It does not block the page.    |
+
+A page is a route (`path: ':runId'` below the list's route) with a crumb, a `Page` and a
+`QueryState` with `notFound`, so the link works for someone who was never on the list. The list's
+main link opens it; Back returns to the list where it was scrolled.
+
+A sheet is modal: the list behind it is dimmed and cannot be used. That suits a glance, but not a
+record somebody works in. If you use one:
+
+- Keep the open item in a search param (`useSearchParam('run')`), so the link can be shared, Back
+  closes the sheet and a reload keeps it.
+- Put the content in `SheetBody`, the part that scrolls. The title stays on top and the actions in
+  `SheetFooter` stay at the bottom.
+- Never open a dialog or a second sheet from it. The exception is the `ConfirmDialog` of a
+  destructive action.
+- When the content gets sections with headings, needs more width than `size="lg"`, or shows
+  something that is still running, make it a page.
+
+```tsx
+import { useSearchParam } from '@oakestra/dashboard-sdk';
+import {
+  Button,
+  Fact,
+  FactList,
+  RelativeTime,
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@oakestra/ui';
+
+function WorkerSheet({ workers }: { workers: Worker[] }) {
+  const [openId, setOpenId] = useSearchParam('worker', '');
+  const worker = workers.find((w) => w.id === openId);
+  return (
+    <Sheet open={worker !== undefined} onOpenChange={(open) => !open && setOpenId('')}>
+      <SheetContent size="md">
+        {worker ? (
+          <>
+            <SheetHeader>
+              <SheetTitle>{worker.name}</SheetTitle>
+              <SheetDescription>Worker of pool {worker.pool}.</SheetDescription>
+            </SheetHeader>
+            <SheetBody>
+              <FactList layout="columns">
+                <Fact label="Address">{worker.address}</Fact>
+                <Fact label="Last seen">
+                  <RelativeTime value={worker.seenAt} />
+                </Fact>
+              </FactList>
+            </SheetBody>
+            <SheetFooter>
+              <Button variant="outline">Drain worker</Button>
+            </SheetFooter>
+          </>
+        ) : null}
+      </SheetContent>
+    </Sheet>
+  );
+}
+```
+
 ### Filtering by a category
 
 For a handful of exclusive filters ("All", "Running", "Failed") use `FilterChips` in the
@@ -515,7 +588,7 @@ Do:
 - Use `primary` only for interactive elements: the main button, links, a selected tab.
 - Use `warning` and `destructive` only for abnormal states: a failed run, a missing capacity.
 - Pick radius by hierarchy: tags `rounded-sm`, controls and tooltips `rounded-md`, panels and
-  floating surfaces (menus, popovers) `rounded-lg`, dialogs `rounded-xl`.
+  floating surfaces (menus, popovers) `rounded-lg`, dialogs and sheets `rounded-xl`.
 - Pick elevation by layer: a panel on the page has a hairline and `shadow-xs`, a floating surface
   `shadow-md`, a dialog or sheet `shadow-lg`. The components do this for you.
 - Keep to the type scale: the page title comes from `Page`, a section or card title is

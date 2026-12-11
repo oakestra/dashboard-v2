@@ -238,7 +238,10 @@ See [Errors](wording.md#errors) and [Buttons](wording.md#buttons) for the words.
   `DialogBody`, `DialogFooter`, `DialogClose`, `DialogOverlay`, `DialogPortal`: a window above
   the page. `size` sets its width and `DialogBody` is the part that scrolls.
 - `Sheet`, `SheetTrigger`, `SheetContent`, `SheetHeader`, `SheetTitle`, `SheetDescription`,
-  `SheetFooter`, `SheetClose`: a panel that slides in from the side, for the details of a row.
+  `SheetBody`, `SheetFooter`, `SheetClose`: a panel that slides in from the side, for a quick look
+  at a row that has no page of its own. `size` sets its width and `SheetBody` is the part that
+  scrolls; `variant="flush"` puts it on the viewport edge, for navigation that slides in. When to
+  use one, and when a page instead, is in [Opening one item](design.md#opening-one-item).
 - `AlertDialog`, `AlertDialogTrigger`, `AlertDialogContent`, `AlertDialogHeader`,
   `AlertDialogTitle`, `AlertDialogDescription`, `AlertDialogFooter`, `AlertDialogAction`,
   `AlertDialogCancel`, `AlertDialogOverlay`, `AlertDialogPortal`: the base of `ConfirmDialog`,
