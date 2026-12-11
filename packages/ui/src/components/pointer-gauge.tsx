@@ -13,6 +13,8 @@ interface PointerGaugeProps extends Omit<React.ComponentProps<'div'>, 'children'
   /** Text next to the track instead of the plain value, e.g. "42%". */
   valueLabel?: string;
   size?: 'sm' | 'md';
+  /** Fixed width of the value text (any CSS length), so stacked gauges line up. */
+  valueWidth?: React.CSSProperties['width'];
 }
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
@@ -29,6 +31,7 @@ function PointerGauge({
   label,
   valueLabel,
   size = 'md',
+  valueWidth,
   className,
   ...props
 }: PointerGaugeProps) {
@@ -70,8 +73,10 @@ function PointerGauge({
           </div>
           <span
             aria-hidden
+            style={valueWidth === undefined ? undefined : { width: valueWidth }}
             className={cn(
               'shrink-0 tabular-nums',
+              valueWidth !== undefined && 'text-right',
               abnormal ? 'font-medium text-warning' : 'text-foreground',
             )}
           >

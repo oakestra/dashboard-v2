@@ -1,4 +1,5 @@
 import {
+  createMemoryPreferenceStore,
   HostContext,
   useAddonBasePath,
   type HostContextValue,
@@ -21,6 +22,7 @@ const host: HostContextValue = {
   notify: { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn() },
   isFeatureEnabled: () => true,
   links: {},
+  preferences: createMemoryPreferenceStore(),
 };
 
 function wrapper(registry: ContributionRegistry) {
@@ -61,7 +63,7 @@ describe('<Slot>', () => {
     render(<Slot point="home.widgets" />, { wrapper: wrapper(registry) });
 
     const error = screen.getByTestId('contribution-error');
-    expect(error).toHaveTextContent('Broken widget from addon "flops" failed to render.');
+    expect(error).toHaveTextContent('Broken widget from flops failed to render.');
     expect(error).toHaveTextContent('kaputt');
     expect(error).toHaveAttribute('data-source', 'addon:flops');
     expect(screen.getByText('still here')).toBeInTheDocument();

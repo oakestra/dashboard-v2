@@ -6,7 +6,7 @@ import { SectionCard } from './section-card';
 describe('SectionCard', () => {
   it('is a region named by its heading, with the action in the header', () => {
     render(
-      <SectionCard title="Recent applications" action={<button type="button">View all</button>}>
+      <SectionCard title="Recent applications" actions={<button type="button">View all</button>}>
         content
       </SectionCard>,
     );

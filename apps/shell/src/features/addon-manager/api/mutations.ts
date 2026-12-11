@@ -63,7 +63,7 @@ export function useDisableAddon() {
     onSuccess: async (outcome, addon) => {
       if (outcome === 'disabling') notify.success(`Disabling ${addon.name}`);
       else if (outcome === 'already-disabled') {
-        notify.info(`${addon.name} was already disabled`, {
+        notify.info(`Addon ${addon.name} was already disabled`, {
           description: 'The list was out of date. Use Remove to delete it.',
         });
       } else if (outcome === 'removed') {
@@ -95,7 +95,7 @@ export function useRemoveAddon() {
       // started disabling it instead of deleting it.
       if (result.kind === 'disabling') notify.info(`${addon.name} is still shutting down`);
       else if (result.kind === 'gone') notify.info(`${addon.name} was already removed`);
-      else notify.success(`Removed ${addon.name}`);
+      else notify.success(`Addon ${addon.name} removed`);
       await queryClient.invalidateQueries({ queryKey: addonManagerKeys.installed() });
     },
   });
@@ -116,7 +116,7 @@ export function useRegisterAddon() {
         notify.success(`Submitted ${definition.name} for review`, {
           description: 'You will be notified when it is listed in the marketplace.',
         });
-      } else notify.success(`Registered ${definition.name}`);
+      } else notify.success(`Addon ${definition.name} registered`);
       await queryClient.invalidateQueries({ queryKey: addonManagerKeys.marketplace() });
     },
   });
@@ -130,7 +130,7 @@ export function useDeleteDefinition() {
     mutationFn: (definition: { id: string; name: string }) => marketplace.remove(definition.id),
     meta: { errorMessage: 'Could not delete the addon definition' },
     onSuccess: async (_result, definition) => {
-      notify.success(`Deleted ${definition.name} from the marketplace`);
+      notify.success(`Definition ${definition.name} deleted`);
       await queryClient.invalidateQueries({ queryKey: addonManagerKeys.marketplace() });
     },
   });

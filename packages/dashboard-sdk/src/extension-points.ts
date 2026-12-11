@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
 
+import type { AddonPathArgs } from './hooks';
 import type { CurrentUser, Notify, OakestraApi, Role } from './types';
 
 /**
@@ -106,9 +107,10 @@ export interface CommandAddon {
   readonly basePath: string;
   /**
    * Absolute path below the addon's base path, like `useAddonPath()`: each argument is one
-   * URI-encoded segment, so pass `'details', id`, not `'details/' + id`.
+   * URI-encoded segment, so pass `'details', id`, not `'details/' + id`, and a query string or
+   * fragment goes in a trailing `{ search, hash }`.
    */
-  readonly path: (...segments: readonly (string | number)[]) => string;
+  readonly path: (...args: AddonPathArgs) => string;
 }
 
 /**
@@ -239,6 +241,40 @@ export interface CommandSource extends ContributionBase {
 }
 
 /**
+ * What `run` of a `DetailAction` gets: everything a command gets, plus the ids of the entity whose
+ * page the menu is on (`applicationId`, ...). Like a command it runs outside the contributor's
+ * React tree, so it fetches what it needs through `queryClient` and the platform queries.
+ */
+export type DetailActionContext<C extends object> = CommandContext & Readonly<C>;
+
+/**
+ * An entry of the "More actions" menu in the header of a detail page, listed after the page's own
+ * entries. Exactly one of `path` and `run`:
+ *
+ * - `path` opens a page and follows the rules of `CommandAction.path` (addons write it relative to
+ *   their base path, `..` is rejected). It is the same for every entity; for a link that carries
+ *   the entity, use `run: (ctx) => ctx.navigate(ctx.addon!.path('reports', ctx.applicationId))`.
+ * - `run` is called with the entity in its context. It may be async; if it throws or rejects, the
+ *   shell shows the error as a notification.
+ *
+ * `destructive` only styles the entry. Nothing asks for confirmation on the contributor's behalf.
+ *
+ * ```ts
+ * 'application.detail.actions': [
+ *   { id: 'export', label: 'Export costs', icon: DownloadIcon, run: (ctx) => exportCosts(ctx) },
+ * ]
+ * ```
+ */
+export type DetailAction<C extends object> = ContributionBase & {
+  label: string;
+  icon?: ComponentType<IconProps>;
+  destructive?: boolean;
+} & (
+    | { path: string; run?: never }
+    | { run: (ctx: DetailActionContext<C>) => void | Promise<void>; path?: never }
+  );
+
+/**
  * Every place in the shell that accepts contributions, keyed by a stable id.
  *
  * Adding a key is a minor SDK release. Renaming or removing one, or changing a context type in an
@@ -254,6 +290,12 @@ export interface ExtensionPoints {
   'command.actions': CommandAction;
   /** Live searches of the same palette. See `CommandSource`. */
   'command.sources': CommandSource;
+  /** Menu entries on an application's page. See `DetailAction`. */
+  'application.detail.actions': DetailAction<ApplicationContext>;
+  /** Menu entries on a service's page. See `DetailAction`. */
+  'service.detail.actions': DetailAction<ServiceContext>;
+  /** Menu entries on a cluster's page. See `DetailAction`. */
+  'cluster.detail.actions': DetailAction<ClusterContext>;
 }
 
 export type ExtensionPointId = keyof ExtensionPoints;
@@ -266,6 +308,9 @@ export const EXTENSION_POINT_IDS = [
   'cluster.widgets',
   'command.actions',
   'command.sources',
+  'application.detail.actions',
+  'service.detail.actions',
+  'cluster.detail.actions',
 ] as const satisfies readonly ExtensionPointId[];
 
 // Compile-time guard: fails if a point is added to the interface but not to the runtime list.
@@ -277,6 +322,25 @@ void assertAllPointsListed;
 export type RenderablePointId = {
   [P in ExtensionPointId]: ExtensionPoints[P] extends { component: unknown } ? P : never;
 }[ExtensionPointId];
+
+/** Points whose contributions are data, read with `useContributions` rather than a `<Slot>`. */
+export type DataPointId = Exclude<ExtensionPointId, RenderablePointId>;
+
+/** Tab points: what `SlotTabs` hosts. */
+export type TabPointId = {
+  [P in RenderablePointId]: ExtensionPoints[P] extends { label: string } ? P : never;
+}[RenderablePointId];
+
+/**
+ * Menu entry points of detail pages, see `DetailAction`. Listed by hand: a `CommandAction` is
+ * structurally a `DetailAction` too, so a derived union would include `command.actions`.
+ */
+export type DetailActionPointId =
+  'application.detail.actions' | 'service.detail.actions' | 'cluster.detail.actions';
+
+/** The entity a `DetailAction` of point `P` acts on, as the page passes it. */
+export type DetailActionTarget<P extends DetailActionPointId> =
+  ExtensionPoints[P] extends DetailAction<infer C> ? C : never;
 
 /** Props a slot passes to each contributed component. */
 export type SlotContext<P extends RenderablePointId> =

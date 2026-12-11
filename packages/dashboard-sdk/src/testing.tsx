@@ -24,17 +24,38 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import {
   AddonContext,
   HostContext,
+  ContributionHostContext,
   SlotRendererContext,
+  type ContributionHost,
+  type ContributionSnapshot,
   type AddonContextValue,
   type HostContextValue,
   type HostLinks,
 } from './context';
 import type { CommandContext, Contributions, RenderablePointId } from './extension-points';
+import type { FakeBackend } from './fake-backend';
+import { createQueryCaches } from './host';
 import { buildAddonPath } from './hooks';
 import { hasAnyRole } from './permissions';
+import { createMemoryPreferenceStore, type PreferenceStore } from './preferences';
 import type { SlotProps, SlotSource } from './slot';
 import type { CurrentUser, Notify, NotifyOptions, OakestraApi } from './types';
 import { SDK_VERSION } from './version';
+
+export {
+  createFakeBackend,
+  deferred,
+  json,
+  type Deferred,
+  type FakeBackend,
+  type FakeBackendOptions,
+  type FakeCall,
+  type FakeMethod,
+  type FakeRequest,
+  type FakeRouteHandler,
+  type FakeRouteKey,
+  type FakeRoutes,
+} from './fake-backend';
 
 /** Endpoint groups of the API facade, each with only the functions a test needs. */
 export type MockApiImplementation = {
@@ -171,11 +192,17 @@ export interface TestHostOptions {
   /** What useHostLinks() returns. Defaults to no links. */
   links?: HostLinks;
   /**
-   * Stands in for the shell's addon backend fetch behind useAddonApi(). It receives the final
-   * `Request` (absolute URL on the test origin), so a test asserts on `request.url`. Without it
-   * the hook's `fetch` throws, like an unmocked API endpoint.
+   * The store behind usePreference(). Defaults to an empty in-memory one per host, so tests never
+   * see each other's preferences; pass `createMemoryPreferenceStore({...})` to start with some.
    */
-  addonFetch?: (request: Request) => Promise<Response>;
+  preferences?: PreferenceStore;
+  /**
+   * The addon's own backend, behind useAddonClient() and useAddonApi(): usually
+   * `createFakeBackend({ 'GET /pools': () => json([...]) })`. A plain function stands in for the
+   * shell's host function itself and receives the final `Request` (absolute URL on the test
+   * origin). Without it every request rejects with a hint, like an unmocked API endpoint.
+   */
+  backend?: FakeBackend | ((request: Request) => Promise<Response>);
 }
 
 export interface TestHost {
@@ -211,18 +238,11 @@ export function createTestHost(options: TestHostOptions = {}): TestHost {
       sdkVersion: SDK_VERSION,
       user,
       api,
-      addonBackendFetch:
-        options.addonFetch ??
-        ((request) => {
-          // Not missing(): its hint is shaped for api endpoints and would read `api: { : ... }`.
-          throw new Error(
-            `useAddonApi().fetch(${request.url}) was called, but this test did not mock it. ` +
-              'Pass addonFetch: async (request) => new Response(...) to the test host.',
-          );
-        }),
+      addonBackendFetch: backendFetch(options.backend),
       notify,
       isFeatureEnabled: (id) => features?.includes(id) ?? true,
       links: options.links ?? {},
+      preferences: options.preferences ?? createMemoryPreferenceStore(),
     },
     addon,
     user,
@@ -235,15 +255,44 @@ export function createTestHost(options: TestHostOptions = {}): TestHost {
   };
 }
 
+function backendFetch(
+  backend: TestHostOptions['backend'],
+): (request: Request) => Promise<Response> {
+  if (typeof backend === 'function') return backend;
+  if (backend) return backend.fetch;
+  return (request) => {
+    const path = new URL(request.url).pathname.replace(/^\/addon-assets\/[^/]+\/api/, '');
+    // Not missing(): its hint is shaped for api endpoints and would read `api: { : ... }`.
+    return Promise.reject(
+      new Error(
+        `The addon backend got ${request.method} ${path}, but this test has none. Pass ` +
+          `backend: createFakeBackend({ '${request.method} ${path}': () => json(...) }) to the test host.`,
+      ),
+    );
+  };
+}
+
 export interface TestHostProviderProps {
   testHost: TestHost;
-  /** Defaults to a fresh client with retries off, so a failing query surfaces at once. */
+  /**
+   * Defaults to a fresh client with retries off and the shell's toast policy reporting to
+   * `testHost.notify`.
+   */
   queryClient?: QueryClient;
   children: ReactNode;
 }
 
-export function createTestQueryClient(): QueryClient {
-  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+/**
+ * A `QueryClient` with retries off, so a failing query surfaces at once. With `notify` it toasts
+ * failures exactly like the shell's client (`createQueryCaches`): a failed mutation once unless
+ * `meta.silent`, a failed refetch while data is shown. A component that toasts in `onError` as
+ * well then shows two calls in `notify.calls`, as it would show two toasts in the shell.
+ */
+export function createTestQueryClient(notify?: Notify): QueryClient {
+  return new QueryClient({
+    ...(notify ? createQueryCaches(notify) : {}),
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
 }
 
 // The router is created once, so the current children travel through context: the route element
@@ -298,9 +347,54 @@ function createTestSlotRenderer(testHost: TestHost): ComponentType<SlotProps<Ren
 }
 type AnyRender = (item: object, content: ReactNode, source: SlotSource) => ReactNode;
 
+type AnyContribution = Partial<Omit<AnySlotItem, 'id'>> & { id: string };
+
+/**
+ * The same `contributions` as the slot renderer serves, for `useContributions`, `SlotTabs` and the
+ * detail action hooks. Nothing loads later in a test, so the snapshot never changes.
+ */
+function createTestContributionHost(testHost: TestHost): ContributionHost {
+  const source: SlotSource = {
+    kind: 'addon',
+    id: testHost.addon.addonId,
+    label: testHost.addon.addonId,
+    ...testHost.contributionSource,
+  };
+  const snapshot: ContributionSnapshot = {
+    loading: false,
+    select: (point, user, context) =>
+      (
+        (testHost.contributions as Record<string, readonly AnyContribution[] | undefined>)[point] ??
+        []
+      )
+        .map((item, index) => ({ item, index }))
+        .filter(
+          ({ item }) =>
+            hasAnyRole(user, item.roles) && (item.visible?.(context ?? {}, user) ?? true),
+        )
+        .sort(
+          (a, b) => (a.item.order ?? Infinity) - (b.item.order ?? Infinity) || a.index - b.index,
+        )
+        .map(({ item }) => ({
+          item: item as never,
+          source,
+          key: `${source.id}:${item.id}`,
+          addon: testHost.addon,
+        })),
+  };
+  return {
+    subscribe: () => () => undefined,
+    getSnapshot: () => snapshot,
+    Contribution: ({ entry, context }) => {
+      const Component = (entry.item as unknown as AnySlotItem).component;
+      return <Component {...context} />;
+    },
+  };
+}
+
 export function TestHostProvider({ testHost, queryClient, children }: TestHostProviderProps) {
   // Created lazily and kept for the provider's lifetime; a new client per render would drop the cache.
-  const [fallbackClient] = useState(createTestQueryClient);
+  const [fallbackClient] = useState(() => createTestQueryClient(testHost.notify));
   // A data router (like the shell's) so useMatches, useNavigation, useBlocker and useFetcher work.
   // Route and path are read on the first render only; a new router per render would reset the URL.
   const [router] = useState(() =>
@@ -309,14 +403,17 @@ export function TestHostProvider({ testHost, queryClient, children }: TestHostPr
     }),
   );
   const slotRenderer = useMemo(() => createTestSlotRenderer(testHost), [testHost]);
+  const contributionHost = useMemo(() => createTestContributionHost(testHost), [testHost]);
   return (
     <QueryClientProvider client={queryClient ?? fallbackClient}>
       <HostContext.Provider value={testHost.host}>
         <AddonContext.Provider value={testHost.addon}>
           <SlotRendererContext.Provider value={slotRenderer}>
-            <TestChildrenContext.Provider value={children}>
-              <RouterProvider router={router} />
-            </TestChildrenContext.Provider>
+            <ContributionHostContext.Provider value={contributionHost}>
+              <TestChildrenContext.Provider value={children}>
+                <RouterProvider router={router} />
+              </TestChildrenContext.Provider>
+            </ContributionHostContext.Provider>
           </SlotRendererContext.Provider>
         </AddonContext.Provider>
       </HostContext.Provider>
@@ -327,7 +424,7 @@ export function TestHostProvider({ testHost, queryClient, children }: TestHostPr
 export interface CommandContextOptions extends Pick<TestHostOptions, 'api' | 'addon' | 'features'> {
   /** Defaults to a user without roles. There is no logged-out case: the palette needs a login. */
   user?: Partial<CurrentUser> & { username: string };
-  /** Defaults to a fresh client with retries off. */
+  /** Defaults to a fresh client with retries off and the shell's toast policy. */
   queryClient?: QueryClient;
 }
 
@@ -358,7 +455,7 @@ export function createCommandContext(options: CommandContextOptions = {}): TestC
     notify: testHost.notify,
     // createTestHost only returns null for an explicit `user: null`, which the options rule out.
     user: testHost.user as CurrentUser,
-    queryClient: options.queryClient ?? createTestQueryClient(),
+    queryClient: options.queryClient ?? createTestQueryClient(testHost.notify),
     isFeatureEnabled: testHost.host.isFeatureEnabled,
     addon: {
       addonId,
@@ -381,13 +478,17 @@ export interface RenderInHostOptions extends TestHostOptions {
 export type RenderInHostResult = RenderResult &
   Pick<TestHost, 'user' | 'api' | 'notify' | 'host' | 'addon'> & { queryClient: QueryClient };
 
-/** Renders `ui` inside everything the shell provides to an addon contribution. */
+/**
+ * Renders `ui` inside everything the shell provides to an addon contribution. Its query client
+ * applies the shell's toast policy and reports to the returned `notify`.
+ */
 export function renderInHost(
   ui: ReactElement,
   options: RenderInHostOptions = {},
 ): RenderInHostResult {
-  const { queryClient = createTestQueryClient(), renderOptions, ...hostOptions } = options;
+  const { queryClient: ownClient, renderOptions, ...hostOptions } = options;
   const testHost = createTestHost(hostOptions);
+  const queryClient = ownClient ?? createTestQueryClient(testHost.notify);
   const result = render(ui, {
     ...renderOptions,
     wrapper: ({ children }) => (

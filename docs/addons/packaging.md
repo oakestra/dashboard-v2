@@ -6,6 +6,7 @@ Contents:
 
 - [Build configuration](#build-configuration)
 - [Styling](#styling)
+- [Linting](#linting)
 - [The container](#the-container)
 - [The marketplace definition and `/ui-addons`](#the-marketplace-definition-and-ui-addons)
 - [Testing the production build locally](#testing-the-production-build-locally)
@@ -43,7 +44,7 @@ The options:
 | `name`   | required            | The addon name: Module Federation container name (the shell loads `<name>/addon`), the name in `/ui-addons` and the container suffix `addonui-<name>`. Lowercase letters, digits and `-`. |
 | `prefix` | required            | Your Tailwind prefix, the same as `prefix(...)` in `addon.css`. Lowercase letters only. See [styling](#styling).                                                                          |
 | `entry`  | `'./src/index.tsx'` | The module the shell loads. Its default export must be your `defineAddon({...})`.                                                                                                         |
-| `port`   | `5174`              | Port of the dev server and of `vite preview`. Give every addon its own.                                                                                                                   |
+| `port`   | derived from `name` | Port of the dev server and of `vite preview`. Without it a stable hash of the name picks one from 5200 to 5999 (`defaultAddonPort(name)`); set it when something else names the port.     |
 
 Invalid values fail when Vite loads the config, with a message that names the option.
 
@@ -81,9 +82,15 @@ The plugin also does two checks for you:
   ```
 
   For the types, `tsconfig.json` lists `"@oakestra/dashboard-sdk/vite/client"` in
-  `compilerOptions.types`. Tests that import it need the plugin as well: the example's
-  `vitest.config.ts` extends `vite.config.ts` (Module Federation switches itself off under
-  Vitest).
+  `compilerOptions.types`. Tests get it from the same plugin, see below.
+
+- **Test defaults.** Vitest reads `vite.config.ts` when there is no `vitest.config.ts`, and the
+  plugin fills in `test.environment: 'jsdom'`, `test.css: false` (the Tailwind entry is not
+  processed) and `test.setupFiles: ['@oakestra/dashboard-sdk/testing/setup']` (jest-dom matchers,
+  cleanup after each test, the jsdom gaps). Module Federation switches itself off under Vitest. A
+  `test` block in your own config wins key by key; a `setupFiles` of your own replaces the SDK's, so
+  list `'@oakestra/dashboard-sdk/testing/setup'` there as well to keep it. The setup needs
+  `jsdom` and `@testing-library/jest-dom` as dev dependencies.
 
 `vite`, `@module-federation/vite` and `@tailwindcss/vite` are dev dependencies of the addon. The
 first two are optional peer dependencies of the SDK, needed only for `@oakestra/dashboard-sdk/vite`.
@@ -123,11 +130,10 @@ with an error instead of quietly running a second React.
 
 ## Styling
 
-Addons use Tailwind CSS v4 and the dashboard's design tokens. This is
-`addons/example/src/addon.css`:
+Addons use Tailwind CSS v4 and the dashboard's design tokens. A new addon's `src/addon.css`:
 
 ```css
-@import 'tailwindcss/theme.css' layer(theme) prefix(ex);
+@import '@oakestra/ui/addon-theme.css' layer(theme) prefix(ex);
 @import 'tailwindcss/utilities.css' layer(utilities);
 @import '@oakestra/ui/theme.css';
 
@@ -136,12 +142,38 @@ Addons use Tailwind CSS v4 and the dashboard's design tokens. This is
 
 Line by line:
 
-| Line                        | Why                                                                                                                                                                                                       |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tailwindcss/theme.css`     | Tailwind's default theme (spacing, colors such as `fuchsia-600`), so utilities resolve. `prefix(ex)` puts your addon's prefix on every class, see below.                                                  |
-| `tailwindcss/utilities.css` | Generates the utility classes your files use.                                                                                                                                                             |
-| `@oakestra/ui/theme.css`    | Maps the dashboard tokens (`bg-primary`, `text-muted-foreground`, `border`, chart colors, ...) to the shell's CSS variables, and defines the `dark:` variant. It contains no values; the shell owns them. |
-| `@source './'`              | Tells Tailwind to scan the folder of `addon.css` (your `src/`) for class names.                                                                                                                           |
+| Line                           | Why                                                                                                                                                                                                       |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@oakestra/ui/addon-theme.css` | Tailwind's default theme without what the dashboard does not use, so utilities resolve. `prefix(ex)` puts your addon's prefix on every class, see below.                                                  |
+| `tailwindcss/utilities.css`    | Generates the utility classes your files use.                                                                                                                                                             |
+| `@oakestra/ui/theme.css`       | Maps the dashboard tokens (`bg-primary`, `text-muted-foreground`, `border`, chart colors, ...) to the shell's CSS variables, and defines the `dark:` variant. It contains no values; the shell owns them. |
+| `@source './'`                 | Tells Tailwind to scan the folder of `addon.css` (your `src/`) for class names.                                                                                                                           |
+
+`@oakestra/ui/addon-theme.css` has Tailwind's spacing, breakpoints, container sizes, radii, font
+weights, tracking, leading, animations and the text sizes `xs` to `2xl`. It leaves out Tailwind's
+colour palette (`red-500`, `slate-100`, also `black` and `white`), the shadows above `xs`
+(`shadow-sm` and up, the same for `drop-shadow`, `inset-shadow` and `text-shadow`) and the text
+sizes from `3xl` up. A class such as `ex:bg-red-500` or `ex:shadow-lg` then generates no CSS, and
+the build reports it (`unused-class`, plus the rule that explains it, such as `default-palette`).
+Colours come from the tokens of `@oakestra/ui/theme.css`; a page title or a big number comes
+from `Page` and `StatCard`.
+
+If you really need a colour of your own, define it in `addon.css` after the imports, and it is
+available like a palette colour (and prefixed like everything else). `addons/example` does this
+for the banner the end-to-end tests look for, a colour the shell never uses:
+
+```css
+@theme {
+  --color-fuchsia-600: oklch(59.1% 0.293 322.896);
+}
+```
+
+It ignores the dark theme, so prefer a token. The class that uses it still needs an
+`// oakestra-style-ignore default-palette` comment when its name is one of Tailwind's palette
+names, as in the example.
+
+An addon created before `addon-theme.css` imports `tailwindcss/theme.css` in the first line. It
+keeps working; switch the line to get the restricted theme.
 
 Rules:
 
@@ -180,6 +212,41 @@ Rules:
   whole dashboard, so keep it rare and use `@utility` for your own classes.
 - Classes used inside `@oakestra/ui` components are generated by the shell, not by your build.
 - If you keep class names outside `src/`, add another `@source` line for them.
+
+## Linting
+
+`@oakestra/eslint-config` has an ESLint 9 flat config for addons. The dashboard lints its own
+`addons/*` with the same function, so an addon that passes it follows the same rules as the
+dashboard's. Install it with ESLint (`pnpm add -D @oakestra/eslint-config eslint`) and add
+`eslint.config.js`:
+
+```js
+import { addon } from '@oakestra/eslint-config/addon';
+
+export default addon({ prefix: 'ex', tsconfigRootDir: import.meta.dirname });
+```
+
+`prefix` is the one of `oakestraAddon()`; `tsconfigRootDir` is the folder of the `tsconfig.json`
+that covers `src/`, for type-aware rules. `pnpm create:addon --dir` writes this file and a `lint`
+script. To add rules of your own, spread the result into your config array and add objects after
+it.
+
+What it checks:
+
+| Rules                                                                                                                             | Level | What                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| typescript-eslint `recommendedTypeChecked`, `react-hooks`, `jsx-a11y` recommended                                                 | error | The usual mistakes, hook rules and accessibility.                                                                                                                                                                                                                     |
+| `@typescript-eslint/no-restricted-imports`                                                                                        | error | [What an addon may import](reference.md#what-an-addon-may-import): the SDK (not `/host`, `/federation` or `/style-check`), `@oakestra/ui` and its subpaths, `@oakestra/api` without its client factories, `/testing` in tests only, `/vite` in `vite.config.ts` only. |
+| `oakestra/no-raw-fetch`                                                                                                           | warn  | `fetch()` and `XMLHttpRequest`. Use `useAddonClient()` for your backend or `useOakestraApi()` for the system-manager: they send the user's token.                                                                                                                     |
+| `oakestra/no-direct-storage`                                                                                                      | warn  | `localStorage` and `sessionStorage`. Use `usePreference()`, which keeps a value per user.                                                                                                                                                                             |
+| `oakestra/no-inline-color`                                                                                                        | warn  | Literal colours in `style` props, colour attributes (`fill`, `stroke`) and strings (`'#3b82f6'`, `'rgb(...)'`). Use tokens, `var(--chart-1)` or `seriesColor()`.                                                                                                      |
+| `oakestra/no-raw-heading`                                                                                                         | warn  | `<h1>`. The page title comes from `<Page title>`.                                                                                                                                                                                                                     |
+| `oakestra/misplaced-prefix`, `important`, `arbitrary-color`, `arbitrary-font-size`, `default-palette`, `gradient`, `heavy-shadow` | warn  | The class checks of `oakestraAddon()`, in the editor. They run the build's own scanner, so both report the same classes.                                                                                                                                              |
+
+`no-raw-fetch` and `no-direct-storage` are off in test files. The class rules honour the build's
+comment, `// oakestra-style-ignore <rule>` on the same or the previous line, so one comment
+silences both; the other rules use `eslint-disable-next-line`. `unused-class` needs the built CSS
+and stays a build check.
 
 ## The container
 
@@ -369,7 +436,7 @@ UI_BLOCK_SUPPORT=true pnpm --filter @oakestra/mock-addons-manager start
 pnpm --filter @oakestra/mock-system-manager start
 
 # 4. Shell; ADDON_ASSETS mirrors the nginx /addon-assets/<name>/ proxy
-ADDON_ASSETS=insights=http://localhost:5175 pnpm dev
+ADDON_ASSETS=insights=http://localhost:5880 pnpm dev
 ```
 
 Then make the mock list your addon (installed, active, with a `ui` block):
@@ -463,7 +530,8 @@ are `no-cache`).
 
 ## Current limitation: addons live in this repository
 
-`@oakestra/dashboard-sdk`, `@oakestra/ui` and `@oakestra/api` are **not published to npm yet**.
+`@oakestra/dashboard-sdk`, `@oakestra/ui`, `@oakestra/api` and `@oakestra/eslint-config` are
+**not published to npm yet**.
 Addons therefore
 live in this monorepo under `addons/`, depend on them with `workspace:*`, and build from the
 repository root (see the Dockerfile above). `pnpm-workspace.yaml` already includes `addons/*`,
@@ -478,7 +546,7 @@ runs its typecheck, tests and build (`pnpm pack:check`). Once they are on npm, a
 in its own repository:
 
 - Install `@oakestra/dashboard-sdk` and `@oakestra/ui` from npm, in the versions of the dashboard
-  you target. `@oakestra/api` comes with the SDK; add it yourself only if you import its types.
+  you target. `@oakestra/api` comes with the SDK; add it yourself only if you import from it.
 - Install the peer dependencies as well: `react`, `react-dom`, `react-router`,
   `@tanstack/react-query` and `tailwindcss`, `vite` and `@module-federation/vite` for
   `@oakestra/dashboard-sdk/vite`, plus `@testing-library/react` if your tests use
@@ -498,3 +566,36 @@ builds such a generated addon against the packed tarballs on every CI run.
 `vite.config.ts`, `src/addon.css` and the code stay as they are: they import the same
 specifiers. To try this before the first release, `pnpm pack:check --dir <dir>` (an empty
 directory outside the repository) keeps such a copy, installed from the packed tarballs.
+
+### Working against unreleased packages
+
+An addon in its own repository can build against the packages of a dashboard checkout, before
+they are published or to try a change to the SDK. In the dashboard repository run:
+
+```sh
+pnpm pack:local            # or: pnpm pack:local --dir <directory>
+```
+
+It builds and packs the four packages into `.local-packages/` (git-ignored) and prints an
+`overrides` block with their `file:` paths. Paste it into `pnpm-workspace.yaml` in the addon's
+repository (create the file if there is none) and run `pnpm install`:
+
+```yaml
+overrides:
+  '@oakestra/api': 'file:/path/to/dashboard-v2/.local-packages/oakestra-api-0.1.0.tgz'
+  '@oakestra/dashboard-sdk': 'file:/path/to/dashboard-v2/.local-packages/oakestra-dashboard-sdk-0.1.0.tgz'
+  '@oakestra/ui': 'file:/path/to/dashboard-v2/.local-packages/oakestra-ui-0.1.0.tgz'
+  '@oakestra/eslint-config': 'file:/path/to/dashboard-v2/.local-packages/oakestra-eslint-config-0.1.0.tgz'
+```
+
+The overrides cover the addon's own dependencies and the packages' dependencies on each other, so
+`package.json` keeps its normal ranges. pnpm reads overrides from `pnpm-workspace.yaml` only; a
+`pnpm.overrides` field in `package.json` is ignored, and the install then fails on the registry.
+After a change in the dashboard repository, run `pnpm pack:local` again and
+`pnpm update "@oakestra/*"` in the addon; a plain `pnpm install` keeps the tarball its lockfile
+already pinned. Remove the overrides before you commit: the paths exist only on your machine.
+
+Do not use `link:` or `pnpm link` instead. A linked package resolves its own dependencies from
+the dashboard repository's `node_modules`, so the addon gets a second React, router and query
+client next to the shell's shared singletons ("Invalid hook call", contexts that are empty), and
+it builds from the packages' sources instead of the `dist/` that ships.

@@ -16,13 +16,18 @@ describe('sharedDeps', () => {
         '@oakestra/ui/chart',
         '@oakestra/ui/command',
         '@oakestra/ui/data-table',
+        '@hookform/resolvers',
+        '@oakestra/api',
         '@oakestra/ui/flow',
+        '@oakestra/ui/form',
         '@oakestra/ui/location-map',
         '@oakestra/ui/map',
         '@tanstack/react-query',
         'react',
         'react-dom',
+        'react-hook-form',
         'react-router',
+        'zod',
       ].sort(),
     );
     for (const config of Object.values(sharedDeps)) {
@@ -97,7 +102,7 @@ describe('@oakestra/ui range', () => {
     const uiEntries = Object.entries(sharedDeps).filter(([name]) =>
       name.startsWith('@oakestra/ui'),
     );
-    expect(uiEntries).toHaveLength(7);
+    expect(uiEntries).toHaveLength(8);
     for (const [, config] of uiEntries) {
       expect(config.requiredVersion).toBe(`^${uiPkg.version}`);
     }

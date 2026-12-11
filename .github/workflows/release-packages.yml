@@ -1,7 +1,7 @@
 name: Release npm packages
 
-# Publishes @oakestra/api, @oakestra/dashboard-sdk and @oakestra/ui to GitHub Packages, and to
-# npmjs.com as well once the repo variable PUBLISH_TO_NPMJS is "true".
+# Publishes @oakestra/api, @oakestra/dashboard-sdk, @oakestra/ui and @oakestra/eslint-config to
+# GitHub Packages, and to npmjs.com as well once the repo variable PUBLISH_TO_NPMJS is "true".
 #
 # Releases go through Changesets: pending changesets keep a "chore: version packages" PR open,
 # merging it publishes under "latest", or under the prerelease's tag ("beta" for 0.3.0-beta.1)
@@ -16,6 +16,7 @@ on:
       - 'packages/api/**'
       - 'packages/dashboard-sdk/**'
       - 'packages/ui/**'
+      - 'packages/eslint-config/**'
       - '.changeset/**'
       - 'tools/package-checks/**'
       - 'pnpm-lock.yaml'

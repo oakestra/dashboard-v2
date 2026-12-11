@@ -1,10 +1,10 @@
-import { useOakestraApi } from '@oakestra/dashboard-sdk';
+import { useAddonPath, useCurrentUser, useOakestraApi } from '@oakestra/dashboard-sdk';
+import { Page, QueryState } from '@oakestra/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
 
 import { seededApplicationQuery, seededServiceQuery } from '../../queries';
-import { isNotFound } from '../../components/NotFound';
-import { PageFrame } from '../components/PageFrame';
+import { NoOrganizationAlert } from '../components/NoOrganizationAlert';
 import { ServiceForm } from '../components/ServiceForm';
 import { fromService, parseLimitParam } from '../model/convert';
 
@@ -16,45 +16,69 @@ export function DuplicateServicePage() {
   const { appId = '', serviceId = '' } = useParams();
   const api = useOakestraApi();
   const queryClient = useQueryClient();
+  const addonPath = useAddonPath();
+  const customerId = useCurrentUser()?.organization ?? null;
   const application = useQuery(seededApplicationQuery(api, queryClient, appId));
   const service = useQuery(seededServiceQuery(api, queryClient, serviceId));
-  // Set by "Copy with these limits" on the service page.
+  // Set by "Duplicate with these limits" on the service page.
   const [searchParams] = useSearchParams();
   const memory = parseLimitParam(searchParams.get('memory'));
   const vcpus = parseLimitParam(searchParams.get('vcpus'));
 
   return (
-    <PageFrame
-      title={service.data ? `Duplicate ${service.data.microservice_name}` : 'Duplicate service'}
+    <Page
+      title={service.data ? `Duplicate ${service.data.microservice_name}` : undefined}
+      fallbackTitle="Duplicate service"
+      pending={service.isPending}
       description={
         application.data
           ? `Creates a copy in ${application.data.application_name}. Services cannot be edited yet, so change the copy and delete the original afterwards.`
           : 'Services cannot be edited yet, so change the copy and delete the original afterwards.'
       }
-      queries={[application, service]}
-      notFound={
-        isNotFound(application.error)
-          ? { title: 'Application not found', back: [], backLabel: 'All applications' }
-          : { title: 'Service not found', back: [appId], backLabel: 'Back to the application' }
-      }
     >
-      {(customerId) =>
-        application.data && service.data ? (
-          // Keyed so navigating between two duplicates never reuses the previous form state: the
-          // form reads its initial values once, on mount.
-          <ServiceForm
-            key={`${service.data._id}:${memory ?? ''}:${vcpus ?? ''}`}
-            application={application.data}
-            customerId={customerId}
-            initialValues={{
-              ...fromService(service.data),
-              ...(memory && { memory }),
-              ...(vcpus && { vcpus }),
+      <QueryState
+        query={application}
+        skeleton="form"
+        errorTitle="Could not load the data for this form"
+        notFound={{
+          title: 'Application not found',
+          description: 'It may have been deleted.',
+          back: { href: addonPath(), label: 'All applications' },
+        }}
+      >
+        {(loadedApplication) => (
+          <QueryState
+            query={service}
+            skeleton="form"
+            errorTitle="Could not load the data for this form"
+            notFound={{
+              title: 'Service not found',
+              description: 'It may have been deleted.',
+              back: { href: addonPath(appId), label: 'Back to the application' },
             }}
-            source={{ id: service.data._id, name: service.data.microservice_name }}
-          />
-        ) : null
-      }
-    </PageFrame>
+          >
+            {(loadedService) =>
+              customerId ? (
+                // Keyed so navigating between two duplicates never reuses the previous form state:
+                // the form reads its initial values once, on mount.
+                <ServiceForm
+                  key={`${loadedService._id}:${memory ?? ''}:${vcpus ?? ''}`}
+                  application={loadedApplication}
+                  customerId={customerId}
+                  initialValues={{
+                    ...fromService(loadedService),
+                    ...(memory && { memory }),
+                    ...(vcpus && { vcpus }),
+                  }}
+                  source={{ id: loadedService._id, name: loadedService.microservice_name }}
+                />
+              ) : (
+                <NoOrganizationAlert />
+              )
+            }
+          </QueryState>
+        )}
+      </QueryState>
+    </Page>
   );
 }

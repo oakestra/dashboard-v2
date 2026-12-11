@@ -14,6 +14,7 @@
 /* Components ship as source, so Tailwind has to scan them from here. */
 @source '../components';
 @source '../lib/stretched-link.ts';
+@source '../lib/recipes.ts';
 
 /*
  * Self-hosted, because a dashboard running next to an edge cluster may have no route to a font CDN.
@@ -21,6 +22,25 @@
 :root {
   --font-ui: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-code: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/*
+ * Page frame. The shell's layout and the page components both read these, so an addon can line a
+ * sticky bar up with the header (top-app-header) or size a canvas without copying numbers. The
+ * page width is the content width, without the gutter.
+ */
+:root {
+  --oak-header-height: 3.5rem;
+  --oak-gutter-x: 1rem;
+  --oak-gutter-y: 1.5rem;
+  --oak-readable-max: 48rem;
+  --oak-form-max: 42rem;
+}
+@media (width >= 48rem) {
+  :root {
+    --oak-gutter-x: 2rem;
+    --oak-gutter-y: 2rem;
+  }
 }
 
 /*
@@ -38,7 +58,8 @@
  * 4.5:1 in both themes). The -foreground variants are for text on the solid color.
  *
  * The chart palette starts with the brand, then the leaf green of the logo, then hues far enough
- * apart to tell five series apart.
+ * apart to tell five series apart; 6 to 8 fill the gaps (teal, magenta, olive) without nearing
+ * `warning` (hue 62) or `destructive` (hue 30).
  */
 :root {
   --radius: 0.625rem;
@@ -74,6 +95,9 @@
   --chart-3: oklch(0.74 0.12 80);
   --chart-4: oklch(0.56 0.11 290);
   --chart-5: oklch(0.64 0.14 35);
+  --chart-6: oklch(0.62 0.1 195);
+  --chart-7: oklch(0.6 0.15 345);
+  --chart-8: oklch(0.66 0.12 115);
   --sidebar: oklch(0.971 0.003 230);
   --sidebar-foreground: oklch(0.38 0.014 235);
   --sidebar-primary: oklch(0.31 0.045 225);
@@ -117,6 +141,9 @@
   --chart-3: oklch(0.8 0.12 80);
   --chart-4: oklch(0.7 0.12 290);
   --chart-5: oklch(0.72 0.13 35);
+  --chart-6: oklch(0.74 0.1 195);
+  --chart-7: oklch(0.72 0.14 345);
+  --chart-8: oklch(0.78 0.12 115);
   --sidebar: oklch(0.155 0.007 235);
   --sidebar-foreground: oklch(0.8 0.008 235);
   --sidebar-primary: oklch(0.92 0.012 225);
@@ -133,6 +160,20 @@
   }
   body {
     @apply bg-background text-sm text-foreground antialiased;
+  }
+  /*
+   * One switch for reduced motion instead of a variant per component: nothing slides, fades or
+   * zooms. A spinner is the exception, a frozen one reads as a hang.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    *:not(.animate-spin),
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
   /* A slashed zero matters here: ids, IPs and resource figures are read digit by digit. */
   code,
@@ -183,13 +224,13 @@
     @apply outline-none!;
   }
   .react-flow__node:focus-visible > [data-slot='flow-node'] {
-    @apply ring-[3px] ring-ring/50;
+    @apply ring-2 ring-ring/50;
   }
   .react-flow__controls {
     @apply overflow-hidden! rounded-md! border! bg-background! shadow-xs!;
   }
   .react-flow__controls-button {
-    @apply size-7! border-0! border-b! bg-background! p-1.5! text-foreground!;
+    @apply size-7! border-0! border-b! bg-background! p-1.5! text-foreground! transition-colors;
   }
   .react-flow__controls-button:last-child {
     @apply border-b-0!;
@@ -207,8 +248,9 @@
   .react-flow__controls-button:disabled {
     @apply text-muted-foreground/50!;
   }
+  /* Inset: the controls frame clips. */
   .react-flow__controls-button:focus-visible {
-    @apply ring-[3px] ring-ring/50 outline-none!;
+    @apply ring-2 ring-ring/50 ring-inset outline-none!;
   }
   /* Stays visible: React Flow is MIT licensed and asks for the credit, so it is made small instead. */
   .react-flow__attribution {

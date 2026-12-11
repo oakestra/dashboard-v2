@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 
+import { focusRingClassName, focusRingInsetClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { Button } from './button';
 import { CollectionSearch, useSearchText } from './collection-search';
@@ -94,7 +95,7 @@ interface DataTableProps<TData extends object> {
   /** Stable row ids keep focus and selection across refetches; defaults to the row index. */
   getRowId?: (row: TData, index: number) => string;
   /** Renders skeleton rows instead of data; use for the first load (`query.isPending`). */
-  isLoading?: boolean;
+  loading?: boolean;
   loadingRows?: number;
   /** Shown when `data` is empty. Defaults to a plain "Nothing here yet" state. */
   emptyState?: React.ReactNode;
@@ -149,14 +150,14 @@ export function useControllable<T>(
 /** What `DataTable` and `DataList` do around their row models: keep the page valid, search. */
 export function useCollectionPaging({
   filteredCount,
-  isLoading,
+  loading,
   globalFilter,
   setGlobalFilter,
   pagination,
   setPagination,
 }: {
   filteredCount: number;
-  isLoading: boolean;
+  loading: boolean;
   globalFilter: string;
   setGlobalFilter: (value: string) => void;
   pagination: PaginationState;
@@ -164,7 +165,7 @@ export function useCollectionPaging({
 }) {
   const pageCount = Math.max(1, Math.ceil(filteredCount / pagination.pageSize));
   // A controlled page index can outlive the data that justified it (e.g. a stale URL param).
-  const outOfRange = !isLoading && pagination.pageIndex > pageCount - 1;
+  const outOfRange = !loading && pagination.pageIndex > pageCount - 1;
   React.useEffect(() => {
     if (outOfRange) setPagination((previous) => ({ ...previous, pageIndex: pageCount - 1 }));
   }, [outOfRange, pageCount, setPagination]);
@@ -199,7 +200,7 @@ export function CollectionEmpty({
         icon={<SearchXIcon />}
         title="No results"
         description="Nothing matches your search. Try a different term."
-        action={
+        actions={
           searchText ? (
             <Button variant="outline" size="sm" onClick={onClearSearch}>
               Clear search
@@ -313,7 +314,7 @@ function DataTable<TData extends object>({
   columns,
   data,
   getRowId,
-  isLoading = false,
+  loading = false,
   loadingRows = 5,
   emptyState,
   noResultsState,
@@ -367,7 +368,7 @@ function DataTable<TData extends object>({
   const columnCount = columns.length;
   const { pageCount, searchText, onSearchTextChange } = useCollectionPaging({
     filteredCount,
-    isLoading,
+    loading,
     globalFilter,
     setGlobalFilter,
     pagination,
@@ -375,7 +376,7 @@ function DataTable<TData extends object>({
   });
 
   let body: React.ReactNode;
-  if (isLoading) {
+  if (loading) {
     const leafHeaders = table.getHeaderGroups().at(-1)?.headers ?? [];
     body = Array.from({ length: loadingRows }, (_, row) => (
       <TableRow key={row} data-testid="data-table-skeleton-row" className="hover:bg-transparent">
@@ -415,10 +416,7 @@ function DataTable<TData extends object>({
         <TableRow
           key={row.id}
           data-clickable={clickable || undefined}
-          className={cn(
-            clickable &&
-              'cursor-pointer outline-none focus-visible:bg-muted/60 focus-visible:shadow-[inset_2px_0_0_var(--ring)]',
-          )}
+          className={cn(clickable && cn('cursor-pointer', focusRingInsetClassName))}
           tabIndex={clickable ? 0 : undefined}
           onClick={
             clickable
@@ -475,7 +473,7 @@ function DataTable<TData extends object>({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-lg border bg-card">
+      <div className="overflow-hidden rounded-lg border bg-card shadow-xs">
         <Table aria-label={label}>
           <TableHeader className="bg-muted/60">
             {table.getHeaderGroups().map((group) => (
@@ -504,7 +502,8 @@ function DataTable<TData extends object>({
                         <button
                           type="button"
                           className={cn(
-                            'group/sort -mx-1.5 inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 data-[sorted=true]:text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
+                            'group/sort -mx-1.5 inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium transition-colors hover:text-foreground data-[sorted=true]:text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
+                            focusRingClassName,
                             align === 'right' && 'flex-row-reverse',
                           )}
                           data-sorted={sorted !== false}
@@ -518,7 +517,7 @@ function DataTable<TData extends object>({
                           ) : (
                             <ArrowUpDownIcon
                               aria-hidden
-                              className="opacity-0 transition-opacity group-hover/sort:opacity-60 group-focus-visible/sort:opacity-60"
+                              className="text-muted-foreground opacity-0 transition-opacity group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100"
                             />
                           )}
                         </button>
@@ -535,7 +534,7 @@ function DataTable<TData extends object>({
         </Table>
       </div>
 
-      {isLoading ? null : (
+      {loading ? null : (
         <CollectionFooter
           noun="row"
           total={total}

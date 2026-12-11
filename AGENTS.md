@@ -13,18 +13,40 @@ React shell that loads addon UIs at runtime through Module Federation.
   `./federation` (Node only, loaded from vite configs), `./vite` (Node only: `oakestraAddon()`,
   the Vite plugin addons build with; `vite` and `@module-federation/vite` are optional peers),
   `./vite/client` (hand-written `vite-client.d.ts` typing `virtual:oakestra-addon`; a plain string
-  export, so it has no API report) and `./testing` (test only: `renderInHost`,
-  `createTestHost`, `TestHostProvider`, `createMockApi`, `createNotifyRecorder`; not in
-  `sharedDeps`, `@testing-library/react` is an optional peer; it must import the contexts from
-  `./context` so dist keeps one `createContext`).
-- `packages/ui`: shadcn components, composites (`DataTable`, `EmptyState`, `PageHeader`,
-  `ConfirmDialog`) and Tailwind v4 theme, shared as a singleton.
+  export, so it has no API report), `./testing` (test only: `renderInHost`, `createTestHost`,
+  `TestHostProvider`, `createMockApi`, `createNotifyRecorder`, `createCommandContext`, and the
+  in-memory addon backend `createFakeBackend`/`json`/`deferred`; not in `sharedDeps`,
+  `@testing-library/react` is an optional peer; it must import the contexts from `./context` so
+  dist keeps one `createContext`), `./testing/setup` (Vitest `setupFiles`: jest-dom, cleanup, the
+  jsdom gaps) and `./host` (`createQueryCaches`, the toast policy; shell and `./testing` only,
+  lint keeps addons out, and it imports nothing that holds React context because the shell loads
+  it next to the shared root) and `./style-check` (Node only: `CLASS_RULES`, `findClassIssues`, the
+  class scanner of `css-prefix.ts` that the build checks and the lint rules both run).
+- `packages/ui`: shadcn components, the page scaffold (`Page`, `QueryState`, ...), composites
+  (`DataList`, `EmptyState`, `PageHeader`, `ConfirmDialog`, ...), the form layer
+  (`@oakestra/ui/form`) and the Tailwind v4 theme, shared as a singleton. The addon-facing
+  catalogue is `docs/addons/components.md`; `components-docs.test.ts` fails when an export is
+  missing there.
+- `packages/eslint-config` (`@oakestra/eslint-config`, plain JavaScript, no build, no API report):
+  the monorepo's flat config at `.` (`createConfig`, `importBoundaries`; private to the repo,
+  `publishConfig.exports` leaves it out) and the one published entry `./addon`, `addon({ prefix,
+tsconfigRootDir })`, the preset an addon repository lints with (`typescript-eslint` type-checked,
+  hooks, jsx-a11y, the import rules of `restrictions.js`, and the `oakestra` plugin from
+  `plugin.js`). `rules/` holds the convention rules (`no-inline-color`, `no-raw-fetch`,
+  `no-direct-storage`, `no-raw-heading`; warnings) and `class-rules.js`, one rule per class check
+  of `oakestraAddon()` under the same name (`unused-class` stays a build check), run through the
+  SDK's `./style-check`, so `oakestra-style-ignore <rule>` silences editor and build alike.
+  `createConfig` reads each `addons/<name>/vite.config.ts` for its literal `prefix:` (a missing one
+  throws) and applies `addon()` to that directory, so a new addon is linted without listing it;
+  pass the root's own `projectService` object to every `addon()` call, because typescript-eslint
+  keeps a second set of programs per distinct parser option and lint memory roughly doubles
+  otherwise. `restrictions.js` is shared with the boundary rules for `addons/*` and `modules/*`.
 - `packages/api`: typed system-manager client: committed spec snapshot (`specs/`), generated
   `paths` (`src/generated/`, never edit), Zod models and endpoint groups (`createOakestraApi`).
 - `packages/mocks` (private): MSW handlers plus an in-memory backend seeded from sanitized real
   responses. Used by unit tests, `pnpm dev:mock` and `tools/mock-system-manager`.
-- `addons/example`: reference addon and e2e fixture, with its own vitest setup showing the testing
-  entry.
+- `addons/example`: reference addon and e2e fixture. No `vitest.config.ts`: `oakestraAddon()`
+  supplies the Vitest defaults (see "Module Federation rules").
 - `addons/demo-carbon` (`carbon`) and `addons/demo-flops` (`flops`): showcase addons with made-up
   data, built only into the online demo (see "Online demo").
 - `modules/<name>` (`@oakestra/module-<name>`, private): features as addon packages written
@@ -41,15 +63,27 @@ React shell that loads addon UIs at runtime through Module Federation.
   `GET /api/v1/ui-addons` (see "Mock addons manager"), with a `/__test` control API.
 - `tools/mock-system-manager`: the `@oakestra/mocks` backend served over HTTP for the e2e stack.
 - `tools/package-checks`: `pnpm api:check` / `pnpm api:update` (API Extractor reports, one per
-  public entry, in `packages/*/api-report/`) and `pnpm pack:check` (packs the three public
-  packages and builds a copy of `addons/example` and a freshly scaffolded addon outside the
-  workspace against the tarballs), plus `src/publish.ts`, the npm publish step of
-  `release-packages.yml`.
-- `tools/create-addon`: `pnpm create:addon <name> [--prefix] [--label] [--port] [--dir]` generates
-  a new addon (`addons/<name>`, or a standalone one outside the repo with `--dir`). The template is
-  real files in `template/{common,workspace,standalone}` with `__NAME__`-style placeholders,
-  excluded from ESLint, Prettier and tsc. Changes to the example's build setup or the SDK Vite
-  plugin must be mirrored there; `pnpm pack:check` builds an addon generated from it.
+  public entry, in `packages/*/api-report/`; only for the three typed packages, the lint preset has
+  none), `pnpm pack:check` (packs the four published packages and builds a copy of `addons/example`
+  and a freshly scaffolded addon outside the workspace against the tarballs, and lints the
+  scaffolded one with `--max-warnings 0`), `pnpm pack:local [--dir]` (the same packing into
+  `.local-packages/`, git-ignored, and prints the `pnpm-workspace.yaml` overrides an addon
+  repository pastes in to build against unreleased changes; tarballs, not `link:`, so the addon
+  does not bundle a second React), plus `src/publish.ts`, the npm publish step of
+  `release-packages.yml`. `src/packages.ts` lists the published packages (`publishedPackageDirs`,
+  in publish order) and which of them have types.
+- `tools/create-addon`: `pnpm create:addon <name> [--template full|minimal] [--prefix] [--label]
+[--port] [--dir]` generates a new addon (`addons/<name>`, or a standalone one outside the repo
+  with `--dir`). `full` (default) is a list, a detail page, a settings page saved to the addon's
+  backend, a home widget and tests against a fake backend; `minimal` is one page and one test. The
+  port defaults to the one `oakestraAddon()` derives from the name (5200 to 5999), the next free
+  one when another addon has it, and `vite.config.ts` names it only when it was passed or moved. The
+  template is real files in `template/{common,full,minimal,workspace,standalone}` (`common` plus
+  the chosen template plus `workspace` or `standalone`) with `__NAME__`-style placeholders,
+  excluded from ESLint, Prettier and tsc. A standalone addon also gets an `eslint.config.js`
+  (`template/standalone`) calling `addon()` from the lint preset; a workspace one is linted by the
+  repository's config. Changes to the example's build setup, the SDK Vite plugin or the lint preset
+  must be mirrored there; `pnpm pack:check` builds and lints an addon generated from it.
 - `e2e`: Playwright suite against `compose.dev.yml`.
 - `docs`: documentation for people, linked from `README.md`: the demo walkthrough (`demo.md`) and
   the addon developer guide (`addons/`). Keep `docs/addons/` in sync with changes to the SDK,
@@ -70,7 +104,10 @@ For changes to `src/demo`, the base path helpers, the mocks or the showcase addo
 `pnpm build:demo` (CI does).
 
 When the public types of `@oakestra/dashboard-sdk`, `@oakestra/ui` or `@oakestra/api` change, run
-`pnpm api:update` and commit the reports: they make every public API change visible in review.
+`pnpm api:update` and commit the reports: they make every public API change visible in review. A
+change to `@oakestra/eslint-config/addon` has no report: `packages/eslint-config` has its own tests,
+and `pnpm pack:check` lints a scaffolded addon with the packed preset. `pnpm pack:local` is for
+trying unreleased package changes in a separate addon repository.
 
 CI (`.github/workflows/ci.yml`) runs the same four commands, `pnpm api:check`, `pnpm pack:check`
 and the Storybook build, then the e2e suite against the compose stack. `release-image.yml` pushes
@@ -79,25 +116,26 @@ the shell image to `ghcr.io/oakestra/dashboard-v2`: `main` and `sha-<short>` on 
 prerelease tag (`v1.3.0-rc.1`). It also creates the GitHub Release for the tag (marked pre-release
 for a `-` version) unless one exists.
 
-`release-packages.yml` publishes `@oakestra/dashboard-sdk`, `@oakestra/ui` and `@oakestra/api` to
-GitHub Packages (`npm.pkg.github.com`). Someone else holds the `@oakestra` scope on npmjs.com; once
+`release-packages.yml` publishes `@oakestra/dashboard-sdk`, `@oakestra/ui`, `@oakestra/api` and
+`@oakestra/eslint-config` to GitHub Packages (`npm.pkg.github.com`). Someone else holds the `@oakestra` scope on npmjs.com; once
 we own it, the repo variable `PUBLISH_TO_NPMJS=true` publishes there too, with trusted publishing
 and provenance. `.github/scripts/npm-auth.sh` logs in to both. Releases go through Changesets:
 pending changesets keep a `chore: version packages` PR open, and merging it publishes under
-`latest` and tags `<name>@<version>`. The three packages are a Changesets `fixed` group and
+`latest` and tags `<name>@<version>`. The four packages are a Changesets `fixed` group and
 always share one version. In pre mode (`pnpm changeset pre enter beta`) versions are
 `0.3.0-beta.N`, and `publish.ts` uses the prerelease name (`beta`) as the dist-tag. Snapshots are
 on demand only (workflow_dispatch with `snapshot`, any branch): `<next patch>-canary.<run>` under
 `canary`. `publish.ts` won't publish a non-`latest` version of a package that has nothing on the
 registry yet, because the registry would make it `latest`. Package versions don't follow the
 image's `v*` tags, addons are checked against them. `publish.ts` refuses a package without `license` or
-`repository`. The repo and the three packages are Apache-2.0 (`LICENSE`, copied into each package
+`repository`. The repo and the four packages are Apache-2.0 (`LICENSE`, copied into each package
 because npm only packs the one next to `package.json`).
 
 Nothing is published yet, so `0.1.0` is the baseline: don't add changesets before the first
-publish. After that, add one (`pnpm changeset`) for any change to the three packages. The packages
-build to `dist/` with tsdown (`pnpm build`, and `prepack`); inside the repo `exports` stay on
-`src/`, and `publishConfig.exports` points them at `dist/` when packing.
+publish. After that, add one (`pnpm changeset`) for any change to the four packages. The three typed
+packages build to `dist/` with tsdown (`pnpm build`, and `prepack`); inside the repo `exports` stay
+on `src/`, and `publishConfig.exports` points them at `dist/` when packing. The lint preset ships
+its source files (`files` in its `package.json`) and its `publishConfig.exports` is only `./addon`.
 
 Running the shell locally:
 
@@ -129,17 +167,34 @@ backends in the browser (installs settle after 3s; `/ui-addons` stays empty).
 - Extension points are the `ExtensionPoints` interface in the SDK. Adding one: add the key there,
   to `EXTENSION_POINT_IDS`, and to `pointSchemas` in `core/addons/definition.ts`; render it with
   `<Slot point="..." />`. Points that are data, not components (`nav.items`, `command.actions`,
-  `command.sources`; the rest is `RenderablePointId`) are read with `useContributions` instead and
-  are not accepted by `<Slot>`. New points are an SDK minor bump; renames or incompatible context
-  changes are a major bump.
+  `command.sources` and the three `*.detail.actions`; the rest is `RenderablePointId`) are read with
+  `useContributions` instead and are not accepted by `<Slot>`. `*.detail.actions` entries
+  (`DetailAction`, a `CommandAction` plus the page's entity in the context) go into the page's
+  "More actions" menu through `useContributedActions(point, target)`, which binds the target and
+  returns ready `select` callbacks. A renderable point whose items have a `label` is a tab point
+  (`TabPointId`); pages host it with `SlotTabs`, not `Slot`. `useContributions` and the tab and
+  action hooks read the registry through `ContributionHostContext`, which the shell fills in
+  `core/extensions/contribution-host.tsx` (one snapshot per state of the registry and the addon
+  registry, `loading` while discovery or a download is pending, each contribution in its own
+  `ContributionBoundary`) and the test host fills from its `contributions` option. New points are an
+  SDK minor bump; renames or incompatible context changes are a major bump.
 - The shell's Settings page (`features/settings`) is for platform-wide settings and has no
-  extension point. It has none yet and shows an empty state; per-account preferences (the theme) go
-  in the account menu. Addons put their settings on their own page, linked as a nav sub-item; core
-  sections are added to `GeneralSettingsPage` directly.
+  extension point and no links to addons. It has none yet, so it shows an empty state; per-account
+  preferences (the theme) go in the account menu. An addon puts its settings on its own page (a
+  route built with `SettingsForm`, see `docs/addons/forms.md`) and declares it with `settings` on
+  `defineAddon` (`path` relative to the base path, optional `label`, `description`, `roles`; the
+  route's own `roles` is what keeps a typed URL out). `core/addons/addon-settings.ts` turns the
+  declarations of loaded addons (linked packages included) into links for two places:
+  "Open settings" in the addon manager's detail sheet and a command palette entry
+  "<label> settings". Core sections are added to
+  `GeneralSettingsPage` directly.
 - Addon routes are rendered by `AddonRouteHost` at `/addons/:addonId/*` with `useRoutes`, never
   patched into the data router. Addon routes therefore have no loaders; addons fetch with
   TanStack Query and namespace keys with `addonQueryKey`, and build links with `useAddonPath()`
-  (each argument is one encoded segment), never by concatenating `basePath`.
+  (each argument is one encoded segment, an optional last `{ search, hash }` argument adds the
+  query and fragment, `undefined` and `null` search values are left out), never by concatenating
+  `basePath`. A route has no width flag (`fullWidth` is gone): the page decides with
+  `<Page width="...">`.
 - `roles` on an addon route is enforced by a `RoleGate` (`core/addons/addon-routes.tsx`); a
   parent's roles guard its children. A denied route renders the app's `ForbiddenPage`, passed to
   `AddonRouteHost` as its `forbidden` prop because `core` cannot import `app`. `FORBIDDEN_MESSAGE`
@@ -164,6 +219,11 @@ features/<name>/
   components/       pieces used by the pages
   pages/            route components, one per route; tests next to them (*.test.tsx)
 ```
+
+- **Pages:** every route component is a `<Page title=... width=...>` from `@oakestra/ui` and the
+  content below the header is wrapped in `QueryState` (see "Shared components"), so the header
+  stays while data loads or fails. Never hand-build the heading, the loading skeleton or the error
+  alert. Core pages and addon pages use the same parts; `docs/addons/design.md` is the how.
 
 - **Register:** export `const <name>Module: CoreModule = { id, label, routes, contributions }` and
   add it to `src/app/modules.ts`. `routes` are children of `/` inside the app layout (behind
@@ -231,24 +291,41 @@ features/<name>/
   ```
 
 - **Confirm dialogs:** `ConfirmDialog` closes in `onSettled` (also on failure, the mutation toasts
-  the error); forms close in `onSuccess` so the input survives a failure.
+  the error); forms close in `onSuccess` so the input survives a failure. A dialog that should
+  stay open on failure to show the reason passes `error` and closes in `onSuccess`; `pendingLabel`
+  names the button while `pending`.
 - **Mutations:** a hook per action in `api/mutations.ts`. Set `meta.errorMessage` (toast title;
   the global MutationCache toasts every failure) or `meta: { silent: true }` when the component
-  shows the error itself (forms). In `onSuccess`, `await queryClient.invalidateQueries(...)` with
+  shows the error itself (forms). `meta` is typed (`OakestraQueryMeta`/`OakestraMutationMeta`,
+  registered by the SDK through `declare module`), so a misspelled key fails typecheck. Never
+  also `notify.error` in `onError`: the cache already toasted it, and the test host's client
+  shows the double toast in `notify.calls`. Addons and packages that do not write the hook by hand
+  use the SDK's `useAddonMutation({ mutationFn, errorMessage, success, invalidate })`, which sets
+  the meta (`errorMessage: false` is `silent`), awaits the invalidations and toasts success. In `onSuccess`, `await queryClient.invalidateQueries(...)` with
   the narrowest key that covers what changed, and `notify.success(...)`. After a delete, use
   `invalidateAfterDelete` (`modules/applications/src/queries.ts`): the deleted entity's queries
   are marked stale without a refetch (its page is still mounted and would 404 on the way out;
   `removeQueries` does not help, mounted observers refetch at once), the rest refreshes.
-- **Errors in pages:** render loading and error states inline (`isPending`, `isError` with a
-  retry). The QueryCache only toasts when a refetch fails while data is shown; `meta.silent`
-  disables that too.
-- **Forms:** React Hook Form + `zodResolver(schema)` with `Field`/`FieldLabel`/`FieldError` from
-  `@oakestra/ui`. Reuse `@oakestra/api` schemas where they exist (`loginRequestSchema`,
-  `slaV2Schema`). Submit with `onSubmit={(event) => void form.handleSubmit(onValid)(event)}`.
+- **Errors in pages:** render loading and error states inline with `QueryState` (it takes one
+  query or `queries`, shows the skeleton, `QueryErrorAlert` with retry, `ForbiddenState` for a 403
+  and, with `notFound`, `NotFoundState` for a 404 and for a successful `null`, which is how a detail
+  picked out of a cached list with `select` reports "missing"). The QueryCache only toasts when a
+  refetch fails while data is shown; `meta.silent` disables that too. A 401 of the Oakestra API
+  that survived the refresh (`isSessionError`, SDK) never toasts or renders: the logout explains it.
+- **Forms:** the standard is `@oakestra/ui/form` (`useSchemaForm` + `SettingsForm`, `FormDialog` or
+  `Form`, bound fields), with one save model: edit a draft, a `SaveBar` counts unsaved changes
+  (Discard, Save changes), saving validates and sends everything in one request, leaving with edits
+  asks. Exceptions are only an immediate switch on one record, a personal preference
+  (`usePreference`) and an action button; never mix two save models on one page. `onSubmit` returns
+  the save's promise; `ApiError.fieldErrors` of a rejected save land on the fields (`mapServerField`
+  renames paths), anything else in the form alert. Reuse `@oakestra/api` schemas where they exist
+  (`slaV2Schema`). The leave guard is the shell's single `useBlocker` (`ShellPageChrome`); never add
+  another. The service (SLA) form is on it too. Only the auth pages still use plain React Hook Form with `zodResolver`. Layout parts, wording and secrets are in `docs/addons/forms.md` and
+  `docs/addons/wording.md`; read them before writing a form.
 - **Slots:** render extension points with `<Slot point="..." context={...} />` from
   `core/extensions/Slot` (optional `render` wrapper and `empty` state; the shell-only `filter`
   renders a subset, which is how the overview splits `home.widgets` by `size`). Each contribution
-  is isolated in its own error boundary.
+  is isolated in its own error boundary. Tab points are hosted with the SDK's `SlotTabs` instead.
 - **Tests:** `renderApp()` from `src/test/render` renders the real router, layout and guards
   against the MSW backend:
 
@@ -278,7 +355,7 @@ stays in that feature.
 subpath export, not the root index. Every page loads the root module, because it is an eager
 Module Federation singleton. A subpath needs a `src/<name>.ts` entry, an `exports` entry in
 `packages/ui/package.json`, a `sharedDeps` entry in `packages/dashboard-sdk/src/federation.ts` and
-a `!@oakestra/ui/<name>` exception in the addon import restrictions of `packages/eslint-config`,
+a `!@oakestra/ui/<name>` exception in the addon import restrictions (`allowedPackages` in `packages/eslint-config/restrictions.js`),
 plus the entry in `packages/ui/tsdown.config.ts` and `publishConfig.exports`; `pnpm api:update`
 then creates its report.
 Each is then a separate chunk, shared with addons. Module Federation fetches the shared subpath
@@ -292,6 +369,25 @@ copy of small stateless pieces (`cn`, `Button`, `Table`), which is harmless.
 - `@oakestra/ui/data-table`: `DataList` and `DataTable`, `createDataTableColumnHelper`, types (see
   below).
 - `@oakestra/ui/command`: the cmdk-based `Command*` components.
+- `@oakestra/ui/form`: the React Hook Form layer, kept out of the root so addons without forms
+  load no form library (`react-hook-form` and `@hookform/resolvers` are optional peers of
+  `@oakestra/ui`; an addon that uses it lists both and `zod` itself, see "Module Federation
+  rules"). `useSchemaForm` (schema via Standard Schema, `values` or `defaultValues`, `onSubmit`
+  returning the save's promise, `onSaved`, `mapServerField`), `Form`, `SettingsForm` (sections,
+  outline, failure alert, save bar; `readOnly`), `FormDialog`, `FormSaveBar`, `FormServerAlert`
+  and the bound fields (`TextField`, `TextareaField`, `NumberField`, `SelectField`,
+  `SwitchField`, `CheckboxField`, `ChoiceField`, `SegmentedField`, `SliderField` (a range, or with
+  `steps` a fixed list of evenly spaced values, drawn by the root's `StepSlider`), `PresetField` (a
+  number with two to four usual values as segments and "Custom" for any other; a preset may be
+  `null`, and an empty Custom is `NaN` so the schema rejects it), `SecretField`,
+  `PasswordField`, `ListField`, `CheckboxGroupField`; `layout` `row` in settings, `stack` in dialogs; `resetTo`, `hideLabel`: the label is read out but not shown, for a field in a repeated row whose
+  neighbours name it). `ListField` holds plain strings; a repeating group of objects is a
+  `useFieldArray` with bound fields inside `Form` (`modules/applications/src/sla/components/rows.tsx`
+  `RowList`/`Row`, `ServiceForm.tsx` is the reference, `formFieldOfSlaPath` in `model/convert.ts`
+  is its `mapServerField`). Its
+  contexts (section registry, leave guard, heading levels) live in the root, so `form.ts` imports
+  `@oakestra/ui` by package name, never a relative path: a second copy would not see the providers
+  the page rendered. Usage is `docs/addons/forms.md`.
 - `@oakestra/ui/map`: mapcn (`Map`, `MapMarker`, `MarkerTooltip`, `MapGeoJSON`, `MapControls`,
   `useMap`, ...) on MapLibre GL with light/dark basemaps that follow the `.dark` class. Three
   local changes to upstream `components/map.tsx`, keep them when updating it: the worker URL comes
@@ -320,7 +416,10 @@ copy of small stateless pieces (`cn`, `Button`, `Table`), which is harmless.
   popover, progress, scroll-area, select, switch, tabs, textarea, toggle, toggle-group, tooltip,
   sheet, separator, skeleton, plus the older ones (button, card, dialog, field, ...).
 - `DataList` (subpath `@oakestra/ui/data-table`): the collection every page uses, on the same row
-  models as `DataTable`. `renderItem` returns an `Item` (`layout="list"`, one joined panel) or a
+  models as `DataTable`; `loading` shows skeleton rows. The SDK's `useListParams({ filters,
+defaultSort })` keeps search, filters, sort and page in search params and returns `dataList`
+  (spread into `DataList`) and one `{ value, onValueChange }` per filter (spread into
+  `FilterChips`). `renderItem` returns an `Item` (`layout="list"`, one joined panel) or a
   `Card` (`layout="grid"`). `searchValue` and `sortOptions` feed the row model, so keep them at module
   scope; `globalFilter`, `sort` and `pagination` are uncontrolled unless value and handler are
   passed. An item that opens a page gets its main link `stretchedLinkClassName` (root export); the
@@ -329,15 +428,75 @@ copy of small stateless pieces (`cn`, `Button`, `Table`), which is harmless.
   `ItemFooter`, `ItemGroup`, `ItemSeparator`): the shadcn item, a row of a list. Written by hand from
   the shadcn source, because the CLI cannot resolve this package's aliases.
 - `DataTable` (subpath `@oakestra/ui/data-table`, kept for addons): TanStack Table v9 with sorting, global text filter, pagination, `onRowClick`,
-  `emptyState`, `isLoading` skeleton rows and a `toolbar` slot. Build columns with
+  `emptyState`, `loading` skeleton rows and a `toolbar` slot. Build columns with
   `createDataTableColumnHelper<Row>()`. `globalFilter`, `sorting` and `pagination` are
   uncontrolled unless the value and its `on...Change` handler are passed, which is how to mirror
   them into URL search params. Numeric columns sort descending on the first click (TanStack
   default). Column `meta: { numeric: true }` right-aligns with tabular figures (`align`,
   `className`, `headerClassName` also exist).
-- `EmptyState` (icon, title, description, action), `PageHeader` (title, description, actions),
-  `ConfirmDialog` (`destructive`, `pending`; the caller closes it when the mutation settles),
-  `RowMenu` (the kebab menu of a list item or, with `size="icon"`, a page header), `CollectionSearch`
+- **Page scaffold** (root): `Page` is the root of every route component. It owns the header
+  (`title`, `description`, `meta`, `actions`, `tabs`), the one vertical rhythm and the width:
+  `full` (the default, the whole panel), `readable` (48rem, long prose only) and `form` (42rem, a
+  single create or edit form), both left-aligned so the left edge never moves; `fill` makes the
+  last child take the remaining viewport height. `title={undefined}` with `pending` shows a
+  placeholder, `fallbackTitle` names a title that is markup or missing. `Page` also names the
+  browser tab (`useDocumentTitle`). The shell's `AppLayout` therefore sets no width: its
+  `#page-content` column spans the panel, and a `Page` with `readable` or `form` narrows itself.
+  Inside: `PageSection` (titled, unframed) and `Subsection` (one heading level lower, via
+  `HeadingLevelProvider`), `SectionCard`/`WidgetFrame`/`ChartCard` (framed), layout primitives
+  `Stack`, `Inline` and `CardGrid` (gap tokens, no raw `gap-*` per page). `QueryState` (below the
+  header, not around the page) renders loading, error, 403 and not-found for `query` or `queries`
+  and passes data to a render function; `skeleton` is `list|detail|form|cards`, `scope="section"`
+  for a card, `notFound` also catches a successful `null`. `PageMessage` is the layout of every
+  "cannot show this" screen, with `NotFoundState`, `ForbiddenState` and `CrashState` on top (the
+  shell's 404, 403 and route error pages are these, `ErrorState.tsx` is gone); `standalone` makes
+  its title the h1. `BodySkeleton`, `SectionSkeleton`, `PageSkeleton` are the placeholders.
+  `TabNav` + `TabNavLink` are tabs that are routes (one header, one URL per tab, `aria-current`
+  from the host's link); `Tabs` (`variant` `underline` or `segmented`) are views of one page.
+  `PageChromeProvider` is how the host lends what `@oakestra/ui` cannot own (no router, no
+  `document.title`): `setTitle`, a router `Link` (`PageLink`, `TabNavLink`, `LinkListItem` use it)
+  and `UnsavedChangesGuard`. The shell's is `ShellPageChrome` (below); without a provider links are
+  plain anchors and titles go nowhere (Storybook, tests).
+- **Form layout parts** (root, no form library): `FormSection` (titled card of settings,
+  `collapsible` with a `summary`, nested ones drop the frame and the outline entry; each needs a
+  stable `id`), `SettingRow` (label and help left, control right), `FormGrid`/`FormGridItem`,
+  `FormLayout` + `SectionOutline` (sections in one column; the outline shows from three sections
+  and marks those with errors), `SaveBar`, `SubmitButton`, `FormAlert`, `useFieldStatus` (how a
+  hand-built field reports validity to its section), and secrets: `SecretInput` (a workload's
+  token, masked, not offered to password managers), `PasswordInput` (the user's own),
+  `StoredSecretInput` (write-only, "replace" or "remove" instead of an empty field) and
+  `OneTimeSecret` (shown once, with copy). Dialogs: `Dialog`/`Sheet` take `size` (`sm` to `xl`),
+  `DialogBody` and `SheetBody` are the scrolling parts. A sheet floats (a 0.5rem margin, the
+  dialog's radius; `variant="flush"` only for the mobile sidebar) and is only for a quick look at
+  a row without a page of its own, with the open item in a search param and no overlay opened from
+  it except a `ConfirmDialog`; a record with sections, a log or live state is a route, a canvas
+  selection an `InspectorPanel`
+  (`docs/addons/design.md`, "Opening one item").
+- **Class recipes** (`lib/recipes.ts`, root exports): `focusRingClassName` and
+  `focusRingInsetClassName` (the one focus ring of everything that is not a bordered input; inset
+  inside a parent that clips), `rowHoverClassName` (the one hover tint of clickable rows and
+  tiles), `sectionTitleClassName` (16px semibold: section, card and panel titles),
+  `overlayTitleClassName` (dialog, sheet) and `captionClassName` (a note under a section or
+  figure). Components and pages use these instead of writing the classes again; `styles.css` scans
+  the file.
+- `MetaList` (inline facts with a middle dot between them, `size="xs"` under an item title; it
+  opens fragments but not components, so pass separate elements; `PageHeader` draws `meta` with
+  it), `TabCount` (the count next to a tab label, `tone="warning"` adds the attention mark),
+  `DisabledReason` (wraps a disabled button so it still explains itself: tooltip plus
+  `aria-describedby`; `RowMenuItem` takes `disabledReason` instead, a second line, because a
+  disabled menu item shows no tooltip). `Button` has `loading` (spinner in place of the leading
+  icon, `aria-busy`, disabled; ignored with `asChild`), which `SubmitButton`, `ConfirmDialog`
+  (`pending`) and `QueryErrorAlert` (`retrying`) use.
+- `EmptyState` (icon, title, description, `actions`, `framed` for the dashed border, `size="sm"`
+  inside a card or chart), `PageHeader` (title, description, actions),
+  `ConfirmDialog` (`destructive`, `pending`, `pendingLabel`, `error`; the caller closes it when
+  the mutation settles), `LinkList`/`LinkListItem` (rows that are links: `leading`, `description`,
+  `trailing`, `external`; `flush` inside a `SectionCard flush`; use it instead of a hand-built
+  `ul` of linked rows),
+  `FilterChips` (one exclusive filter, `null` is "All"; pairs with `useListParams`),
+  `OptionSelect` (a `Select` from an options array, `emptyOption`), `RelativeTime` ("5 min ago",
+  refreshes every 30 s, the absolute time is its `title`), `CodeBlock` and `InlineCode` (identifiers
+  and snippets, no highlighting) and `RowMenu` (the kebab menu of a list item or, with `size="icon"`, a page header), `CollectionSearch`
   and `useSearchText` (a search box whose value lives in the URL; root exports, so a page without a
   `DataList` does not need the TanStack Table entry).
 - `StatusBadge` (`tone`, `dot`, `icon`, `pulse`) and `StatusDot`: status labels with a glyph per
@@ -348,8 +507,8 @@ copy of small stateless pieces (`cn`, `Button`, `Table`), which is harmless.
 - `StatCard` (`label`, `value`, `icon`, `hint`, `tone`, `loading`, `href`/`onClick`, or `asChild`
   with a router `Link`): metric tile that fills its grid cell. `StatGroup` joins tiles into one strip
   (two per row, one shared row from `lg`, so a missing tile leaves no hole).
-- `SectionCard` (`title`, `description`, `action`, `headingLevel`, `flush`, `footer`): a titled
-  page section, action top right. With plain `Card`, put actions in `CardAction` inside
+- `SectionCard` (`title`, `description`, `actions`, `headingLevel`, `flush`, `footer`): a titled
+  page section, actions top right. With plain `Card`, put actions in `CardAction` inside
   `CardHeader` (a grid; `flex-row` on it does nothing).
 - `InspectorPanel` (`kind`, `title`, `name` when the title is markup, `status`, `onClose`,
   `footer`, `headingLevel`): the details panel of a selection, built to the `FlowGraph` `inspector`
@@ -365,12 +524,22 @@ Also in `@oakestra/ui` root (generic helpers that feature packages must be able 
   error state of a failed query, with a "Try again" button. Use it instead of building the alert.
   It reads `error.message` itself (same text as `describeError`), because `@oakestra/ui` cannot
   import `@oakestra/api`.
-- `format.ts` helpers (`formatBytes`, `formatMegabytes`, `formatPercent`, `formatRelativeTime`,
-  `initials`, `plural`, `formatDate(Time)`, `parseLegacyDate`/`formatLegacyDate`) and `downloadJson(filename,
-data)` / `downloadText`.
+- `format.ts` helpers (`formatBytes`, `formatMegabytes`, `BYTES_PER_MB`, `formatPercent`,
+  `formatRelativeTime`, `formatAge`, `formatCount`, `formatDuration`, `initials`, `plural`,
+  `formatDate(Time)`, `parseLegacyDate`/`formatLegacyDate`) and `downloadJson(filename,
+data)` / `downloadText`. `createToneMap` builds the one place a feature maps backend states to
+  `StatusTone`s (an unknown state gets the fallback) and `humanizeState` words a raw state.
+  `useColorScheme` reads the active theme from the `.dark` class.
+- `docs/addons/components.md` lists every export of the root and the subpaths by purpose, and
+  `packages/ui/src/components-docs.test.ts` fails when a runtime export of an entry is not named
+  there in backticks: add the line when you add a component.
 
 `@oakestra/ui/chart` also has `TimeSeriesChart`: line or area chart of `{ timestamp: Date, value:
-number }[]` with `unit` (`percent`, `bytes`, `number` or a formatter) and an accessible `title`.
+number }[]` with `unit` (`percent`, `bytes`, `number` or a formatter) and an accessible `title`,
+and `ChartCard` (a `WidgetFrame` around a chart with one height for loaded, loading and empty).
+Series colours: `seriesColor(i)`, `assignSeriesColors(keys)` (stable by sorted key) and
+`useChartColors()` (resolved strings, for canvas) over `--chart-1` to `--chart-8`
+(`CHART_COLOR_COUNT`).
 
 `@oakestra/ui/location-map` has `LocationMap`: lazy map of `{ lat, lng, radiusKm?, label, tone?, href? }[]`.
 Build entries with `toMapLocation(name, parseClusterLocation(cluster.cluster_location))`
@@ -395,7 +564,7 @@ gaps between columns and runs along dagre's lanes, never through a node. Edges f
 a trunk per gap; labels sit near the target, or on the edge's own lane when several edges merge
 into one target. Edges within a column or against the columns get no route and fall back to a
 step line. The frame's height follows the graph (`fitViewport` in `flow-viewport.ts`): the zoom that fits
-the frame's width, never below 0.6 so text stays readable (the rest is a pan away, starting at the
+the frame's width, never below 0.8 so text stays readable (the rest is a pan away, starting at the
 first column), bounded by `minHeight`/`maxHeight` (160/600). Callers set width and frame look in
 `className`, never a height. A ResizeObserver refits when the frame changes width; status
 updates never move the camera.
@@ -422,12 +591,25 @@ pulse and animated fits. The `.react-flow__*` theming sits next to the mapcn blo
 `styles.css`.
 
 `@oakestra/dashboard-sdk` root also exports `seedFromLists`, `useSearchParam(key, fallback)` (one
-search param as state, replacing the history entry) and, for `command.sources`, `readCached`,
-`searchTokens` and `matchesTokens`.
+search param as state, replacing the history entry), `useTabParam(ids)` (the active tab in `?tab=`,
+the first id is the default and keeps the URL clean, an unknown id falls back to it),
+`useListParams({ filters, defaultSort, defaultPageSize, params })` (search, filters, sort and page
+in `q`, `sort`, `page`, `size`; a value at its default leaves the URL, every write replaces the
+history entry and a new search or filter returns to page 1) and, for `command.sources`,
+`readCached`, `searchTokens` and `matchesTokens`.
+
+`usePreference(name, fallback, { isValid })` (SDK) is the home of personal view state (a view mode,
+a collapsed panel): `HostContextValue.preferences` is a `PreferenceStore` (`get`, `set`,
+`subscribe`), the shell's is `core/preferences/store.ts` (localStorage, cross-tab through the
+`storage` event), the test host's is in memory, and keys are `<user>:<scope>:<name>` with the addon
+id as scope (`shell` outside an addon), so users and addons never collide. The value is JSON; an
+unparsable or `isValid`-rejected stored value reads as `fallback`. Not for settings other people or
+the backend depend on (those are saved through a form) and never for secrets.
 
 `apps/shell/src/lib` keeps `zod-issues.ts` (`formatIssue`, Zod issues worded for people who write
 JSON by hand) for the addon manager's register dialog; the applications package has its own copy
-for SLA imports (`modules/applications/src/lib/zod-issues.ts`). `apps/shell/src/components` holds
+for SLA imports (`modules/applications/src/lib/zod-issues.ts`, used by `sla/model/document.ts`; the
+service form itself reports through `useSchemaForm`, not these). `apps/shell/src/components` holds
 `OakestraLogo`.
 
 TanStack Table is on v9 (`useTable`, `tableFeatures`, row models registered once at module scope
@@ -446,6 +628,17 @@ in `data-table.tsx`); the v8 `useReactTable` API does not exist there.
   `/addon-assets/<name>/api/...` and never refreshes or retries on a 401 (that answer belongs to
   the addon). `useAddonApi()` (SDK) is the addon-facing client; its `fetch` only accepts paths
   below `/addon-assets/<ADDON_ID>/api`.
+- `createJsonClient({ baseUrl, fetch, service, serviceLabel })` (`@oakestra/api`) is the one
+  transport for backends outside the system-manager spec: JSON in, the body parsed whatever the
+  Content-Type, an optional Standard Schema (`schema`, zod 4 included) validating the output, `send`
+  for status and headers, `stream` for the raw `Response`. Every failure is an `ApiError` with
+  `service` (`oakestra`, `addons-manager`, `marketplace` or an addon id), `code` (from the body's
+  `code`, `error_code` or `error`) and `fieldErrors` (path to messages, flattened from validation error bodies);
+  an abort is rethrown as is. `createAddonsClient` (addons-manager and marketplace) and the SDK's
+  `useAddonClient()` (the addon's own backend below `/addon-assets/<id>/api`, via
+  `addonBackendFetch`, service = addon id) are built on it. Only a 401 whose `service` is
+  `oakestra` ends the session (`isSessionError`), so an addon backend's 401 is shown like any
+  error.
 - Route loaders get `auth`, `api` and `queryClient` through `context.get(appRouterContext)`
   (`core/router/app-context.ts`), since they run outside React.
 - Addon management (marketplace + installed addons) is shell-internal and NOT part of the SDK's
@@ -530,8 +723,12 @@ modules/<name>/
   nav item with `roles` too). Data comes from `useQuery` in the page, keyed with
   `addonQueryKey('<name>', ...)`; a detail page reached from a list passes
   `initialData`/`initialDataUpdatedAt` from `seedFromLists(...)` (SDK) instead of a loader. A
-  missing entity (404, or `null` from a `select`) renders inline (an `EmptyState` with a link
-  back), not a route error.
+  missing entity (404, or `null` from a `select`) renders inline, not as a route error:
+  `QueryState` with `notFound` (a `NotFoundState` and a way back) does both.
+- **Pages:** each route component is `<Page title width>` with its content in `QueryState`, like
+  core pages (see "Feature modules"); lists are `DataList` fed by `useListParams`, and a record's
+  header tabs that are routes use `TabNav`. A page does not hand-build headings, skeletons or error
+  alerts.
 - **Crumbs:** the addon `label` is the first crumb and links to the mount, so the index route
   usually has none. A crumb that needs data is a named component
   (`function ClusterCrumb({ params }: AddonCrumbProps)`, `crumb: ClusterCrumb`) running its own
@@ -546,9 +743,13 @@ modules/<name>/
 - **Cross-package links:** plain absolute paths (`/infrastructure/clusters/...`) guarded with
   `useFeatureEnabled('<id>')`. Never import another package; a constant both need (such as
   `INFRASTRUCTURE_ROLES`) is repeated with a comment naming the original.
-- **Slots:** `Slot` from the SDK, like remote addons. Chrome that must only exist when something
-  is contributed (a tab list whose only tab would be the page's own) goes in `wrap`, the page
-  without it in `empty`; see `ApplicationDetailPage` in `modules/applications`.
+- **Slots:** `Slot` from the SDK, like remote addons. A page with tab points (`application.detail.tabs`
+  and its siblings) hosts them with `SlotTabs` (its own tabs first, the tab list only shows with
+  more than one tab in all, the active tab in `?tab=`, a vanished contributed tab falls back to
+  the first); the tab components come from `@oakestra/ui` as a `SlotTabsComponents` object
+  (`modules/applications/src/components/tab-components.ts`). Search params that only mean
+  something on one tab go in `tabParams`. Detail pages add contributed menu entries with
+  `useContributedActions`. The old `wrap`/`empty` recipe for tab lists is gone.
 - **Overview widgets:** `features/overview` is only the greeting, an empty state and the layout;
   every tile and section is a `home.widgets` contribution of the package that owns the data
   (`modules/applications/src/overview`, `ClustersTile` in `modules/infrastructure`), so a package a
@@ -566,7 +767,8 @@ modules/<name>/
 - **Styling:** plain Tailwind classes, no prefix (the shell scans `modules/*/src`). No CSS imports.
 - **Tests:** unit tests in the package with `renderInHost` from `@oakestra/dashboard-sdk/testing`
   (`api` mocks, `user`, `features`, `links`, `addon: { addonId, basePath: mount }`,
-  `route`/`path`). Page
+  `route`/`path`, `contributions`, `preferences`, `backend`; the packages keep their own
+  `vitest.config.ts`, unlike remote addons). Page
   tests against the real router, layout, guards and MSW backend go to `apps/shell/src/linked/`
   and render with `renderApp({ linked: linkedAddons, route, user })` (`modules` is optional
   there); `mockStore` and `mockServer.use()` work as in feature tests. `app/routes.test.tsx`
@@ -579,8 +781,37 @@ modules/<name>/
   `@oakestra/dashboard-sdk/vite`, which applies `withoutFallback(sharedDeps)` (`import: false`)
   and fixes the federation options (`./addon` expose, `remoteEntry.js`, manifest,
   `publicPath: 'auto'`). Addon source gets its name as `ADDON_ID` from `virtual:oakestra-addon`, so
-  the definition id cannot drift from the federation name; the example's `vitest.config.ts` merges
-  `vite.config.ts` so it resolves in tests (Module Federation switches itself off under Vitest).
+  the definition id cannot drift from the federation name. The plugin also fills the Vitest
+  defaults (`test.environment: 'jsdom'`, `test.css: false`, `test.setupFiles:
+['@oakestra/dashboard-sdk/testing/setup']` when the addon lists none; the addon's own values
+  win), so an addon has no `vitest.config.ts`: Vitest reads `vite.config.ts`, which also resolves
+  `virtual:oakestra-addon` (Module Federation switches itself off under Vitest). Its dev and
+  preview port defaults to `defaultAddonPort(name)` (FNV-1a hash into 5200 to 5999, `strictPort`);
+  `tools/create-addon/src/options.ts` keeps a tested copy, because tools may not import the SDK.
+- The plugin checks addon source classes: a prefix that is not the first segment (`sm:ex:flex`),
+  classes Tailwind generated no CSS for, `!important`, literal colours and arbitrary font sizes,
+  the default palette, gradients, shadows above `shadow-xs`. They warn (dev always warns); with
+  `strict: true` the build fails (the default turns `true` in the next release). A comment
+  `oakestra-style-ignore [rule...]` on the same or previous line silences one (`css-prefix.ts`
+  holds the rules and messages; the same scanner is exported as `./style-check` and drives the
+  `@oakestra/eslint-config` class rules, which share these names, except `unused-class`). The
+  unprefixed-selector check of the emitted CSS is independent and always fails the build.
+- `sharedDeps` also holds `@oakestra/api` (stateless, shared so an addon's `useAddonClient`
+  and schemas use the shell's copy), `@oakestra/ui/form`, and `react-hook-form`,
+  `@hookform/resolvers` and `zod`: the form layer reads RHF context an addon's own code provides,
+  so both must be one copy. An addon still lists them as dependencies (the build resolves them
+  for types and the host's copy wins at runtime): `react-hook-form`, `@hookform/resolvers` and
+  `zod` when it uses forms or schemas, as the template's `package.json` does.
+- The SDK test host (`./testing`, guide `docs/addons/testing.md`) must behave like the shell where
+  tests can tell: its `QueryClient` is built from `createQueryCaches` (`./host`, the same toast
+  policy as the shell: mutations toast once unless `meta.silent`, queries only when a refetch fails
+  over shown data, never a session error) and reports to `notify`, so a component that also
+  toasts in `onError` shows two entries in `notify.calls`. `backend` takes a `createFakeBackend`
+  (routes `'GET /pools'`, `:params`, `calls`, `use()` overrides, an unmatched request is a 404 plus
+  a warning) or a plain fetch function; without it a request rejects with a hint. `contributions`
+  also feed `useContributions`, `SlotTabs` and the detail-action hooks (same filter and order as
+  the shell), `preferences` the `usePreference` store. When the shell's behaviour behind one of
+  these changes, change the test host with it.
 - Anything holding React context or global state must be in `sharedDeps`. Import `@oakestra/ui`
   only from its root entry or the heavy-component subpaths listed below: other deep imports would
   bypass the share and duplicate component contexts.
@@ -606,15 +837,57 @@ to spot: use neutrals for content, `primary` only for interactive elements, and 
 `destructive` only for abnormal states (`StatCard`'s `tone` colors the value for those two only). No
 tinted icon boxes, gradients or uppercase eyebrow labels. Cards and panels get a hairline and at most
 `shadow-xs`. Related `StatCard`s go in a `StatGroup`. Radius follows hierarchy: tags `rounded-sm`,
-controls `rounded-md`, panels `rounded-lg`, overlays `rounded-xl`. `font-mono` is for real identifiers
-and machine values only.
+controls and tooltips `rounded-md`, panels and floating surfaces (menus, popovers, hover cards)
+`rounded-lg`, dialogs and sheets `rounded-xl`. Elevation follows the layer: panels `shadow-xs`, floating
+surfaces `shadow-md`, dialogs and sheets `shadow-lg`, all overlays on `bg-popover`. `font-mono` is
+for real identifiers and machine values only.
+
+Type has one scale: page title 24px (`Page`), dialog title 18px, section and card title 16px
+semibold (`sectionTitleClassName`), group heading 14px medium (`Subsection`), body 14px, caption
+12px. Hierarchy never rests on weight alone, and pages do not write heading classes themselves.
+Focus, hover and these titles come from the class recipes (see "Shared components"). Motion:
+colours 150 ms, overlays and expanding parts 200 ms ease-out (a sheet opens in 300 ms). Reduced
+motion is one global rule in `styles.css` (spinners exempt), so components carry no
+`motion-reduce` classes. Tooltips wait 300 ms (`TooltipProvider` in `app/providers.tsx` and the
+one inside `SidebarProvider`).
+
+Page conventions (wording in `docs/addons/wording.md`): the create action
+sits in the `Page` header and repeats with the same label and icon in the empty state; destructive
+actions are a menu item or an outline button that opens a `ConfirmDialog`, only the confirm button
+is red and it names the thing ("Delete application"); a disabled control says why
+(`DisabledReason`, `disabledReason`), never through a native `title`; facts in one line go through
+`MetaList`; toasts read "<Thing> <name> <what happened>".
 
 Collections are lists and cards, not tables: `DataList` with `Item`s or `Card`s (see "Shared
 components"). `DataTable` stays public for addons, the dashboard's own pages do not use it.
 
 The page scrolls inside the panel, where neither the browser nor react-router manage it:
 `usePageScroll` (`app/layouts`) opens a new path at the top and restores the offset on back. It
-ignores search params, which hold page state.
+ignores search params, which hold page state. Widths and gutters are variables of `styles.css`
+(`--oak-readable-max`, `--oak-form-max`, `--oak-gutter-x/y`, `--oak-header-height`), mapped to
+`max-w-readable/form` and `h-app-header` in `theme.css`:
+use `Page width`, not a `max-w-*` of your own, and the variables for anything that must reach the
+panel edge or stick below the header.
+
+`ShellPageChrome` (`app/layouts`, around `AddonIssuesNotice` and the outlet in `AppLayout`) is the
+`PageChromeProvider` of the shell: it feeds every `Page` title to `document.title` ("<title> -
+Oakestra", the innermost page wins, the deepest text breadcrumb when a page renders no `Page`),
+gives `PageLink`/`TabNavLink` the router's `NavLink`, and owns the app's single `useBlocker`:
+every form with unsaved changes registers through `UnsavedChangesGuard` and a change of path
+(search params are page state, they never ask) opens one "Discard unsaved changes?" dialog; closing
+the tab gets the browser's prompt.
+
+Sidebar rules (`app/layouts/nav-model.ts`, `AppNav.tsx`, `use-nav.ts`): remote addons always land
+in the Addons group whatever `group` they ask for (a preset `group` can move one); core modules and
+linked packages keep theirs. The Addons group is one A to Z list: preset `order` pins first, then
+one block per source sorted by the label of its first item (case-insensitive, digits by value), so
+an addon's items stay together and arrival order never moves anything. A remote addon still
+downloading is a skeleton row (`loadingAddonRows`) in the place its block will take, none for a
+failed, incompatible, hidden or moved one. The Addons group is collapsible (it opens by itself
+when the active page is inside it) and the sidebar's open state is kept; both are personal
+preferences through `usePreference` (`nav.addons.open`, `sidebar.open`,
+stored in localStorage under `oakestra.pref.v1:`, scoped by user and addon id, by
+`core/preferences/store.ts`; a store that cannot write keeps them in memory).
 
 The account menu (`UserMenu`, with the theme picker) sits in the sidebar footer. The theme is a
 preference of the account, so it has no place on the Settings page. The sidebar scrolls apart from
@@ -630,9 +903,15 @@ token values, component utilities), which also adds `modules/*/src` as a Tailwin
 only detects classes below the Vite root, and linked module packages have no stylesheet or prefix
 of their own. Keep that `@source` a file glob (`**/*.{ts,tsx}`); a glob ending in a directory
 matches nothing, silently.
-Addons import only `tailwindcss/theme.css`, `tailwindcss/utilities.css` and `@oakestra/ui/theme.css`
-(see `addons/example/src/addon.css`). `theme.css` holds only the `@theme inline` mapping, never
-values, so the shell stays the one owner of the variables.
+Addons import only `@oakestra/ui/addon-theme.css` (instead of `tailwindcss/theme.css`),
+`tailwindcss/utilities.css` and `@oakestra/ui/theme.css` (see `addons/example/src/addon.css`; the
+template's is the same). `theme.css` holds only the `@theme inline` mapping, never values, so the
+shell stays the one owner of the variables. `addon-theme.css` (`packages/ui/src/styles/`) is
+Tailwind's default theme minus the colour palette, shadows above `xs` and text sizes above `2xl`
+(`@theme default`, so an addon can still override), which makes `ex:bg-red-500` generate nothing
+and the build report it as unused. Its values are copies, and `addon-theme.test.ts` compares them
+with the installed Tailwind (bump Tailwind, rerun it). The example defines its fuchsia probe
+colours in its own `@theme` block; a real addon uses the tokens.
 
 Addon utilities carry a per-addon Tailwind prefix (`prefix(ex)` on the theme import, classes like
 `ex:flex ex:md:hidden`, lowercase letters only). The addon stylesheet loads after the shell's in
@@ -643,6 +922,7 @@ addon code and in doc samples gets the prefix, including `className` passed to `
 components. `oakestraAddon({ prefix })` fails `vite build` when an emitted CSS asset has a class
 selector without the prefix (bare `.dark` exempt) and warns in dev; `prefix` must equal the one in
 `addon.css`. An e2e test in `addon-runtime.spec.ts` applies the same rule to the deployed example.
+The class checks of `oakestraAddon()` are in "Module Federation rules".
 
 To add a shadcn component: run `pnpm dlx shadcn@4 add <name>` in `packages/ui`, rewrite its
 `@oakestra/ui/...` and `cn` imports to relative paths, drop any `next-themes` usage, and export it
@@ -659,26 +939,41 @@ Rules: a docs page renders all stories of a file at once, so use `useId()` inste
 tag stories that render an open modal with `tags: ['!autodocs']`. Keep docs previews inline:
 `docs.story.inline: false` iframes do not get the theme global (the sidebar story contains its
 position-fixed layout with a `transform` frame instead). CI builds it after `pnpm build`.
+`src/stories-coverage.test.ts` fails when a story does not import a runtime export of an entry from
+that entry (hooks, helpers, sub-parts and host plumbing are listed in its `NO_STORY` with a reason);
+it shares the export reader `src/entry-exports.ts` with `components-docs.test.ts`.
 
 ## Import boundaries
 
 Enforced by `packages/eslint-config` (`eslint-plugin-boundaries` plus `no-restricted-imports`) and
-covered by `packages/eslint-config/boundaries.test.js`:
+covered by `packages/eslint-config/boundaries.test.js` and `rules/rules.test.js`. The addon rules
+live in `restrictions.js`, which the published `./addon` preset, the `addons/*` blocks of the
+monorepo config and the `modules/*` blocks all share, so they cannot drift:
 
-- `addons/*` import only their own files, `@oakestra/dashboard-sdk`, `@oakestra/ui` and types from
-  `@oakestra/api`. Addons ship as separate containers; anything else would not exist at runtime.
-  `@oakestra/dashboard-sdk/testing` is allowed in addon `*.test.ts(x)` only, never in addon
-  runtime code or shell production code; `@oakestra/dashboard-sdk/vite` only in addon
-  `vite.config.ts` and `vitest.config.ts`.
-- `modules/*` follow the addon rules (own files, SDK, `@oakestra/ui` root and subpaths, types of
-  `@oakestra/api`, the SDK testing entry in tests), minus `@oakestra/ui/*.css`,
-  `/federation` and `virtual:oakestra-addon`. They never import each other or the shell. Only the
-  shell's `src/app` (and the tests in `src/linked`) import them.
+- `addons/*` import only their own files, `@oakestra/dashboard-sdk`, `@oakestra/ui` and
+  `@oakestra/api`. `@oakestra/api` is a shared singleton, so its schemas and status helpers are
+  fine at runtime; only the client factories (`createOakestraApi`, `createOakestraClient`,
+  `createAddonsClient`, `createAddonsManagerApi`, `createMarketplaceApi`, `createJsonClient`) are
+  banned, because the host owns the token (`useOakestraApi()`, `useAddonClient()`). Addons ship as
+  separate containers; anything else would not exist at runtime. Banned SDK entries:
+  `/federation` (`oakestraAddon()` configures Module Federation), `/style-check` (Node only, for
+  ESLint) and `/host` (shell and test host only); `/testing` is allowed in addon `*.test.ts(x)`
+  only, never in addon runtime code or shell production code; `/vite` only in addon `vite.config.ts`
+  and `vitest.config.ts` (addons have no `vitest.config.ts`, the plugin sets the Vitest defaults,
+  the setup file is named by string, not imported). Deep `@oakestra/*/src` imports are banned
+  everywhere.
+- `modules/*` follow the addon rules (own files, SDK, `@oakestra/ui` root and subpaths,
+  `@oakestra/api` minus the client factories, the SDK testing entry in tests), minus
+  `@oakestra/ui/*.css` and `virtual:oakestra-addon`. They never import each other or the shell. Only
+  the shell's `src/app` (and the tests in `src/linked`) import them.
 - `features/*` use `core`, the shared `src/components` and `src/lib`, the packages and their own files; another feature only via its
   `index.ts`. `core` never imports features.
 - `packages/ui` never imports the SDK, and the SDK never imports the shell or `ui` sources. The
-  SDK may use `@oakestra/api` (for the `OakestraApi` type); `@oakestra/api` imports nothing
-  internal.
+  SDK may use `@oakestra/api`, at runtime too (`createJsonClient` behind `useAddonClient`,
+  `isApiError`, `describeError`; addons get that copy because `@oakestra/api` is in `sharedDeps`);
+  `@oakestra/api` imports nothing internal. `@oakestra/ui/form` and the other subpaths import the
+  root by package name, never by relative path. `@oakestra/dashboard-sdk/host` is for the shell and
+  the SDK's own `./testing` only, not addons.
 - `@oakestra/mocks` and `src/test` are allowed in shell tests, `src/test` and `src/mock-api.ts`
   only. Production code importing them fails lint, and `scripts/assert-prod-bundle.mjs` fails the
   build if mock code reaches `dist/`.
@@ -836,9 +1131,19 @@ plus `app/layouts/command-palette/`. Its contract (`command.actions`, `command.s
 ## Failures the shell shows
 
 - `ContributionBoundary` renders a failed contribution inline, without a frame (it sits in cards,
-  tab panels and bare pages): message, **Reload** (resets the boundary) and a collapsed error
-  text. A chunk load error (`chunk-load-error.ts`) offers **Reload page** instead, because the
-  boundary cannot download the code again.
+  tab panels and bare pages): "<label> from <origin> failed to render" (origin is the addon's
+  `displayName`, the label people know, falling back to its id), **Try again** (resets the
+  boundary; its `aria-label` names the contribution) and a collapsed "Error details". A chunk load
+  error (`chunk-load-error.ts`) offers **Reload page** instead, because the boundary cannot
+  download the code again.
+- The shell's own error screens are `PageMessage` states from `@oakestra/ui`: `NotFoundPage`
+  (404 route), `ForbiddenPage` (`requireRole` and role-gated addon routes) and `RouteErrorPage`
+  (`CrashState` "Could not show this page" with Reload page), all `standalone` so the title is the
+  h1. As the `errorElement` of a layout route it gets `fullscreen` and renders in
+  `StandaloneFrame` (centred, with the logo), which `ConfigErrorPage` shares, because no app
+  chrome is around it then. `AppLoading` (`app/errors`) is the pulsing logo of the hydrate
+  fallback. A page with data shows
+  the same states inline through `QueryState`.
 - `app/layouts/AddonIssuesNotice.tsx` tells Admins (with the addon manager enabled) about remote
   addons that are `failed` for 30 s (`ADDON_ISSUE_GRACE_MS`, the container of a new install fails
   its first loads) or `incompatible` at once. Dismissals live in `sessionStorage` keyed by name,
@@ -904,10 +1209,15 @@ and `POST /__test/reset` (keeps the delays).
 
 ## Addon manager
 
-`features/addon-manager` (Admin only, one nav item "Addons", its page tabs are the only switch between the two) has two real routes under `/addon-manager`:
-`installed` (DataTable, detail sheet, disable then remove, "Dashboard UI" column from the addon
+`features/addon-manager` (Admin only, one nav item "Addons", its page tabs are the only switch between the two) has two real routes under `/addon-manager`.
+`AddonManagerLayout` is the one `<Page title="Addons">` with a `TabNav` (Installed and Marketplace,
+with counts and a warning dot on Installed) and an `Outlet`; the two pages render only their
+content. `installed` (DataList, detail sheet with an "Open settings" link for an addon that
+declares `settings`, disable then remove, "Dashboard UI" column from the addon
 registry showing `addonLabel(entry)`, the definition's `label` once loaded, plus a section for registry UIs without an installed record such as dev overrides) and
-`marketplace` (card grid, install, register, delete a definition). `/addon-manager` and the old
+`marketplace` (card grid, install, register, delete a definition; "Register addon" is a header
+action of the layout, shown on the marketplace route, and its dialog opens through `?register=1`,
+so the empty state can offer the same action). `/addon-manager` and the old
 `/settings/addons` redirect to `installed`; the prefix is not `/addons` because `/addons/:addonId/*`
 belongs to addon pages. The installed query polls every 2.5s while an addon is installing or
 disabling and every 10s otherwise (while the tab is visible), because the monitor reports crashes

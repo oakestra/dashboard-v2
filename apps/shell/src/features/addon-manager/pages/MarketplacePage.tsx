@@ -1,6 +1,6 @@
 import { useSearchParam } from '@oakestra/dashboard-sdk';
 import type { MarketplaceAddon } from '@oakestra/api';
-import { Button, ConfirmDialog, EmptyState, QueryErrorAlert } from '@oakestra/ui';
+import { Button, ConfirmDialog, EmptyState, QueryErrorAlert, Stack } from '@oakestra/ui';
 import { DataList, type DataListSortOption } from '@oakestra/ui/data-table';
 import { useQuery } from '@tanstack/react-query';
 import { PlusIcon, SearchXIcon, StoreIcon } from 'lucide-react';
@@ -12,7 +12,6 @@ import { useDeleteDefinition, useInstallAddon } from '../api/mutations';
 import { installedAddonsQuery, marketplaceAddonsQuery } from '../api/queries';
 import { MarketplaceCard } from '../components/MarketplaceCard';
 import { MarketplaceDetailsDialog } from '../components/MarketplaceDetailsDialog';
-import { RegisterAddonDialog } from '../components/RegisterAddonDialog';
 import { INSTALLED_PATH } from '../paths';
 
 const searchValue = (addon: MarketplaceAddon) =>
@@ -32,7 +31,7 @@ export function MarketplacePage() {
   const [search, setSearch] = useSearchParam('q');
   const [details, setDetails] = useState<MarketplaceAddon | null>(null);
   const [deleting, setDeleting] = useState<MarketplaceAddon | null>(null);
-  const [registerOpen, setRegisterOpen] = useState(false);
+  const [, setRegister] = useSearchParam('register');
   const install = useInstallAddon();
   const deleteDefinition = useDeleteDefinition();
 
@@ -42,6 +41,12 @@ export function MarketplacePage() {
   );
   const deletingInstalled = deleting ? installedByDefinition.get(deleting._id) : undefined;
 
+  const installBlockedReason = !installed.isSuccess
+    ? 'Installing is paused until the installed addons have loaded'
+    : install.isPending
+      ? 'Another install is starting'
+      : undefined;
+
   function startInstall(addon: MarketplaceAddon) {
     install.mutate(
       { marketplaceId: addon._id, name: addon.name },
@@ -50,19 +55,12 @@ export function MarketplacePage() {
     );
   }
 
-  const registerButton = (
-    <Button onClick={() => setRegisterOpen(true)}>
-      <PlusIcon aria-hidden />
-      Register addon
-    </Button>
-  );
-
   return (
-    <div className="space-y-6">
+    <Stack gap="lg">
       {installed.isError && marketplace.isSuccess ? (
         <QueryErrorAlert
           data-testid="installed-unknown"
-          title="Installed addons are unknown"
+          title="Could not load the installed addons"
           error={installed.error}
           onRetry={() => void installed.refetch()}
         >
@@ -71,36 +69,31 @@ export function MarketplacePage() {
       ) : null}
 
       {marketplace.isError ? (
-        <>
-          {/* Registering does not depend on the list, so it survives the list's failure. */}
-          <div className="flex justify-end">{registerButton}</div>
-          <QueryErrorAlert
-            data-testid="marketplace-error"
-            title="Could not load the marketplace"
-            error={marketplace.error}
-            onRetry={() => void marketplace.refetch()}
-          />
-        </>
+        <QueryErrorAlert
+          data-testid="marketplace-error"
+          title="Could not load the marketplace"
+          error={marketplace.error}
+          onRetry={() => void marketplace.refetch()}
+        />
       ) : (
         <DataList
           label="Marketplace"
           noun="addon"
           layout="grid"
           data={marketplace.data}
-          isLoading={marketplace.isPending}
+          loading={marketplace.isPending}
           getRowId={(addon) => addon._id}
           searchValue={searchValue}
           sortOptions={SORT_OPTIONS}
           searchPlaceholder="Search the marketplace"
           globalFilter={search}
           onGlobalFilterChange={setSearch}
-          toolbar={registerButton}
           renderItem={(addon) => (
             <MarketplaceCard
               addon={addon}
               installed={installedByDefinition.get(addon._id)}
               installing={install.isPending && install.variables?.marketplaceId === addon._id}
-              canInstall={installed.isSuccess && !install.isPending}
+              installBlockedReason={installBlockedReason}
               onInstall={() => startInstall(addon)}
               onDetails={() => setDetails(addon)}
               onDelete={() => setDeleting(addon)}
@@ -111,6 +104,12 @@ export function MarketplacePage() {
               icon={<StoreIcon />}
               title="The marketplace is empty"
               description="Register an addon definition to make it available here."
+              actions={
+                <Button onClick={() => setRegister('1')}>
+                  <PlusIcon aria-hidden />
+                  Register addon
+                </Button>
+              }
             />
           }
           noResultsState={
@@ -118,7 +117,7 @@ export function MarketplacePage() {
               icon={<SearchXIcon />}
               title="No addons match your search"
               description="Try another name or image."
-              action={
+              actions={
                 <Button variant="outline" size="sm" onClick={() => setSearch('')}>
                   Clear search
                 </Button>
@@ -132,10 +131,9 @@ export function MarketplacePage() {
         addon={details}
         onClose={() => setDetails(null)}
         installed={details ? installedByDefinition.get(details._id) : undefined}
-        canInstall={installed.isSuccess && !install.isPending}
+        installBlockedReason={installBlockedReason}
         onInstall={startInstall}
       />
-      <RegisterAddonDialog open={registerOpen} onOpenChange={setRegisterOpen} />
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => {
@@ -159,6 +157,6 @@ export function MarketplacePage() {
           }
         }}
       />
-    </div>
+    </Stack>
   );
 }

@@ -11,15 +11,20 @@ import {
 import { useAddonPath, useFeatureEnabled, usePermissions } from '@oakestra/dashboard-sdk';
 import {
   Button,
+  cn,
   Fact,
   FactList,
+  focusRingClassName,
+  focusRingInsetClassName,
   formatBytes,
   formatPercent,
   formatRelativeTime,
   InspectorPanel,
   InspectorSection,
+  MetaList,
   plural,
   PointerGauge,
+  rowHoverClassName,
   StatusBadge,
   StatusDot,
 } from '@oakestra/ui';
@@ -48,7 +53,8 @@ import {
   placementNodeId,
 } from '../topology';
 
-const linkButtonClassName = 'text-left text-primary hover:underline';
+// Links and select buttons in the panel read as links: primary text, underline on hover.
+const linkClassName = cn('rounded-sm text-left text-primary hover:underline', focusRingClassName);
 
 /**
  * The reason to act, above everything else in the body. The glyph carries the tone, the text stays
@@ -66,7 +72,7 @@ function Attention({ attention, href }: { attention: TopologyAttention; href?: s
         {/* The instance page has the logs, which is the next thing anyone reading the reason needs. */}
         {href && attention.instanceNumber !== undefined ? (
           <p>
-            <Link to={href} className="text-primary hover:underline">
+            <Link to={href} className={linkClassName}>
               Open instance {attention.instanceNumber}
             </Link>
           </p>
@@ -86,7 +92,7 @@ function SelectButton({
   children: ReactNode;
 }) {
   return (
-    <button type="button" onClick={() => onSelect(id)} className={linkButtonClassName}>
+    <button type="button" onClick={() => onSelect(id)} className={linkClassName}>
       {children}
     </button>
   );
@@ -104,7 +110,7 @@ function ServiceRows({
   onSelect: (id: string) => void;
 }) {
   return (
-    <ul className="divide-y rounded-lg border">
+    <ul className="divide-y overflow-hidden rounded-lg border">
       {services.map((service) => {
         const status =
           clusterId === null
@@ -117,7 +123,11 @@ function ServiceRows({
             <button
               type="button"
               onClick={() => onSelect(placementNodeId(service._id, clusterId))}
-              className="flex min-h-11 w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+              className={cn(
+                'flex min-h-11 w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm',
+                rowHoverClassName,
+                focusRingInsetClassName,
+              )}
             >
               <StatusDot tone={status.tone} pulse={status.pulse} />
               <span className="min-w-0 flex-1 truncate">{service.microservice_name}</span>
@@ -150,7 +160,7 @@ function InstanceRows({
         const status = describeStatus(instance.status);
         const metrics = isMeasured(instance, reporting);
         return (
-          <li key={instance.instance_number} className="space-y-0.5 px-3 py-2 text-sm">
+          <li key={instance.instance_number} className="flex flex-col gap-0.5 px-3 py-2 text-sm">
             <div className="flex items-center gap-2.5">
               <StatusDot tone={status.tone} pulse={status.pulse} stale={!reporting} />
               <span className="min-w-0 flex-1 truncate">
@@ -162,7 +172,7 @@ function InstanceRows({
                     'instances',
                     String(instance.instance_number),
                   )}
-                  className="text-primary hover:underline"
+                  className={linkClassName}
                   aria-label={`Open instance ${instance.instance_number}`}
                 >
                   Instance {instance.instance_number}
@@ -173,7 +183,7 @@ function InstanceRows({
               </span>
             </div>
             {instance.worker_id || metrics ? (
-              <div className="flex flex-wrap items-baseline gap-x-3 pl-[1.125rem] text-xs text-muted-foreground">
+              <MetaList size="xs" className="pl-[1.125rem]">
                 {instance.worker_id ? (
                   <span className="font-mono" title={instance.worker_id}>
                     {shortWorkerId(instance.worker_id)}
@@ -185,7 +195,7 @@ function InstanceRows({
                     <span>Memory {formatBytes(instance.memory_percent)}</span>
                   </>
                 ) : null}
-              </div>
+              </MetaList>
             ) : null}
           </li>
         );
@@ -366,7 +376,7 @@ function ClusterBody({
         <Fact label="Location">{formatClusterLocation(cluster?.cluster_location)}</Fact>
         {cluster && reporting ? (
           <>
-            <Fact label="Workers">{cluster.active_nodes ?? 0}</Fact>
+            <Fact label="Nodes">{cluster.active_nodes ?? 0}</Fact>
             <Fact label="CPU">
               {cpu === undefined ? undefined : (
                 <PointerGauge

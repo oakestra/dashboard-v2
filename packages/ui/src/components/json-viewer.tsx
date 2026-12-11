@@ -2,6 +2,7 @@ import { ChevronRightIcon, DownloadIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { downloadJson } from '../lib/download';
+import { focusRingInsetClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { Button } from './button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './collapsible';
@@ -34,14 +35,14 @@ export function JsonViewer({
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className={cn('rounded-md border bg-muted/30', className)}
+      className={cn('rounded-lg border bg-muted/30', className)}
     >
       <div className="flex items-center justify-between gap-2 px-2 py-1">
         <CollapsibleTrigger asChild>
           <Button variant="ghost" size="sm" className="group gap-1">
             <ChevronRightIcon
               aria-hidden
-              className="transition-transform group-data-[state=open]:rotate-90"
+              className="transition-transform duration-200 group-data-[state=open]:rotate-90"
             />
             {title}
           </Button>
@@ -62,13 +63,14 @@ export function JsonViewer({
           ) : null}
         </div>
       </div>
-      <CollapsibleContent>
+      <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
         <pre
           // Keyboard users need focus on a scrollable region to scroll it.
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
           className={cn(
             'overflow-auto border-t p-3 font-mono text-xs leading-relaxed',
+            focusRingInsetClassName,
             maxHeightClassName,
           )}
         >
@@ -78,3 +80,4 @@ export function JsonViewer({
     </Collapsible>
   );
 }
+export type { JsonViewerProps };

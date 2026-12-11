@@ -1,15 +1,5 @@
 import type { SlotSource, Widget, WidgetSize } from '@oakestra/dashboard-sdk';
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-  PageHeader,
-  SourceTag,
-  StatGroup,
-} from '@oakestra/ui';
+import { CardGrid, EmptyState, Page, SourceTag, Stack, StatGroup, WidgetFrame } from '@oakestra/ui';
 import { LayoutDashboardIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -32,10 +22,12 @@ const isCard = isSize('card');
 const HIDE_EMPTY = 'empty:hidden [&>:empty]:hidden';
 
 // `stat` and `wide` widgets draw their own frame, so a crashed one has none. The error state has no
-// frame of its own either (it also renders in cards and tab panels), so it gets it from here.
-const STAT_CRASH_FRAME = '[&>[data-slot=contribution-error]]:p-4';
+// frame of its own either (it also renders in cards and tab panels), so it gets it from here, with
+// the padding of the frame it stands in for (StatCard, SectionCard).
+const STAT_CRASH_FRAME =
+  '[&>[data-slot=contribution-error]]:px-5 [&>[data-slot=contribution-error]]:py-4';
 const WIDE_CRASH_FRAME =
-  '[&>[data-slot=contribution-error]]:bg-card [&>[data-slot=contribution-error]]:rounded-lg [&>[data-slot=contribution-error]]:border [&>[data-slot=contribution-error]]:p-4';
+  '[&>[data-slot=contribution-error]]:bg-card [&>[data-slot=contribution-error]]:rounded-lg [&>[data-slot=contribution-error]]:border [&>[data-slot=contribution-error]]:shadow-xs [&>[data-slot=contribution-error]]:p-5';
 
 function frame(widget: Widget, source: SlotSource, content: ReactNode, className?: string) {
   return (
@@ -60,9 +52,7 @@ export function OverviewPage() {
   const widgets = useContributions('home.widgets');
 
   return (
-    <div className="space-y-4">
-      <PageHeader title="Overview" />
-
+    <Page title="Overview">
       {widgets.length === 0 ? (
         <EmptyState
           data-testid="overview-empty"
@@ -88,42 +78,43 @@ export function OverviewPage() {
         />
       </StatGroup>
 
-      <div className={`flex flex-col gap-4 ${HIDE_EMPTY}`} data-testid="home-sections">
+      {/* Sections in their own right, so they keep the page's rhythm between them. */}
+      <Stack gap="lg" className={HIDE_EMPTY} data-testid="home-sections">
         <Slot
           point="home.widgets"
           filter={isWide}
           render={(widget, content, source) => frame(widget, source, content, WIDE_CRASH_FRAME)}
         />
-      </div>
+      </Stack>
 
       {/* No empty state of its own: a page without any widget has the one above. */}
-      <section
+      <CardGrid
+        columns={3}
+        role="region"
         aria-label="Widgets"
-        className="grid gap-4 empty:hidden md:grid-cols-2 xl:grid-cols-3"
+        className="empty:hidden"
         data-testid="home-widgets"
       >
         <Slot
           point="home.widgets"
           filter={isCard}
           render={(widget, content, source) => (
-            <Card
+            <WidgetFrame
+              title={widget.title}
+              actions={
+                source.remote ? (
+                  <SourceTag name={source.displayName ?? source.id} version={source.version} />
+                ) : undefined
+              }
               data-testid="home-widget"
               data-widget-id={`${source.id}:${widget.id}`}
               data-size="card"
             >
-              <CardHeader>
-                <CardTitle>{widget.title}</CardTitle>
-                {source.remote ? (
-                  <CardAction>
-                    <SourceTag name={source.displayName ?? source.id} version={source.version} />
-                  </CardAction>
-                ) : null}
-              </CardHeader>
-              <CardContent>{content}</CardContent>
-            </Card>
+              {content}
+            </WidgetFrame>
           )}
         />
-      </section>
-    </div>
+      </CardGrid>
+    </Page>
   );
 }

@@ -31,7 +31,7 @@ export function LogsCard({ logs, filename, updatedAt }: LogsCardProps) {
     <SectionCard
       title="Logs"
       description={`Updated ${formatRelativeTime(updatedAt)}`}
-      action={
+      actions={
         logs ? (
           <>
             <CopyButton value={logs} label="Copy logs" text="Copy" variant="outline" />

@@ -1,4 +1,4 @@
-import { Button, EmptyState, Skeleton } from '@oakestra/ui';
+import { Button, PageMessage, PageSkeleton } from '@oakestra/ui';
 import { CloudOffIcon, PowerOffIcon, PuzzleIcon, TriangleAlertIcon } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useParams, useRoutes } from 'react-router';
@@ -147,12 +147,7 @@ function AddonPageNotFound({ label }: { label: string }) {
 }
 
 function AddonPageSkeleton() {
-  return (
-    <div className="space-y-4" data-testid="addon-loading">
-      <Skeleton className="h-8 w-64" />
-      <Skeleton className="h-40 w-full" />
-    </div>
-  );
+  return <PageSkeleton data-testid="addon-loading" />;
 }
 
 function AddonMessage({
@@ -173,23 +168,14 @@ function AddonMessage({
   const hasAddonManager = useModuleEnabled('addon-manager');
   const canManage = isAdmin && hasAddonManager;
   return (
-    <EmptyState
+    <PageMessage
+      standalone
       data-testid={testId}
-      className="mx-auto max-w-xl py-16"
       icon={icon}
       title={title}
-      description={
+      detail={detail}
+      actions={
         <>
-          {children}
-          {detail ? (
-            <code className="bg-muted text-muted-foreground mt-3 block rounded-md px-3 py-2 text-left font-mono text-xs break-words whitespace-pre-wrap">
-              {detail}
-            </code>
-          ) : null}
-        </>
-      }
-      action={
-        <div className="flex flex-wrap justify-center gap-2">
           {/* Not "overview": `/` leads to the preset's start page, which may be another one. */}
           <Button asChild>
             <Link to="/">Back to start</Link>
@@ -199,8 +185,10 @@ function AddonMessage({
               <Link to="/addon-manager/installed">Manage addons</Link>
             </Button>
           ) : null}
-        </div>
+        </>
       }
-    />
+    >
+      {children}
+    </PageMessage>
   );
 }

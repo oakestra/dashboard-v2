@@ -10,7 +10,7 @@ import type { CoreModule } from '../core/modules';
 import { createRouterContext, type AppRouterContext } from '../core/router/app-context';
 import type { RouteHandle } from '../core/router/route-handle';
 import { NotFoundPage } from './errors/NotFoundPage';
-import { PageSkeleton } from './errors/PageSkeleton';
+import { AppLoading } from './errors/AppLoading';
 import { ForbiddenPage, RouteErrorPage } from './errors/RouteErrorPage';
 import { AppLayout } from './layouts/AppLayout';
 import { AuthLayout } from './layouts/AuthLayout';
@@ -52,8 +52,8 @@ export function createAppRoutes(
     {
       id: 'public',
       Component: AuthLayout,
-      ErrorBoundary: RouteErrorPage,
-      HydrateFallback: PageSkeleton,
+      errorElement: <RouteErrorPage fullscreen />,
+      HydrateFallback: AppLoading,
       children: modules.flatMap((module) => module.publicRoutes ?? []),
     },
     {
@@ -61,10 +61,10 @@ export function createAppRoutes(
       path: '/',
       Component: AppLayout,
       loader: requireAuth,
-      // Errors of the layout itself (or of requireAuth) replace the whole page.
-      ErrorBoundary: RouteErrorPage,
+      // Errors of the layout itself (or of requireAuth) replace the whole page, sidebar included.
+      errorElement: <RouteErrorPage fullscreen />,
       // Shown while the session is restored and the first lazy route module loads.
-      HydrateFallback: PageSkeleton,
+      HydrateFallback: AppLoading,
       // Named like the sidebar entry it links to. A preset without the overview sends `/` to its own
       // home page, which this crumb cannot name.
       handle: {

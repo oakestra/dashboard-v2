@@ -96,6 +96,6 @@ export const Grid: Story = {
   },
 };
 
-export const Loading: Story = { args: { data: undefined, isLoading: true } };
+export const Loading: Story = { args: { data: undefined, loading: true } };
 
 export const Empty: Story = { args: { data: [] } };

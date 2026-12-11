@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DisabledReason,
   ScrollArea,
 } from '@oakestra/ui';
 
@@ -21,7 +22,8 @@ interface MarketplaceDetailsDialogProps {
   addon: MarketplaceAddon | null;
   onClose: () => void;
   installed: InstalledAddon | undefined;
-  canInstall: boolean;
+  /** Why installing is off right now, or undefined when it is possible. */
+  installBlockedReason: string | undefined;
   onInstall: (addon: MarketplaceAddon) => void;
 }
 
@@ -29,7 +31,7 @@ export function MarketplaceDetailsDialog({
   addon,
   onClose,
   installed,
-  canInstall,
+  installBlockedReason,
   onInstall,
 }: MarketplaceDetailsDialogProps) {
   return (
@@ -42,7 +44,7 @@ export function MarketplaceDetailsDialog({
                 {addon.name}
                 {addon.ui ? <Badge variant="secondary">Dashboard UI</Badge> : null}
               </DialogTitle>
-              <DialogDescription>{addon.description || 'No description.'}</DialogDescription>
+              <DialogDescription>{addon.description || 'No description'}</DialogDescription>
             </DialogHeader>
             <ScrollArea className="-mx-2 min-h-0 flex-1 px-2">
               {addon.ui ? (
@@ -69,16 +71,18 @@ export function MarketplaceDetailsDialog({
                   </Link>
                 </Button>
               ) : (
-                <Button
-                  disabled={!canInstall}
-                  onClick={() => {
-                    onClose();
-                    onInstall(addon);
-                  }}
-                >
-                  <DownloadIcon aria-hidden />
-                  Install
-                </Button>
+                <DisabledReason reason={installBlockedReason}>
+                  <Button
+                    disabled={installBlockedReason !== undefined}
+                    onClick={() => {
+                      onClose();
+                      onInstall(addon);
+                    }}
+                  >
+                    <DownloadIcon aria-hidden />
+                    Install
+                  </Button>
+                </DisabledReason>
               )}
             </DialogFooter>
           </>

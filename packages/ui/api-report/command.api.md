@@ -12,13 +12,21 @@ import * as React_2 from 'react';
 export function Command(input: React_2.ComponentProps<typeof Command_2>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function CommandDialog(input: React_2.ComponentProps<typeof Dialog> & {
-    title?: string;
-    description?: string;
+export function CommandDialog(input: CommandDialogProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface CommandDialogProps extends React_2.ComponentProps<typeof Dialog> {
+    // (undocumented)
     className?: string;
+    // (undocumented)
     commandProps?: React_2.ComponentProps<typeof Command_2>;
+    // (undocumented)
+    description?: string;
+    // (undocumented)
     showCloseButton?: boolean;
-}): React_2.JSX.Element;
+    // (undocumented)
+    title?: string;
+}
 
 // @public (undocumented)
 export function CommandEmpty(input: React_2.ComponentProps<typeof Command_2.Empty>): React_2.JSX.Element;

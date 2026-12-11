@@ -3,16 +3,19 @@ import { useAddonPath } from '@oakestra/dashboard-sdk';
 import {
   Badge,
   Button,
+  LinkList,
+  LinkListItem,
+  MetaList,
   SectionCard,
+  Stack,
   StatCard,
   StatGroup,
   formatBytes,
   formatMegabytes,
   formatPercent,
+  Subsection,
 } from '@oakestra/ui';
 import { ActivityIcon, ChevronRightIcon, CpuIcon, MemoryStickIcon, ServerIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { Link } from 'react-router';
 
 import { placementFailureStatus } from '../placement';
 import { environmentKeys } from '../sla';
@@ -94,7 +97,7 @@ function InstancePreview({ service, appId, clusterNames, onShowInstances }: Over
           ? `Showing ${rows.length} of ${service.instance_list.length}.`
           : undefined
       }
-      action={
+      actions={
         service.instance_list.length > 0 ? (
           <Button variant="outline" size="sm" onClick={onShowInstances}>
             View all
@@ -104,39 +107,34 @@ function InstancePreview({ service, appId, clusterNames, onShowInstances }: Over
       flush
     >
       {rows.length === 0 ? (
-        <p className="border-t px-4 py-3 text-sm text-muted-foreground">No instances yet.</p>
+        <p className="border-t px-5 py-3 text-sm text-muted-foreground">No instances yet.</p>
       ) : (
-        <ul className="divide-y border-t">
+        <LinkList flush>
           {rows.map((instance) => (
-            <li key={instance.instance_number}>
-              <Link
-                to={addonPath(
-                  appId,
-                  'services',
-                  service._id,
-                  'instances',
-                  instance.instance_number,
-                )}
-                className="group flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm outline-none hover:bg-muted/60 focus-visible:bg-muted/60"
-              >
-                <span className="w-8 font-medium tabular-nums">#{instance.instance_number}</span>
-                <StatusBadge status={instance.status} detail={instance.status_detail} />
-                <span className="text-muted-foreground">
-                  {instance.cluster_id
-                    ? (clusterNames[instance.cluster_id] ?? instance.cluster_id)
-                    : '-'}
-                </span>
-                <span className="font-mono text-xs text-muted-foreground sm:ml-auto">
-                  {instanceHost(instance) ?? '-'}
-                </span>
-                <ChevronRightIcon
-                  aria-hidden
-                  className="size-4 shrink-0 text-muted-foreground/60 group-hover:text-foreground"
-                />
-              </Link>
-            </li>
+            <LinkListItem
+              key={instance.instance_number}
+              href={addonPath(
+                appId,
+                'services',
+                service._id,
+                'instances',
+                instance.instance_number,
+              )}
+              title={<span className="tabular-nums">Instance {instance.instance_number}</span>}
+              description={
+                <MetaList size="xs" className="flex-nowrap">
+                  <span className="truncate">
+                    {instance.cluster_id
+                      ? (clusterNames[instance.cluster_id] ?? instance.cluster_id)
+                      : '-'}
+                  </span>
+                  <span className="font-mono">{instanceHost(instance) ?? '-'}</span>
+                </MetaList>
+              }
+              trailing={<StatusBadge status={instance.status} detail={instance.status_detail} />}
+            />
           ))}
-        </ul>
+        </LinkList>
       )}
     </SectionCard>
   );
@@ -181,7 +179,7 @@ export function ServiceOverview(props: OverviewProps) {
   const hasConstraints = service.constraints.length > 0;
 
   return (
-    <div className="space-y-4">
+    <Stack>
       <InstanceStats service={service} clusterNames={props.clusterNames} />
       {placementFailureStatus(service) ? (
         // Keyed because the what-if limits start from this service's request.
@@ -196,7 +194,7 @@ export function ServiceOverview(props: OverviewProps) {
       {service.instance_list.length > 0 ? <InstancePreview {...props} /> : null}
       <SectionCard title="Specification">
         <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
-          <PanelBlock title="Requirements">
+          <Subsection title="Requirements">
             <DefinitionList
               items={[
                 { label: 'vCPUs', value: service.vcpus || undefined },
@@ -214,8 +212,8 @@ export function ServiceOverview(props: OverviewProps) {
                 },
               ]}
             />
-          </PanelBlock>
-          <PanelBlock title="Runtime">
+          </Subsection>
+          <Subsection title="Runtime">
             <DefinitionList
               items={[
                 { label: 'Command', value: mono(service.cmd.join(' ')) },
@@ -235,22 +233,14 @@ export function ServiceOverview(props: OverviewProps) {
                 },
                 {
                   label: 'Ports',
-                  value: ports.length ? (
-                    <span className="flex flex-wrap gap-1">
-                      {ports.map((port) => (
-                        <Badge key={port} variant="outline" className="font-mono">
-                          {formatPort(port)}
-                        </Badge>
-                      ))}
-                    </span>
-                  ) : undefined,
+                  value: ports.length ? <PortMappings ports={ports} /> : undefined,
                 },
               ]}
               empty="No command, arguments, environment or ports set."
             />
-          </PanelBlock>
-          <PanelBlock title="Networking and placement" className="border-t pt-4 lg:col-span-2">
-            <div className="space-y-3">
+          </Subsection>
+          <Subsection title="Networking and placement" className="border-t pt-4 lg:col-span-2">
+            <Stack gap="sm">
               {hasAddresses ? <DefinitionList items={addressItems} /> : null}
               {hasConstraints ? <Constraints service={service} /> : null}
               {!hasAddresses && !hasConstraints ? (
@@ -258,33 +248,52 @@ export function ServiceOverview(props: OverviewProps) {
                   Oakestra allocates addresses and may place this service on any cluster.
                 </p>
               ) : null}
-            </div>
-          </PanelBlock>
+            </Stack>
+          </Subsection>
         </div>
       </SectionCard>
-    </div>
+    </Stack>
   );
 }
 
-function PanelBlock({
-  title,
-  className,
-  children,
-}: {
-  title: string;
-  className?: string;
-  children: ReactNode;
-}) {
+const portEndClassName =
+  'inline-flex items-baseline gap-1.5 rounded-md border bg-muted/40 px-2 py-1';
+
+/**
+ * One row per mapping, host port on the left and container port on the right. Both are labelled
+ * because `8081 -> 80` alone does not say which side is which. The service form writes
+ * `8081:80/tcp`; a value in any other shape is shown as it is.
+ */
+function PortMappings({ ports }: { ports: readonly string[] }) {
   return (
-    <div className={className}>
-      <h3 className="mb-2 text-sm font-semibold">{title}</h3>
-      {children}
-    </div>
+    <ul className="flex flex-col items-start gap-1.5 text-xs" data-testid="service-ports">
+      {ports.map((port) => {
+        const match = /^(\d+):(\d+)(?:\/(\w+))?$/.exec(port);
+        if (!match) {
+          return (
+            <li key={port} className={`${portEndClassName} font-mono`}>
+              {port}
+            </li>
+          );
+        }
+        const [, host, container, protocol] = match;
+        return (
+          <li key={port} className="inline-flex items-center">
+            <span className={portEndClassName}>
+              <span className="text-muted-foreground">Host</span>
+              <span className="font-mono tabular-nums">{host}</span>
+            </span>
+            <span aria-hidden className="h-px w-4 bg-border" />
+            <ChevronRightIcon aria-hidden className="-ml-2 size-3 text-muted-foreground" />
+            <span className="sr-only">to</span>
+            <span className={portEndClassName}>
+              <span className="text-muted-foreground">Container</span>
+              <span className="font-mono tabular-nums">{container}</span>
+              {protocol ? <span className="text-muted-foreground">{protocol}</span> : null}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
-}
-
-/** `8081:80/tcp` becomes `8081 -> 80/tcp`; anything else is shown as is. */
-function formatPort(port: string): string {
-  const match = /^(\d+):(\d+)(\/\w+)?$/.exec(port);
-  return match ? `${match[1]} -> ${match[2]}${match[3] ?? ''}` : port;
 }

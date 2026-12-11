@@ -1,6 +1,8 @@
 import { useAddonPath, useNotify, type AddonCrumbProps } from '@oakestra/dashboard-sdk';
 import {
   Button,
+  CardGrid,
+  DisabledReason,
   EmptyState,
   Item,
   ItemActions,
@@ -8,8 +10,10 @@ import {
   ItemDescription,
   ItemGroup,
   ItemTitle,
-  PageHeader,
+  NotFoundState,
+  Page,
   Progress,
+  QueryState,
   SectionCard,
   StatCard,
   StatGroup,
@@ -19,8 +23,15 @@ import {
 } from '@oakestra/ui';
 import { TimeSeriesChart } from '@oakestra/ui/chart';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeftIcon, BrainCircuitIcon, PlayIcon } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import {
+  BrainCircuitIcon,
+  NetworkIcon,
+  PlayIcon,
+  RepeatIcon,
+  TargetIcon,
+  TrendingDownIcon,
+} from 'lucide-react';
+import { useParams } from 'react-router';
 
 import { latestMetric, type FlProject } from '../data';
 import { projectsQuery } from '../queries';
@@ -34,31 +45,63 @@ export function ProjectCrumb({ params }: AddonCrumbProps) {
 
 export function ProjectDetailPage() {
   const { projectId } = useParams();
-  const projects = useQuery(projectsQuery());
   const addonPath = useAddonPath();
-  const project = projects.data?.find((candidate) => candidate.id === projectId);
+  const notify = useNotify();
+  // `null` for an id that is not in the list: the query succeeded, the project does not exist.
+  const query = useQuery({
+    ...projectsQuery(),
+    select: (projects) => projects.find((candidate) => candidate.id === projectId) ?? null,
+  });
+  const project = query.data;
 
-  if (projects.isPending) return <p className="fl:text-muted-foreground fl:text-sm">Loading...</p>;
-  if (!project) {
-    return (
-      <EmptyState
-        icon={<BrainCircuitIcon />}
-        title="Project not found"
-        description={`There is no federated learning project "${projectId ?? ''}".`}
-        action={
-          <Button asChild variant="outline">
-            <Link to={addonPath()}>Back to projects</Link>
-          </Button>
+  return (
+    <Page
+      title={project?.name}
+      fallbackTitle="Project"
+      pending={query.isPending}
+      description={project?.description}
+      meta={
+        project ? (
+          <StatusBadge tone={STATUS_TONE[project.status]} pulse={project.status === 'running'}>
+            {STATUS_LABEL[project.status]}
+          </StatusBadge>
+        ) : null
+      }
+      actions={
+        project ? (
+          <DisabledReason
+            reason={project.status !== 'running' ? 'The project is not running' : undefined}
+          >
+            <Button
+              disabled={project.status !== 'running'}
+              onClick={() => notify.success(`Round ${project.roundsDone + 1} requested`)}
+            >
+              <PlayIcon aria-hidden />
+              Start new round
+            </Button>
+          </DisabledReason>
+        ) : null
+      }
+    >
+      <QueryState query={query} errorTitle="Could not load the project">
+        {(found) =>
+          found ? (
+            <ProjectDetail project={found} />
+          ) : (
+            <NotFoundState
+              title="Project not found"
+              back={{ href: addonPath(), label: 'Back to projects' }}
+            >
+              There is no federated learning project "{projectId ?? ''}".
+            </NotFoundState>
+          )
         }
-      />
-    );
-  }
-  return <ProjectDetail project={project} />;
+      </QueryState>
+    </Page>
+  );
 }
 
 function ProjectDetail({ project }: { project: FlProject }) {
-  const addonPath = useAddonPath();
-  const notify = useNotify();
   const latest = latestMetric(project);
   const accuracy = project.metrics.map((metric) => ({
     timestamp: metric.timestamp,
@@ -70,55 +113,34 @@ function ProjectDetail({ project }: { project: FlProject }) {
   }));
 
   return (
-    <div className="fl:space-y-5">
-      <PageHeader
-        title={project.name}
-        description={project.description}
-        actions={
-          <>
-            <StatusBadge tone={STATUS_TONE[project.status]} pulse={project.status === 'running'}>
-              {STATUS_LABEL[project.status]}
-            </StatusBadge>
-            <Button
-              disabled={project.status !== 'running'}
-              onClick={() => notify.success(`Round ${project.roundsDone + 1} requested`)}
-            >
-              <PlayIcon />
-              Start new round
-            </Button>
-            <Button asChild variant="outline">
-              <Link to={addonPath()}>
-                <ArrowLeftIcon />
-                Projects
-              </Link>
-            </Button>
-          </>
-        }
-      />
+    <>
       <StatGroup>
         <StatCard
           label="Rounds"
-          value={`${project.roundsDone} / ${project.roundsTotal}`}
+          icon={<RepeatIcon />}
+          value={`${project.roundsDone}/${project.roundsTotal}`}
           hint={`${roundPercent(project.roundsDone, project.roundsTotal)}% done`}
         />
         <StatCard
           label="Accuracy"
+          icon={<TargetIcon />}
           value={latest ? formatPercent(latest.accuracy, 1) : '-'}
           hint={project.model}
         />
         <StatCard
           label="Loss"
+          icon={<TrendingDownIcon />}
           value={latest ? latest.loss.toFixed(3) : '-'}
           hint={project.strategy}
         />
-        <StatCard label="Learners" value={project.learners.length} />
+        <StatCard label="Learners" value={project.learners.length} icon={<NetworkIcon />} />
       </StatGroup>
       <Progress
         value={roundPercent(project.roundsDone, project.roundsTotal)}
         aria-label="Round progress"
       />
       {project.metrics.length > 0 ? (
-        <div className="fl:grid fl:gap-4 fl:lg:grid-cols-2">
+        <CardGrid columns={2}>
           <SectionCard title="Accuracy per round">
             <TimeSeriesChart title="Accuracy" unit="percent" data={accuracy} />
           </SectionCard>
@@ -130,7 +152,7 @@ function ProjectDetail({ project }: { project: FlProject }) {
               variant="line"
             />
           </SectionCard>
-        </div>
+        </CardGrid>
       ) : (
         <EmptyState
           icon={<BrainCircuitIcon />}
@@ -143,22 +165,33 @@ function ProjectDetail({ project }: { project: FlProject }) {
         description={`${plural(project.learners.length, 'learner')}, each training on its own cluster.`}
         flush
       >
-        <ItemGroup>
-          {project.learners.map((learner) => (
-            <Item key={learner.id}>
-              <ItemContent>
-                <ItemTitle>{learner.cluster}</ItemTitle>
-                <ItemDescription>{learner.samples.toLocaleString()} local samples</ItemDescription>
-              </ItemContent>
-              <ItemActions className="fl:text-muted-foreground fl:text-sm fl:tabular-nums">
-                {learner.lastRound > 0
-                  ? `${learner.lastRoundShare}% of round ${learner.lastRound}`
-                  : 'Not started'}
-              </ItemActions>
-            </Item>
-          ))}
-        </ItemGroup>
+        {project.learners.length === 0 ? (
+          <EmptyState
+            size="sm"
+            icon={<NetworkIcon />}
+            title="No learners"
+            description="Learners appear here once a cluster joins the project."
+          />
+        ) : (
+          <ItemGroup>
+            {project.learners.map((learner) => (
+              <Item key={learner.id}>
+                <ItemContent>
+                  <ItemTitle>{learner.cluster}</ItemTitle>
+                  <ItemDescription>
+                    {learner.samples.toLocaleString()} local samples
+                  </ItemDescription>
+                </ItemContent>
+                <ItemActions className="fl:text-muted-foreground fl:text-sm fl:tabular-nums">
+                  {learner.lastRound > 0
+                    ? `${learner.lastRoundShare}% of round ${learner.lastRound}`
+                    : 'Not started'}
+                </ItemActions>
+              </Item>
+            ))}
+          </ItemGroup>
+        )}
       </SectionCard>
-    </div>
+    </>
   );
 }

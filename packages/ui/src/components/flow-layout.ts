@@ -21,7 +21,7 @@ export const GROUP_HEADER = 36;
  * Height of one meter row (below a group's title, or below the label of an item or primary), and
  * the room under the last one.
  */
-export const METER_ROW = 18;
+export const METER_ROW = 20;
 const METERS_GAP = 6;
 
 const metersHeight = (node: Pick<FlowNode, 'meters'> | undefined): number => {

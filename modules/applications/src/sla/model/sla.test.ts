@@ -1,7 +1,13 @@
 import type { Service, SlaMicroservice } from '@oakestra/api';
 import { describe, expect, it } from 'vitest';
 
-import { fromService, fromSlaMicroservice, parseLimitParam, toSlaMicroservice } from './convert';
+import {
+  formFieldOfSlaPath,
+  fromService,
+  fromSlaMicroservice,
+  parseLimitParam,
+  toSlaMicroservice,
+} from './convert';
 import { buildSla, importSla, type SlaContext } from './document';
 import { defaultConstraint, defaultServiceValues, serviceFormSchema } from './schema';
 
@@ -305,5 +311,25 @@ describe('SLA documents', () => {
       context,
     );
     expect(result.ok && result.microservices).toHaveLength(2);
+  });
+});
+
+describe('server field errors', () => {
+  const at = (rest: string) => `applications.0.microservices.0.${rest}`;
+
+  it('puts errors of the one service on the control that edits the value', () => {
+    expect(formFieldOfSlaPath(at('microservice_name'))).toBe('name');
+    expect(formFieldOfSlaPath(at('memory'))).toBe('memory');
+    expect(formFieldOfSlaPath(at('cmd.1'))).toBe('cmd');
+    expect(formFieldOfSlaPath(at('addresses.rr_ip'))).toBe('addresses.rr_ip');
+    expect(formFieldOfSlaPath(at('constraints.2.area'))).toBe('constraints.2.area');
+  });
+
+  it('leaves paths without a control of their own to the alert above the form', () => {
+    expect(formFieldOfSlaPath(at('port'))).toBeUndefined();
+    expect(formFieldOfSlaPath(at('constraints.0.location'))).toBeUndefined();
+    expect(formFieldOfSlaPath(at('microservice_name.extra'))).toBeUndefined();
+    expect(formFieldOfSlaPath('customerID')).toBeUndefined();
+    expect(formFieldOfSlaPath('applications.0.microservices.1.code')).toBeUndefined();
   });
 });

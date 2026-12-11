@@ -61,7 +61,16 @@ export const Playground: Story = {
 // Open modals would cover the whole docs page, so these only show on their own canvas.
 export const Open: Story = { tags: ['!autodocs'], args: { open: true } };
 
-export const Pending: Story = { tags: ['!autodocs'], args: { open: true, pending: true } };
+export const Pending: Story = {
+  tags: ['!autodocs'],
+  args: { open: true, pending: true, pendingLabel: 'Undeploying...' },
+};
+
+/** A caller that keeps the dialog open on failure passes the reason as `error`. */
+export const Failed: Story = {
+  tags: ['!autodocs'],
+  args: { open: true, error: 'The cluster did not answer. The service is still deployed.' },
+};
 
 export const NonDestructive: Story = {
   tags: ['!autodocs'],

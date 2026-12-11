@@ -199,6 +199,7 @@ Start with the [addon developer guide](docs/addons/README.md). The reference add
 | `pnpm api:check`                            | Compare the public types of the npm packages with their API reports |
 | `pnpm api:update`                           | Rewrite the API reports after an intended API change           |
 | `pnpm pack:check`                           | Build the example addon and a freshly generated one outside the repository against the packed packages |
+| `pnpm pack:local`                           | Pack the npm packages into `.local-packages/` and print the overrides for an addon repository ([docs](docs/addons/packaging.md#working-against-unreleased-packages)) |
 | `pnpm create:addon <name>`                  | Create a new addon UI in `addons/<name>` (`--prefix`, `--label`, `--port`, `--dir`) |
 
 Before you open a pull request, run:
@@ -270,8 +271,9 @@ Before a release:
 ```sh
 pnpm build
 pnpm api:check    # public types match the committed reports
-pnpm pack:check   # packs the three packages, copies addons/example out of the repository and
+pnpm pack:check   # packs the four npm packages, copies addons/example out of the repository and
                   # generates a fresh addon, installs the tarballs, runs typecheck, tests and build
+                  # (and lint in the generated one)
 ```
 
 `pnpm pack:check --dir <empty directory outside the repository>` keeps the copy for a closer look.

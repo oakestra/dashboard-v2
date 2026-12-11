@@ -19,6 +19,8 @@ describe('fitViewport', () => {
     const fit = fitViewport({ width: 1552, height: 352 }, 800, bounds);
     expect(fit.zoom).toBe(MIN_READABLE_ZOOM);
     expect(fit.height).toBe(Math.round(400 * MIN_READABLE_ZOOM));
+    // Wider than the frame at the floor, so it starts at the first column.
+    expect(fit.x).toBe(24 * MIN_READABLE_ZOOM);
   });
 
   it('keeps a readable zoom on a narrow frame and starts at the first column', () => {
@@ -32,8 +34,17 @@ describe('fitViewport', () => {
   });
 
   it('shrinks a graph that fits at a readable zoom exactly to the frame', () => {
+    // 1200 x 400 padded; 1080 / 1200 = 0.9, above the floor.
+    const fit = fitViewport({ width: 1152, height: 352 }, 1080, bounds);
+    expect(fit.zoom).toBeCloseTo(0.9);
+    expect(fit.height).toBe(360);
+    expect(fit.x).toBeCloseTo(24 * 0.9);
+  });
+
+  it('settles on the floor for a graph that needs exactly the floor to fit', () => {
+    // 960 / 1200 = 0.8, so it still fits and is centered, which here is the same as the padding.
     const fit = fitViewport({ width: 1152, height: 352 }, 960, bounds);
-    expect(fit.zoom).toBe(0.8);
+    expect(fit.zoom).toBe(MIN_READABLE_ZOOM);
     expect(fit.height).toBe(320);
     expect(fit.x).toBeCloseTo(24 * 0.8);
   });

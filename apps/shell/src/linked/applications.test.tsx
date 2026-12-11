@@ -48,7 +48,7 @@ describe('applications page (linked addon)', () => {
     await user.clear(within(dialog).getByLabelText('Namespace'));
     await user.type(within(dialog).getByLabelText('Namespace'), 'prod');
     await user.type(within(dialog).getByLabelText('Description'), 'Sensor data');
-    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Create application' }));
 
     // The new application opens right away instead of leaving the user to find its row.
     expect(await screen.findByRole('heading', { name: 'telemetry' })).toBeVisible();
@@ -67,7 +67,7 @@ describe('applications page (linked addon)', () => {
     const dialog = await screen.findByRole('dialog');
 
     await user.type(within(dialog).getByLabelText('Name'), 'not valid!');
-    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Create application' }));
 
     expect(await within(dialog).findByText('Use 1 to 32 letters or digits')).toBeVisible();
     expect(mockStore.data.applications).toHaveLength(4);
@@ -84,9 +84,10 @@ describe('applications page (linked addon)', () => {
       within(dialog).getByLabelText('Namespace'),
       mockStore.data.applications.find((a) => a.userId === 'alice')!.application_namespace,
     );
-    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Create application' }));
 
-    expect(await within(dialog).findByTestId('application-form-error')).toBeVisible();
+    expect(await within(dialog).findByRole('alert')).toBeVisible();
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('analytics');
   });
 
   it('edits an application', async () => {
@@ -98,7 +99,7 @@ describe('applications page (linked addon)', () => {
     const description = within(dialog).getByLabelText('Description');
     await user.clear(description);
     await user.type(description, 'Updated text');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(
@@ -114,7 +115,7 @@ describe('applications page (linked addon)', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('also deletes its 2 services');
 
-    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete application' }));
 
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: 'analytics' })).not.toBeInTheDocument(),

@@ -12,6 +12,7 @@ import {
   type ContributionSource,
   type ResolvedContribution,
 } from '../../../core/extensions/registry';
+import type { AddonSettingsLink } from '../../../core/addons/addon-settings';
 import type { NavEntry } from '../nav-model';
 import type { ExternalLink } from '../use-nav';
 import type { Matchable } from './match';
@@ -105,5 +106,17 @@ export function resultEntries(
     tone: result.tone,
     source,
     target: commandTarget(result),
+  }));
+}
+
+/** "<label> settings", without saying "settings" twice for a label that already does. */
+export function settingsEntries(links: readonly AddonSettingsLink[]): PaletteEntry[] {
+  return links.map((link) => ({
+    value: `settings:${link.addonId}`,
+    label: /settings$/i.test(link.label.trim()) ? link.label : `${link.label} settings`,
+    description: link.description,
+    keywords: ['settings', 'preferences', 'configure'],
+    source: link.source,
+    target: { kind: 'path', path: link.href },
   }));
 }

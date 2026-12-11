@@ -126,8 +126,6 @@ export const connectivitySchema = z.object({
   constraints: z.array(connectivityConstraintSchema),
 });
 
-const listItem = z.object({ value: z.string() });
-
 /**
  * Form state of one microservice, and the single source of truth for validation, defaults,
  * import and export.
@@ -152,15 +150,15 @@ export const serviceFormSchema = z
     storage: wholeNumber,
     ports: z.array(portMappingSchema),
 
-    cmd: z.array(listItem),
-    args: z.array(listItem),
+    cmd: z.array(z.string()),
+    args: z.array(z.string()),
     environment: z.array(z.object({ key: required('Enter a name'), value: z.string() })),
 
     one_shot: z.boolean(),
     privileged: z.boolean(),
     sla_violation_strategy: z.string().trim(),
     target_node: z.string().trim(),
-    added_files: z.array(listItem),
+    added_files: z.array(z.string()),
 
     addresses: z.object({
       rr_ip: optionalIp(4),

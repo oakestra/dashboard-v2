@@ -11,7 +11,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A node and edge graph from the `@oakestra/ui/flow` subpath, laid out automatically (dagre) and drawn with React Flow, which loads lazily. Describe nodes and edges; positions are computed and only change when the set of ids changes, so status updates recolor the graph in place. Nodes in a column keep their input order. The frame takes its height from the graph: the zoom that fits the frame width (never below a readable 0.6, the rest is a pan away), bounded by `minHeight` and `maxHeight`; it refits when the frame changes width. A wheel over the graph scrolls the page; zoom with the controls or pinch, pan by dragging. Under `prefers-reduced-motion` edge animation, pulsing glyphs and animated fits are off. Pair every graph with a list that says the same thing.',
+          'A node and edge graph from the `@oakestra/ui/flow` subpath, laid out automatically (dagre) and drawn with React Flow, which loads lazily. Describe nodes and edges; positions are computed and only change when the set of ids changes, so status updates recolor the graph in place. Nodes in a column keep their input order. The frame takes its height from the graph: the zoom that fits the frame width (never below a readable 0.8, the rest is a pan away), bounded by `minHeight` and `maxHeight`; it refits when the frame changes width. A wheel over the graph scrolls the page; zoom with the controls or pinch, pan by dragging. Under `prefers-reduced-motion` edge animation, pulsing glyphs and animated fits are off. Pair every graph with a list that says the same thing.',
       },
     },
   },

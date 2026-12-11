@@ -1,5 +1,6 @@
 import { XIcon } from 'lucide-react';
 import * as React from 'react';
+import { sectionTitleClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { Button } from './button';
 import { Card } from './card';
@@ -64,7 +65,7 @@ function InspectorPanel({
       <div className="flex shrink-0 items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1 space-y-1">
           {kind ? <p className="text-xs text-muted-foreground">{kind}</p> : null}
-          <Heading id={headingId} className="text-lg leading-6 font-medium wrap-break-word">
+          <Heading id={headingId} className={cn(sectionTitleClassName, 'wrap-break-word')}>
             {title}
           </Heading>
           {status}

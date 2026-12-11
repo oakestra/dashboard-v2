@@ -22,6 +22,7 @@
     "api:update": "node tools/package-checks/src/api-report.ts --update",
     "create:addon": "node tools/create-addon/src/cli.ts",
     "pack:check": "node tools/package-checks/src/pack-check.ts",
+    "pack:local": "node tools/package-checks/src/pack-local.ts",
     "changeset": "changeset",
     "version-packages": "changeset version"
   },

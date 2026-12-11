@@ -13,12 +13,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.10",
     "@oakestra/api": "workspace:*",
     "@oakestra/dashboard-sdk": "workspace:*",
     "@oakestra/ui": "workspace:*",
     "lucide-react": "^1.84.0",
-    "react-hook-form": "^7.92.0",
     "zod": "^4.6.7"
   },
   "peerDependencies": {

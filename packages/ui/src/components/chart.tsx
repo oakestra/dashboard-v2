@@ -31,6 +31,13 @@ function useChart() {
   return context;
 }
 
+interface ChartContainerProps extends React.ComponentProps<'div'> {
+  config: ChartConfig;
+  children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>['children'];
+  /** Size used before the first measurement; keeps jsdom and first paint from rendering 0x0. */
+  initialDimension?: { width: number; height: number };
+}
+
 function ChartContainer({
   id,
   className,
@@ -38,12 +45,7 @@ function ChartContainer({
   config,
   initialDimension,
   ...props
-}: React.ComponentProps<'div'> & {
-  config: ChartConfig;
-  children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>['children'];
-  /** Size used before the first measurement; keeps jsdom and first paint from rendering 0x0. */
-  initialDimension?: { width: number; height: number };
-}) {
+}: ChartContainerProps) {
   const uniqueId = React.useId();
   const chartId = `chart-${id ?? uniqueId.replace(/:/g, '')}`;
 
@@ -67,7 +69,12 @@ function ChartContainer({
   );
 }
 
-const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
+interface ChartStyleProps {
+  id: string;
+  config: ChartConfig;
+}
+
+const ChartStyle = ({ id, config }: ChartStyleProps) => {
   const colorConfig = Object.entries(config).filter(
     ([, itemConfig]) => itemConfig.theme ?? itemConfig.color,
   );
@@ -110,21 +117,7 @@ interface TooltipEntry {
   fill?: string;
 }
 
-function ChartTooltipContent({
-  active,
-  payload,
-  className,
-  indicator = 'dot',
-  hideLabel = false,
-  hideIndicator = false,
-  label,
-  labelFormatter,
-  labelClassName,
-  formatter,
-  color,
-  nameKey,
-  labelKey,
-}: {
+interface ChartTooltipContentProps {
   active?: boolean;
   payload?: readonly TooltipEntry[];
   className?: string;
@@ -144,7 +137,23 @@ function ChartTooltipContent({
   color?: string;
   nameKey?: string;
   labelKey?: string;
-}) {
+}
+
+function ChartTooltipContent({
+  active,
+  payload,
+  className,
+  indicator = 'dot',
+  hideLabel = false,
+  hideIndicator = false,
+  label,
+  labelFormatter,
+  labelClassName,
+  formatter,
+  color,
+  nameKey,
+  labelKey,
+}: ChartTooltipContentProps) {
   const { config } = useChart();
 
   const tooltipLabel = React.useMemo(() => {
@@ -182,7 +191,7 @@ function ChartTooltipContent({
   return (
     <div
       className={cn(
-        'grid min-w-[8rem] items-start gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl',
+        'grid min-w-[8rem] items-start gap-1.5 rounded-lg border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md',
         className,
       )}
     >
@@ -266,19 +275,21 @@ function ChartTooltipContent({
 
 const ChartLegend = RechartsPrimitive.Legend;
 
+interface ChartLegendContentProps {
+  className?: string;
+  hideIcon?: boolean;
+  payload?: readonly { value?: unknown; dataKey?: unknown; color?: string; type?: string }[];
+  verticalAlign?: 'top' | 'bottom' | 'middle';
+  nameKey?: string;
+}
+
 function ChartLegendContent({
   className,
   hideIcon = false,
   payload,
   verticalAlign = 'bottom',
   nameKey,
-}: {
-  className?: string;
-  hideIcon?: boolean;
-  payload?: readonly { value?: unknown; dataKey?: unknown; color?: string; type?: string }[];
-  verticalAlign?: 'top' | 'bottom' | 'middle';
-  nameKey?: string;
-}) {
+}: ChartLegendContentProps) {
   const { config } = useChart();
 
   if (!payload?.length) {
@@ -366,4 +377,10 @@ export {
   ChartLegend,
   ChartLegendContent,
   ChartStyle,
+};
+export type {
+  ChartStyleProps,
+  ChartContainerProps,
+  ChartTooltipContentProps,
+  ChartLegendContentProps,
 };

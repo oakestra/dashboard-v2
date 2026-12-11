@@ -1,4 +1,4 @@
-import { HostContext, SlotRendererContext } from '@oakestra/dashboard-sdk';
+import { ContributionHostContext, HostContext, SlotRendererContext } from '@oakestra/dashboard-sdk';
 import { Toaster, TooltipProvider } from '@oakestra/ui';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
@@ -10,6 +10,7 @@ import { AuthSessionContext } from '../core/auth/auth-context';
 import type { AppConfig } from '../core/config/config';
 import { ConfigContext } from '../core/config/config-context';
 import { PresetContext } from '../core/config/preset-context';
+import { createContributionHost } from '../core/extensions/contribution-host';
 import { Slot } from '../core/extensions/Slot';
 import { ContributionRegistryContext } from '../core/extensions/registry-context';
 import { createHostContextValue, hostLinksFromConfig } from '../core/host/host-context';
@@ -38,6 +39,10 @@ export function Providers({ config, services, children }: ProvidersProps) {
       }),
     [user, services.api, services.addonBackendFetch, services.preset, links],
   );
+  const contributionHost = useMemo(
+    () => createContributionHost(services.contributions, services.addons),
+    [services.contributions, services.addons],
+  );
 
   return (
     <ConfigContext.Provider value={config}>
@@ -50,10 +55,12 @@ export function Providers({ config, services, children }: ProvidersProps) {
                   <AddonsAdminApiContext.Provider value={services.addonsAdmin}>
                     <HostContext.Provider value={host}>
                       <SlotRendererContext.Provider value={Slot}>
-                        <TooltipProvider delayDuration={0}>
-                          {children}
-                          <Toaster position="bottom-right" theme={resolvedTheme} />
-                        </TooltipProvider>
+                        <ContributionHostContext.Provider value={contributionHost}>
+                          <TooltipProvider delayDuration={300} skipDelayDuration={150}>
+                            {children}
+                            <Toaster position="bottom-right" theme={resolvedTheme} />
+                          </TooltipProvider>
+                        </ContributionHostContext.Provider>
                       </SlotRendererContext.Provider>
                     </HostContext.Provider>
                   </AddonsAdminApiContext.Provider>

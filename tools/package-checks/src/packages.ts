@@ -3,8 +3,22 @@ import { resolve } from 'node:path';
 
 export const repoRoot = resolve(import.meta.dirname, '../../..');
 
-/** Workspace directories of the packages addons install from npm once they are published. */
-export const publishedPackageDirs = ['packages/api', 'packages/dashboard-sdk', 'packages/ui'];
+/**
+ * Workspace directories of the packages addons install from npm once they are published, in
+ * publish order: a package comes after the ones whose `workspace:` ranges it carries.
+ */
+export const publishedPackageDirs = [
+  'packages/api',
+  'packages/dashboard-sdk',
+  'packages/ui',
+  'packages/eslint-config',
+];
+
+/**
+ * The published packages with TypeScript entries. `@oakestra/eslint-config` is plain JavaScript
+ * that only ESLint loads: it has no declarations, so no API report and no build.
+ */
+const typedPackageDirs = publishedPackageDirs.filter((dir) => dir !== 'packages/eslint-config');
 
 export interface PublishedEntry {
   /** Export subpath without the leading `./`, `index` for the root entry. */
@@ -42,5 +56,5 @@ export function readPublishedPackage(relativeDir: string): PublishedPackage {
   return { name: pkg.name, dir, entries };
 }
 
-export const publishedPackages = (): PublishedPackage[] =>
-  publishedPackageDirs.map(readPublishedPackage);
+/** The packages with TypeScript entries, for the API reports and the declaration check. */
+export const typedPackages = (): PublishedPackage[] => typedPackageDirs.map(readPublishedPackage);

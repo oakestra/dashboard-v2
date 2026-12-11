@@ -13,7 +13,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./federation": "./src/federation.ts",
+    "./host": "./src/host.ts",
+    "./style-check": "./src/style-check.ts",
     "./testing": "./src/testing.tsx",
+    "./testing/setup": "./src/testing-setup.ts",
     "./vite": "./src/vite.ts",
     "./vite/client": "./vite-client.d.ts",
     "./package.json": "./package.json"
@@ -32,10 +35,19 @@
         "types": "./dist/federation.d.ts",
         "default": "./dist/federation.js"
       },
+      "./host": {
+        "types": "./dist/host.d.ts",
+        "default": "./dist/host.js"
+      },
+      "./style-check": {
+        "types": "./dist/style-check.d.ts",
+        "default": "./dist/style-check.js"
+      },
       "./testing": {
         "types": "./dist/testing.d.ts",
         "default": "./dist/testing.js"
       },
+      "./testing/setup": "./dist/testing-setup.js",
       "./vite": {
         "types": "./dist/vite.d.ts",
         "default": "./dist/vite.js"
@@ -54,16 +66,19 @@
   "peerDependencies": {
     "@module-federation/vite": "^1.25.1",
     "@tanstack/react-query": "^5.0.0",
+    "@testing-library/jest-dom": ">=6.0.0",
     "@testing-library/react": "^16.0.0",
     "react": "^19.0.0",
     "react-router": "^8.0.0",
-    "vite": "^8.4.0"
+    "vite": "^8.4.0",
+    "vitest": ">=3.0.0"
   },
   "devDependencies": {
     "@module-federation/vite": "^1.25.1",
     "@oakestra/tsconfig": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "@testing-library/dom": "^10.4.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
@@ -83,10 +98,16 @@
     "@module-federation/vite": {
       "optional": true
     },
+    "@testing-library/jest-dom": {
+      "optional": true
+    },
     "@testing-library/react": {
       "optional": true
     },
     "vite": {
+      "optional": true
+    },
+    "vitest": {
       "optional": true
     }
   }

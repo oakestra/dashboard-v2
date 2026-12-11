@@ -32,7 +32,7 @@ export function ClustersTile() {
       tone={clusters.isSuccess && totals.activeClusters === 0 ? 'warning' : 'default'}
       hint={
         clusters.isError
-          ? 'Could not load clusters'
+          ? 'Could not load the clusters'
           : `active, ${plural(totals.activeNodes, 'node')}`
       }
       loading={clusters.isPending}

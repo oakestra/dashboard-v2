@@ -4,6 +4,7 @@ import {
   Alert,
   AlertDescription,
   Button,
+  cn,
   Field,
   FieldError,
   FieldGroup,
@@ -16,7 +17,7 @@ import { Link, useParams } from 'react-router';
 import { z } from 'zod';
 
 import { describeError } from '../../../core/api/errors';
-import { AuthCard } from '../components/AuthCard';
+import { AuthCard, authLinkClassName } from '../components/AuthCard';
 
 const schema = z
   .object({
@@ -91,9 +92,9 @@ export function ResetPasswordPage() {
           <Button type="submit" className="w-full" disabled={reset.isPending}>
             Change password
           </Button>
-          <Button asChild variant="link" className="h-auto p-0">
-            <Link to="/reset-password">Request a new link</Link>
-          </Button>
+          <Link to="/reset-password" className={cn(authLinkClassName, 'self-center text-sm')}>
+            Request a new link
+          </Link>
         </FieldGroup>
       </form>
     </AuthCard>

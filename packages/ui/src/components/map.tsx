@@ -28,6 +28,7 @@ import { X, Minus, Plus, Locate, Maximize, Loader2 } from 'lucide-react';
 // so the map does not depend on a third-party CDN or a CSP exception for it.
 import { applyMapWorkerUrl, getMapWorkerUrl } from '../lib/map-worker';
 import { getMapStyles } from '../lib/map-styles';
+import { focusRingClassName, focusRingInsetClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 
 type MapLibreModule = typeof MapLibreGL;
@@ -247,9 +248,9 @@ function DefaultLoader() {
   return (
     <div className="bg-background/50 absolute inset-0 z-10 flex items-center justify-center backdrop-blur-xs">
       <div className="flex gap-1">
-        <span className="bg-muted-foreground/60 size-1.5 animate-pulse rounded-full" />
-        <span className="bg-muted-foreground/60 size-1.5 animate-pulse rounded-full [animation-delay:150ms]" />
-        <span className="bg-muted-foreground/60 size-1.5 animate-pulse rounded-full [animation-delay:300ms]" />
+        <span className="bg-muted-foreground size-1.5 animate-pulse rounded-full" />
+        <span className="bg-muted-foreground size-1.5 animate-pulse rounded-full [animation-delay:150ms]" />
+        <span className="bg-muted-foreground size-1.5 animate-pulse rounded-full [animation-delay:300ms]" />
       </div>
     </div>
   );
@@ -639,7 +640,7 @@ function MarkerContent({ children, className }: MarkerContentProps) {
 
 function DefaultMarkerIcon() {
   return (
-    <div className="relative h-4 w-4 rounded-full border-2 border-white bg-blue-500 shadow-lg" />
+    <div className="relative h-4 w-4 rounded-full border-2 border-white bg-primary shadow-md" />
   );
 }
 
@@ -649,9 +650,12 @@ function PopupCloseButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label="Close popup"
-      className="focus-visible:ring-ring hover:bg-muted text-foreground absolute top-1 right-1 z-10 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      className={cn(
+        'hover:bg-accent text-muted-foreground hover:text-foreground absolute top-1 right-1 z-10 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm transition-colors',
+        focusRingClassName,
+      )}
     >
-      <X className="size-3.5" />
+      <X className="size-3.5" aria-hidden />
     </button>
   );
 }
@@ -714,7 +718,7 @@ function MarkerPopup({
   return createPortal(
     <div
       className={cn(
-        'bg-popover text-popover-foreground relative max-w-62 rounded-md border p-3 shadow-md',
+        'bg-popover text-popover-foreground relative max-w-62 rounded-lg border p-3 shadow-md',
         'animate-in fade-in-0 zoom-in-95 duration-200 ease-out',
         className,
       )}
@@ -849,7 +853,7 @@ const positionClasses = {
 
 function ControlGroup({ children }: { children: React.ReactNode }) {
   return (
-    <div className="border-border bg-background [&>button:not(:last-child)]:border-border flex flex-col overflow-hidden rounded-md border shadow-sm [&>button:not(:last-child)]:border-b">
+    <div className="border-border bg-background [&>button:not(:last-child)]:border-border flex flex-col overflow-hidden rounded-md border shadow-xs [&>button:not(:last-child)]:border-b">
       {children}
     </div>
   );
@@ -875,7 +879,7 @@ function ControlButton({
         'flex size-8 items-center justify-center transition-colors',
         'first:rounded-t-md last:rounded-b-md',
         'hover:bg-accent dark:hover:bg-accent/40',
-        'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
+        focusRingInsetClassName,
         'disabled:pointer-events-none disabled:opacity-50',
       )}
       disabled={disabled}
@@ -1024,8 +1028,8 @@ function CompassButton({ onClick }: { onClick: () => void }) {
         className="size-5"
         style={{ transformStyle: 'preserve-3d' }}
       >
-        <path d="M12 2L16 12H12V2Z" className="fill-red-500" />
-        <path d="M12 2L8 12H12V2Z" className="fill-red-300" />
+        <path d="M12 2L16 12H12V2Z" className="fill-destructive" />
+        <path d="M12 2L8 12H12V2Z" className="fill-destructive/50" />
         <path d="M12 22L16 12H12V22Z" className="fill-muted-foreground/60" />
         <path d="M12 22L8 12H12V22Z" className="fill-muted-foreground/30" />
       </svg>
@@ -1115,7 +1119,7 @@ function MapPopup({
   return createPortal(
     <div
       className={cn(
-        'bg-popover text-popover-foreground relative max-w-62 rounded-md border p-3 shadow-md',
+        'bg-popover text-popover-foreground relative max-w-62 rounded-lg border p-3 shadow-md',
         'animate-in fade-in-0 zoom-in-95 duration-200 ease-out',
         className,
       )}

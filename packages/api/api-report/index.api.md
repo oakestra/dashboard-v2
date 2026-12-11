@@ -6,6 +6,7 @@
 
 import { Client } from 'openapi-fetch';
 import { Middleware } from 'openapi-fetch';
+import { StandardSchemaV1 } from '@standard-schema/spec';
 import { z } from 'zod';
 
 // @public (undocumented)
@@ -44,7 +45,8 @@ export interface AddonsClient {
 // @public (undocumented)
 export interface AddonsClientOptions {
     baseUrl: string;
-    fetch?: (request: Request) => Promise<Response>;
+    fetch?: JsonClientFetch;
+    service?: 'addons-manager' | 'marketplace';
 }
 
 // @public (undocumented)
@@ -121,6 +123,8 @@ export class ApiError extends Error {
     constructor(message: string, options: ApiErrorOptions);
     // (undocumented)
     readonly body: unknown;
+    readonly code: string | undefined;
+    readonly fieldErrors: Record<string, string[]> | undefined;
     // (undocumented)
     readonly kind: ApiErrorKind;
     // (undocumented)
@@ -129,24 +133,33 @@ export class ApiError extends Error {
     name: "ApiError";
     // (undocumented)
     readonly path: string;
+    readonly service: string;
     // (undocumented)
     readonly status: number;
 }
+
+// @public
+export function apiErrorFromResponse(input: HttpErrorInput): ApiError;
 
 // @public (undocumented)
 export type ApiErrorKind = 'http' | 'network' | 'invalid-response';
 
 // @public (undocumented)
-interface ApiErrorOptions {
+export interface ApiErrorOptions {
     // (undocumented)
     body?: unknown;
     // (undocumented)
     cause?: unknown;
     // (undocumented)
+    code?: string;
+    // (undocumented)
+    fieldErrors?: Record<string, string[]>;
+    // (undocumented)
     kind: ApiErrorKind;
     // (undocumented)
     method: string;
     path: string;
+    service?: string;
     status: number;
 }
 
@@ -306,6 +319,9 @@ export const clusterSchema: z.ZodObject<{
 export function clusterStateLabel(state: ClusterReportState): string;
 
 // @public
+export function codeFromErrorBody(body: unknown): string | undefined;
+
+// @public
 export function compareTones(a: StatusTone, b: StatusTone): number;
 
 // @public (undocumented)
@@ -363,6 +379,9 @@ export function createAddonsClient(options: AddonsClientOptions): AddonsClient;
 // @public
 export function createAddonsManagerApi(client: AddonsClient): AddonsManagerEndpoints;
 
+// @public (undocumented)
+export function createJsonClient(options: JsonClientOptions): JsonClient;
+
 // @public
 export function createMarketplaceApi(client: AddonsClient): MarketplaceEndpoints;
 
@@ -376,10 +395,22 @@ export function createOakestraClient(options: OakestraClientOptions): OakestraCl
 export function decodeTokenClaims(token: string): AccessTokenClaims;
 
 // @public
+export function defaultServiceLabel(service: string): string;
+
+// @public
 export function describeError(error: unknown): string;
 
 // @public
 export function describeStatus(status: string | undefined, detail?: string): StatusDescription;
+
+// @public (undocumented)
+export interface ErrorMessageOptions {
+    service?: string;
+    serviceLabel?: string;
+}
+
+// @public
+export function fieldErrorsFromBody(body: unknown): Record<string, string[]> | undefined;
 
 // @public
 export function formatClusterLocation(value: string | null | undefined): string | undefined;
@@ -398,6 +429,21 @@ export const historyPointSchema: z.ZodObject<{
     timestamp: z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<Date, string | number>>;
     value: z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>;
 }, z.core.$loose>;
+
+// @public (undocumented)
+export interface HttpErrorInput {
+    body: unknown;
+    // (undocumented)
+    method: string;
+    // (undocumented)
+    path: string;
+    // (undocumented)
+    service?: string;
+    // (undocumented)
+    serviceLabel?: string;
+    // (undocumented)
+    status: number;
+}
 
 // @public (undocumented)
 export type InstalledAddon = z.infer<typeof installedAddonSchema>;
@@ -551,6 +597,9 @@ export const instanceSchema: z.ZodObject<{
     last_modified_timestamp: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<Date, string | number>>>>;
 }, z.core.$loose>;
 
+// @public
+export const INVALID_RESPONSE_CODE = "invalid_response";
+
 // @public (undocumented)
 export class InvalidTokenError extends Error {
     // (undocumented)
@@ -577,6 +626,75 @@ export function isUndeployed(service: Service): boolean;
 
 // @public
 export function isWorkerPlacementFailure(status: string | undefined): boolean;
+
+// @public
+export interface JsonClient {
+    // (undocumented)
+    readonly baseUrl: string;
+    // (undocumented)
+    delete: Shorthand;
+    // (undocumented)
+    get: Shorthand;
+    // (undocumented)
+    patch: Shorthand;
+    // (undocumented)
+    post: Shorthand;
+    // (undocumented)
+    put: Shorthand;
+    // (undocumented)
+    request<Schema extends StandardSchemaV1>(method: JsonClientMethod, path: string, options: JsonSchemaOptions<Schema>): Promise<Output<Schema>>;
+    // (undocumented)
+    request<T = unknown>(method: JsonClientMethod, path: string, options?: JsonRequestOptions): Promise<T>;
+    send<Schema extends StandardSchemaV1>(method: JsonClientMethod, path: string, options: JsonSchemaOptions<Schema>): Promise<JsonResponse<Output<Schema>>>;
+    // (undocumented)
+    send<T = unknown>(method: JsonClientMethod, path: string, options?: JsonRequestOptions): Promise<JsonResponse<T>>;
+    // (undocumented)
+    readonly service: string;
+    // (undocumented)
+    readonly serviceLabel: string;
+    stream(path: string, options?: StreamOptions): Promise<Response>;
+}
+
+// @public (undocumented)
+export type JsonClientFetch = (request: Request) => Promise<Response>;
+
+// @public (undocumented)
+export type JsonClientMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+// @public (undocumented)
+export interface JsonClientOptions {
+    baseUrl: string;
+    fetch?: JsonClientFetch;
+    service?: string;
+    serviceLabel?: string;
+}
+
+// @public
+export type JsonQuery = Record<string, string | number | boolean | null | undefined | readonly (string | number | boolean)[]>;
+
+// @public (undocumented)
+export interface JsonRequestOptions {
+    body?: unknown;
+    headers?: HeadersInit;
+    // (undocumented)
+    query?: JsonQuery;
+    // (undocumented)
+    signal?: AbortSignal;
+}
+
+// @public (undocumented)
+export interface JsonResponse<T = unknown> {
+    body: T;
+    // (undocumented)
+    headers: Headers;
+    // (undocumented)
+    status: number;
+}
+
+// @public (undocumented)
+export interface JsonSchemaOptions<Schema extends StandardSchemaV1> extends JsonRequestOptions {
+    schema: Schema;
+}
 
 // @public
 export function lenientArray<T extends z.ZodType>(item: T, label: string): z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<z.output<T>[], unknown[]>>;
@@ -700,12 +818,18 @@ export interface MarketplaceEndpoints {
 }
 
 // @public
-export function messageFromErrorBody(body: unknown, status: number): string;
+export function messageFromErrorBody(body: unknown, status: number, options?: ErrorMessageOptions): string;
 
 export { Middleware }
 
 // @public
+export function networkErrorMessage(serviceLabel: string): string;
+
+// @public
 export const numeric: z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>;
+
+// @public
+export const OAKESTRA_SERVICE = "oakestra";
 
 // @public (undocumented)
 export type OakestraClient = Client<paths>;
@@ -790,6 +914,9 @@ export const organizationSchema: z.ZodObject<{
         roles: string[];
     }[] | null | undefined>>;
 }, z.core.$loose>;
+
+// @public (undocumented)
+type Output<Schema extends StandardSchemaV1> = StandardSchemaV1.InferOutput<Schema>;
 
 // @public
 export function parseClusterLocation(value: string | null | undefined): ClusterLocation | null;
@@ -2851,6 +2978,14 @@ export const serviceSchema: z.ZodObject<{
     next_instance_progressive_number: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
 }, z.core.$loose>;
 
+// @public (undocumented)
+interface Shorthand {
+    // (undocumented)
+    <Schema extends StandardSchemaV1>(path: string, options: JsonSchemaOptions<Schema>): Promise<Output<Schema>>;
+    // (undocumented)
+    <T = unknown>(path: string, options?: JsonRequestOptions): Promise<T>;
+}
+
 // @public
 export function shortWorkerId(workerId: string): string;
 
@@ -3197,6 +3332,12 @@ export interface StatusSummary {
 
 // @public
 export type StatusTone = 'success' | 'warning' | 'destructive' | 'info' | 'neutral';
+
+// @public (undocumented)
+export interface StreamOptions extends JsonRequestOptions {
+    // (undocumented)
+    method?: JsonClientMethod;
+}
 
 // @public
 export function summarizeStatuses(statuses: readonly (string | undefined)[]): StatusSummary;

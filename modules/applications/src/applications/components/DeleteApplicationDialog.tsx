@@ -26,16 +26,19 @@ export function DeleteApplicationDialog({
           ? `This also deletes its ${plural(count, 'service')} and stops all running instances. This cannot be undone.`
           : 'This cannot be undone.'
       }
-      confirmLabel="Delete"
+      confirmLabel="Delete application"
       destructive
       pending={remove.isPending}
       onConfirm={() => {
         if (!application) return;
-        remove.mutate(application._id, {
-          // The failure toast comes from the mutation; the dialog closes either way.
-          onSuccess: () => onDeleted?.(),
-          onSettled: () => onOpenChange(false),
-        });
+        remove.mutate(
+          { id: application._id, name: application.application_name },
+          {
+            // The failure toast comes from the mutation; the dialog closes either way.
+            onSuccess: () => onDeleted?.(),
+            onSettled: () => onOpenChange(false),
+          },
+        );
       }}
     />
   );

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  defaultAddonPort,
   defaultPrefix,
-  nextFreePort,
+  freePort,
   parseCliArgs,
   resolveOptions,
   titleCase,
@@ -20,6 +21,7 @@ describe('parseCliArgs', () => {
     expect(
       parseCliArgs(['insights', '--prefix', 'ins', '--port', '5180', '--no-install']),
     ).toMatchObject({ name: 'insights', prefix: 'ins', port: '5180', install: false });
+    expect(parseCliArgs(['insights', '--template', 'minimal']).template).toBe('minimal');
   });
 
   it('rejects unknown flags and extra names', () => {
@@ -29,14 +31,32 @@ describe('parseCliArgs', () => {
 });
 
 describe('resolveOptions defaults', () => {
-  it('derives prefix, label and the next free port', () => {
+  it('derives prefix, label, template and the port of the name', () => {
     expect(options(['my-insights'])).toMatchObject({
       name: 'my-insights',
       prefix: 'myinsights',
       label: 'My Insights',
-      port: 5175,
+      template: 'full',
+      port: defaultAddonPort('my-insights'),
+      explicitPort: false,
       dir: undefined,
     });
+  });
+
+  it('writes the port when the derived one is taken or one was given', () => {
+    const taken = defaultAddonPort('my-insights');
+    expect(options(['my-insights'], { ...state, ports: [taken] })).toMatchObject({
+      port: taken + 1,
+      explicitPort: true,
+    });
+    expect(options(['my-insights', '--port', '5180'])).toMatchObject({
+      port: 5180,
+      explicitPort: true,
+    });
+  });
+
+  it('rejects an unknown template', () => {
+    expect(() => options(['a', '--template', 'huge'])).toThrow(/Unknown template "huge"/);
   });
 
   it('resolves --dir', () => {
@@ -46,8 +66,15 @@ describe('resolveOptions defaults', () => {
   it('helpers', () => {
     expect(titleCase('a-b2')).toBe('A B2');
     expect(defaultPrefix('a1-b')).toBe('ab');
-    expect(nextFreePort([])).toBe(5174);
-    expect(nextFreePort([5174, 5190])).toBe(5191);
+    // Pinned like in the SDK's vite.test.ts: both implementations must give the same ports.
+    expect(defaultAddonPort('insights')).toBe(5880);
+    expect(defaultAddonPort('example')).toBe(5969);
+    expect(freePort('insights', [])).toBe(5880);
+    expect(freePort('insights', [5880, 5881])).toBe(5882);
+    // Wraps around at the end of the range.
+    expect(freePort('example', [5969, ...Array.from({ length: 30 }, (_, i) => 5970 + i)])).toBe(
+      5200,
+    );
   });
 });
 

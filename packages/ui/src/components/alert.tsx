@@ -25,11 +25,9 @@ const alertVariants = cva(
   },
 );
 
-function Alert({
-  className,
-  variant,
-  ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
+interface AlertProps extends React.ComponentProps<'div'>, VariantProps<typeof alertVariants> {}
+
+function Alert({ className, variant, ...props }: AlertProps) {
   return (
     <div
       data-slot="alert"
@@ -44,7 +42,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="alert-title"
-      className={cn('col-start-2 line-clamp-1 min-h-4 font-medium tracking-tight', className)}
+      className={cn('col-start-2 line-clamp-1 min-h-4 font-medium', className)}
       {...props}
     />
   );
@@ -64,3 +62,4 @@ function AlertDescription({ className, ...props }: React.ComponentProps<'div'>) 
 }
 
 export { Alert, AlertTitle, AlertDescription };
+export type { AlertProps };

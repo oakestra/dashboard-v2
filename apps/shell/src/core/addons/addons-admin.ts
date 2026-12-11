@@ -36,7 +36,11 @@ export function createAddonsAdminApi(options: AddonsAdminApiOptions): AddonsAdmi
       createAddonsClient({ baseUrl: options.addonsManagerUrl, fetch: options.send }),
     ),
     marketplace: createMarketplaceApi(
-      createAddonsClient({ baseUrl: options.marketplaceUrl, fetch: options.send }),
+      createAddonsClient({
+        baseUrl: options.marketplaceUrl,
+        fetch: options.send,
+        service: 'marketplace',
+      }),
     ),
   };
 }

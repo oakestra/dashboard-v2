@@ -3,12 +3,15 @@ import { clustersQuery, useAddonPath, useOakestraApi } from '@oakestra/dashboard
 import {
   Badge,
   Button,
+  captionClassName,
   QueryErrorAlert,
   SectionCard,
   Skeleton,
   Slider,
+  Stack,
   StatusBadge,
   StatusDot,
+  Subsection,
   cn,
   formatMegabytes,
 } from '@oakestra/ui';
@@ -82,8 +85,8 @@ export function PlacementPanel({ service, appId, onRetry, retrying }: PlacementP
       flush
     >
       {/* Below the text, not in the card's action slot: these labels would squeeze it on a phone. */}
-      <div className="flex flex-wrap gap-2 px-4 pb-3">
-        <Button size="sm" variant="outline" disabled={retrying} onClick={onRetry}>
+      <div className="flex flex-wrap gap-2 px-5 pb-4">
+        <Button size="sm" variant="outline" loading={retrying} onClick={onRetry}>
           Retry placement
         </Button>
         <Button size="sm" variant="outline" asChild>
@@ -102,7 +105,7 @@ export function PlacementPanel({ service, appId, onRetry, retrying }: PlacementP
           duplicateTo={duplicateTo}
         />
       ) : clusters.isError ? (
-        <div className="border-t p-4">
+        <div className="border-t px-5 py-4">
           <QueryErrorAlert
             title="Could not load the clusters"
             error={clusters.error}
@@ -110,11 +113,11 @@ export function PlacementPanel({ service, appId, onRetry, retrying }: PlacementP
           />
         </div>
       ) : (
-        <div className="space-y-2 border-t p-4" data-testid="placement-loading">
+        <Stack gap="sm" className="border-t px-5 py-4" data-testid="placement-loading">
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-full" />
-        </div>
+        </Stack>
       )}
     </SectionCard>
   );
@@ -142,14 +145,14 @@ function ClusterChecks({
 
   return (
     <>
-      <div className="border-t pt-3">
+      <div className="border-t pt-4">
         <PlacementDiagram service={service} rows={rows} />
         <ClusterList service={service} rows={rows} limits={limits} />
       </div>
       {skipped ? (
-        <p className="border-t px-4 py-3 text-sm text-muted-foreground">{skipped}</p>
+        <p className="border-t px-5 py-3 text-sm text-muted-foreground">{skipped}</p>
       ) : null}
-      <div className="space-y-4 border-t px-4 py-3.5">
+      <Stack className="border-t px-5 py-4">
         {canHelp ? (
           <WhatIf
             ceilings={limitCeilings(service, baseline)}
@@ -158,17 +161,17 @@ function ClusterChecks({
             onChange={setLimits}
           />
         ) : null}
-        <CopyAction
+        <DuplicateAction
           canHelp={canHelp}
           passes={rows.some((row) => row.state === 'passes')}
           limits={limits}
           duplicateTo={duplicateTo}
         />
-        <p className="text-xs text-muted-foreground">
+        <p className={captionClassName}>
           Estimated from each cluster&apos;s last report, the scheduler decides. A deployed service
-          cannot be edited, so limits change through a copy.
+          cannot be edited, so limits change through a duplicate.
         </p>
-      </div>
+      </Stack>
     </>
   );
 }
@@ -183,11 +186,11 @@ function ClusterList({
   limits: PlacementLimits;
 }) {
   if (rows.length === 0) {
-    return <p className="px-4 py-3 text-sm text-muted-foreground">No clusters are registered.</p>;
+    return <p className="px-5 py-3 text-sm text-muted-foreground">No clusters are registered.</p>;
   }
   return (
     <>
-      <p className="px-4 py-2.5 text-xs text-muted-foreground">
+      <p className={cn('px-5 py-2.5', captionClassName)}>
         Closest first. The service needs {limits.vcpus} vCPU in the cluster total,{' '}
         {formatMegabytes(limits.memory)} of free memory and the{' '}
         {service.virtualization ?? 'unknown'} runtime.
@@ -202,7 +205,7 @@ function ClusterList({
             data-testid={`placement-row-${row.cluster.cluster_name}`}
             data-placement={row.state}
             className={cn(
-              'space-y-2.5 px-4 py-3',
+              'space-y-2.5 px-5 py-3',
               row.state === 'silent' && 'text-muted-foreground',
             )}
           >
@@ -218,7 +221,7 @@ function ClusterList({
                 {row.report === 'silent' ? 'No recent report' : 'Never reported'}
               </p>
             ) : (
-              <CheckFacts row={row} limits={limits} />
+              <CheckFacts row={row} limits={limits} runtime={service.virtualization} />
             )}
           </li>
         ))}
@@ -227,37 +230,50 @@ function ClusterList({
   );
 }
 
-function CheckFacts({ row, limits }: { row: CheckedPlacementRow; limits: PlacementLimits }) {
+function CheckFacts({
+  row,
+  limits,
+  runtime,
+}: {
+  row: CheckedPlacementRow;
+  limits: PlacementLimits;
+  /** The runtime the service asks for. */
+  runtime: string | undefined;
+}) {
+  const runtimeMissing = row.blockers.includes('runtime');
   return (
     <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-3">
-      <Fact label="vCPU">
+      <CheckFact label="vCPU">
         <Reach
           offered={row.vcpus}
           wanted={limits.vcpus}
           label={String(row.vcpus)}
           short={row.blockers.includes('vcpus')}
         />
-      </Fact>
-      <Fact label="Memory">
+      </CheckFact>
+      <CheckFact label="Memory">
         <Reach
           offered={row.memory}
           wanted={limits.memory}
           label={formatMegabytes(row.memory)}
           short={row.blockers.includes('memory')}
         />
-      </Fact>
-      <Fact label="Runtime">
-        <span
-          className={cn('font-mono text-xs', row.blockers.includes('runtime') && 'text-warning')}
-        >
-          {row.runtimes.join(', ') || 'None'}
-        </span>
-      </Fact>
+      </CheckFact>
+      <CheckFact label="Runtime">
+        <span className="font-mono text-xs">{row.runtimes.join(', ') || '-'}</span>
+        {/* Spelled out like "is short" next to the gauges, so the colour is never the only cue. */}
+        {runtimeMissing ? (
+          <span className="block text-xs font-medium text-warning">
+            {runtime ? `${runtime} is missing` : 'Runtime is missing'}
+          </span>
+        ) : null}
+      </CheckFact>
     </dl>
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+/** One check of a cluster row: a column with its own label, unlike the rows of `FactList`. */
+function CheckFact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0 space-y-1">
       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -338,8 +354,7 @@ function WhatIf({
   );
   const memoryText = formatMegabytes(limits.memory);
   return (
-    <>
-      <h3 className="text-sm font-semibold">Try other limits</h3>
+    <Subsection title="Try other limits">
       <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
         <LimitControl label="vCPU" value={String(limits.vcpus)}>
           <Slider
@@ -370,7 +385,7 @@ function WhatIf({
       <p role="status" aria-live="polite" className="text-sm">
         {describeWhatIf(rows, limits)}
       </p>
-    </>
+    </Subsection>
   );
 }
 
@@ -394,7 +409,7 @@ function LimitControl({
   );
 }
 
-function CopyAction({
+function DuplicateAction({
   canHelp,
   passes,
   limits,
@@ -413,18 +428,18 @@ function CopyAction({
     });
     return (
       <Button size="sm" asChild>
-        <Link to={`${duplicateTo}?${query.toString()}`}>Copy with these limits</Link>
+        <Link to={`${duplicateTo}?${query.toString()}`}>Duplicate with these limits</Link>
       </Button>
     );
   }
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <Button size="sm" variant="outline" disabled aria-describedby={reasonId}>
-        Copy with these limits
+        Duplicate with these limits
       </Button>
       <span id={reasonId} className="text-sm text-muted-foreground">
         {canHelp
-          ? 'No active cluster passes at these limits, so a copy would be blocked too.'
+          ? 'No active cluster passes at these limits, so a duplicate would be blocked too.'
           : 'Limits are not what blocks this service, so changing them cannot help.'}
       </span>
     </div>

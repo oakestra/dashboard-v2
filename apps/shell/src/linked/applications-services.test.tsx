@@ -60,7 +60,7 @@ describe('service detail page (linked addon)', () => {
     await user.click(screen.getByRole('button', { name: 'Actions for instance 1' }));
     await user.click(await screen.findByRole('menuitem', { name: /Undeploy/ }));
     const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Undeploy' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Undeploy instance' }));
 
     await waitFor(() =>
       expect(frontend().instance_list.map((i) => i.instance_number)).toEqual([0, 2]),
@@ -147,7 +147,9 @@ describe('service detail page (linked addon)', () => {
     const { user, router } = renderService();
     await chooseFromMenu(user, /Delete/);
     await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete service',
+      }),
     );
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
@@ -168,7 +170,9 @@ describe('service detail page (linked addon)', () => {
     const { user, router } = renderService();
     await chooseFromMenu(user, /Delete/);
     await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete service',
+      }),
     );
 
     await waitFor(() =>
@@ -206,8 +210,9 @@ describe('placement explanation', () => {
     expect(panel).not.toHaveTextContent('No cluster can fit');
 
     await user.click(screen.getByRole('tab', { name: /Instances/ }));
+    // The tab lives in the URL, so the switch lands with the navigation, not with the click.
+    expect(await screen.findByRole('heading', { name: 'No capacity' })).toBeVisible();
     expect(screen.queryByTestId('placement-panel')).not.toBeInTheDocument();
-    expect(await screen.findByText('No capacity', { selector: 'h3, div' })).toBeVisible();
   });
 
   it('keeps the duplicate and retry actions', async () => {
@@ -226,7 +231,9 @@ describe('placement explanation', () => {
     const { user, router } = renderService(routeOf('trainer'));
 
     const panel = await screen.findByTestId('placement-panel');
-    const blocked = await within(panel).findByRole('button', { name: 'Copy with these limits' });
+    const blocked = await within(panel).findByRole('button', {
+      name: 'Duplicate with these limits',
+    });
     expect(blocked).toBeDisabled();
     expect(blocked).toHaveAccessibleDescription(/No active cluster passes at these limits/);
 
@@ -244,7 +251,7 @@ describe('placement explanation', () => {
       'Passes cluster checks',
     );
 
-    const copy = within(panel).getByRole('link', { name: 'Copy with these limits' });
+    const copy = within(panel).getByRole('link', { name: 'Duplicate with these limits' });
     expect(copy).toHaveAttribute('href', `${routeOf('trainer')}/duplicate?memory=1&vcpus=1`);
 
     await user.click(copy);
@@ -273,7 +280,7 @@ describe('placement explanation', () => {
       'data-placement',
       'passes',
     );
-    expect(within(panel).getByRole('link', { name: 'Copy with these limits' })).toBeVisible();
+    expect(within(panel).getByRole('link', { name: 'Duplicate with these limits' })).toBeVisible();
   });
 
   it('explains a pin to a silent cluster and offers no sliders (munichgw)', async () => {
@@ -286,7 +293,9 @@ describe('placement explanation', () => {
     ).toBeVisible();
     expect(panel).not.toHaveTextContent('No cluster can fit');
     expect(within(panel).queryByRole('slider')).not.toBeInTheDocument();
-    expect(within(panel).getByRole('button', { name: 'Copy with these limits' })).toBeDisabled();
+    expect(
+      within(panel).getByRole('button', { name: 'Duplicate with these limits' }),
+    ).toBeDisabled();
     expect(
       within(panel).getByRole('link', { name: 'Duplicate with another target' }),
     ).toBeVisible();
@@ -318,7 +327,7 @@ describe('instance detail page (linked addon)', () => {
   it('renders status, placement, metrics, map and logs', async () => {
     renderService(`${base()}/instances/0`);
 
-    expect(await screen.findByRole('heading', { name: /frontend #0/ })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Instance 0' })).toBeVisible();
     expect(screen.getByTestId('status-badge')).toHaveTextContent('Running');
     expect((await screen.findAllByText('test-cluster'))[0]).toBeVisible();
     expect(screen.getByRole('img', { name: /CPU usage/ })).toBeVisible();
@@ -351,7 +360,7 @@ describe('instance detail page (linked addon)', () => {
     await user.click(await screen.findByRole('button', { name: 'Undeploy' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Undeploy instance 1?');
-    await user.click(within(dialog).getByRole('button', { name: 'Undeploy' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Undeploy instance' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe(base()));
     expect(frontend().instance_list.map((i) => i.instance_number)).toEqual([0]);
@@ -366,7 +375,9 @@ describe('instance detail page (linked addon)', () => {
     const { user, router } = renderService(`${base()}/instances/1`);
     await user.click(await screen.findByRole('button', { name: 'Undeploy' }));
     await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Undeploy' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Undeploy instance',
+      }),
     );
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
@@ -386,11 +397,39 @@ describe('instance detail page (linked addon)', () => {
 
     renderService(`/applications/${appId}/services/nope/instances/0`);
     expect(await screen.findByText('Service not found')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to the application' })).toHaveAttribute(
+      'href',
+      `/applications/${appId}`,
+    );
   });
 
   it('says so when the instance does not exist', async () => {
     renderService(`${base()}/instances/42`);
     expect(await screen.findByText('Instance not found')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to the service' })).toHaveAttribute(
+      'href',
+      base(),
+    );
+  });
+
+  it('runs service.detail.actions with the service and its application', async () => {
+    const run = vi.fn();
+    const { user } = renderService(base(), {
+      'service.detail.actions': [{ id: 'trace', label: 'Trace requests', run }],
+    });
+    await screen.findByRole('heading', { name: /frontend/ });
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.at(-1)).toHaveTextContent('Trace requests');
+    expect(items.at(-2)).toHaveTextContent('Delete');
+
+    await user.click(screen.getByRole('menuitem', { name: 'Trace requests' }));
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    expect(run.mock.calls[0]?.[0]).toMatchObject({
+      applicationId: frontend().applicationID,
+      serviceId: frontend()._id,
+    });
   });
 
   describe('tabs of remote addons', () => {
@@ -453,7 +492,7 @@ describe('instance detail page (linked addon)', () => {
       await user.click(await screen.findByRole('tab', { name: /Rounds/ }));
 
       const error = await screen.findByTestId('contribution-error');
-      expect(error).toHaveTextContent('Rounds from addon "flops" failed to render.');
+      expect(error).toHaveTextContent('Rounds from Flops failed to render.');
       expect(error).toHaveAttribute('data-source', 'addon:flops');
 
       await user.click(screen.getByRole('tab', { name: 'Overview' }));

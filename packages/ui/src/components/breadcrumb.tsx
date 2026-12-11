@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { focusRingClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { ChevronRight, MoreHorizontal } from 'lucide-react';
 import { Slot } from 'radix-ui';
@@ -30,19 +31,21 @@ function BreadcrumbItem({ className, ...props }: React.ComponentProps<'li'>) {
   );
 }
 
-function BreadcrumbLink({
-  asChild,
-  className,
-  ...props
-}: React.ComponentProps<'a'> & {
+interface BreadcrumbLinkProps extends React.ComponentProps<'a'> {
   asChild?: boolean;
-}) {
+}
+
+function BreadcrumbLink({ asChild, className, ...props }: BreadcrumbLinkProps) {
   const Comp = asChild ? Slot.Root : 'a';
 
   return (
     <Comp
       data-slot="breadcrumb-link"
-      className={cn('transition-colors hover:text-foreground', className)}
+      className={cn(
+        'rounded-sm transition-colors hover:text-foreground',
+        focusRingClassName,
+        className,
+      )}
       {...props}
     />
   );
@@ -99,3 +102,4 @@ export {
   BreadcrumbSeparator,
   BreadcrumbEllipsis,
 };
+export type { BreadcrumbLinkProps };

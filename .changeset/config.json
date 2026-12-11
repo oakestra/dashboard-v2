@@ -2,7 +2,9 @@
   "$schema": "https://unpkg.com/@changesets/config@3.1.1/schema.json",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [["@oakestra/api", "@oakestra/dashboard-sdk", "@oakestra/ui"]],
+  "fixed": [
+    ["@oakestra/api", "@oakestra/dashboard-sdk", "@oakestra/ui", "@oakestra/eslint-config"]
+  ],
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
@@ -14,7 +16,6 @@
     "@oakestra/mock-addons-manager",
     "@oakestra/mock-system-manager",
     "@oakestra/package-checks",
-    "@oakestra/tsconfig",
-    "@oakestra/eslint-config"
+    "@oakestra/tsconfig"
   ]
 }

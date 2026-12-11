@@ -7,7 +7,7 @@ import { ClusterWidget, HelloWidget } from './widgets';
 
 describe('HelloWidget', () => {
   it('links to the addon root below its base path', () => {
-    // ADDON_ID comes from oakestraAddon() through vite.config.ts, which vitest.config.ts extends.
+    // ADDON_ID comes from oakestraAddon() in vite.config.ts, which Vitest reads as its config.
     renderInHost(<HelloWidget />, { addon: { addonId: ADDON_ID } });
     expect(screen.getByRole('link', { name: 'Open it' }).getAttribute('href')).toBe(
       '/addons/example',

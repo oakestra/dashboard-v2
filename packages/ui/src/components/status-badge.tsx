@@ -46,23 +46,43 @@ interface StatusDotProps extends React.ComponentProps<'span'> {
   stale?: boolean;
   /** Pulses the glyph, for states that are changing right now. */
   pulse?: boolean;
+  /**
+   * Muted glyph for dense lists where many healthy dots would be noise. The shape per tone stays,
+   * and `warning` and `destructive` keep their color: abnormal rows must still stand out.
+   */
+  quiet?: boolean;
+  size?: 'sm' | 'md';
 }
 
+const QUIET_GLYPH: Readonly<Partial<Record<StatusTone, string>>> = {
+  success: 'rounded-full bg-muted-foreground/40',
+  info: 'rounded-full border-2 border-muted-foreground/60',
+};
+
 /** The bare status glyph, for dense places (table cells, lists) next to a text label. */
-function StatusDot({ tone, stale = false, pulse = false, className, ...props }: StatusDotProps) {
+function StatusDot({
+  tone,
+  stale = false,
+  pulse = false,
+  quiet = false,
+  size = 'md',
+  className,
+  ...props
+}: StatusDotProps) {
   return (
     <span
       aria-hidden
       data-slot="status-dot"
       data-tone={tone}
       data-stale={stale || undefined}
-      className={cn('inline-flex size-2 shrink-0', className)}
+      data-quiet={quiet || undefined}
+      className={cn('inline-flex shrink-0', size === 'sm' ? 'size-1.5' : 'size-2', className)}
       {...props}
     >
       <span
         className={cn(
           'inline-flex size-full',
-          stale ? STALE_GLYPH : GLYPH[tone],
+          stale ? STALE_GLYPH : (quiet && QUIET_GLYPH[tone]) || GLYPH[tone],
           pulse && 'animate-pulse motion-reduce:animate-none',
         )}
       />

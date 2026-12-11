@@ -1,17 +1,18 @@
 import { useSearchParam } from '@oakestra/dashboard-sdk';
 import {
+  BodySkeleton,
   Button,
   CollectionSearch,
   EmptyState,
   Label,
   QueryErrorAlert,
-  Skeleton,
+  Stack,
   Switch,
   ToggleGroup,
   ToggleGroupItem,
   useSearchText,
 } from '@oakestra/ui';
-import { BoxesIcon, SearchXIcon } from 'lucide-react';
+import { BoxesIcon, PlusIcon, SearchXIcon } from 'lucide-react';
 import { useDeferredValue, useId, useMemo } from 'react';
 
 import { ClusterBoard } from './ClusterBoard';
@@ -22,23 +23,13 @@ import { useBoardData, type BoardData } from './use-board-data';
 
 const LENS_LABELS = { health: 'Health', cpu: 'CPU', memory: 'Memory' };
 
-function Loading() {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="board-loading">
-      <Skeleton className="h-64" />
-      <Skeleton className="h-64" />
-      <Skeleton className="h-64" />
-    </div>
-  );
-}
-
 /**
  * The applications as cards per cluster: where each service runs, what is unplaced and what needs
  * attention. Loaded lazily by the applications page, so the list does not pay for it.
  */
 export function BoardView({ onCreate }: { onCreate: () => void }) {
   const data = useBoardData();
-  if (data.status === 'pending') return <Loading />;
+  if (data.status === 'pending') return <BodySkeleton preset="cards" data-testid="board-loading" />;
   if (data.status === 'error') {
     return (
       <QueryErrorAlert
@@ -77,7 +68,7 @@ function Loaded({ data, onCreate }: { data: BoardData; onCreate: () => void }) {
   };
 
   return (
-    <div className="space-y-6">
+    <Stack gap="lg">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-muted-foreground text-sm" data-testid="board-summary">
           {summarySentence(board.summary)}
@@ -89,7 +80,7 @@ function Loaded({ data, onCreate }: { data: BoardData; onCreate: () => void }) {
         <QueryErrorAlert
           variant="warning"
           role="status"
-          title="Could not refresh"
+          title="Could not refresh the board"
           error={data.error}
           onRetry={data.retry}
         >
@@ -146,7 +137,11 @@ function Loaded({ data, onCreate }: { data: BoardData; onCreate: () => void }) {
           icon={<BoxesIcon />}
           title="No applications yet"
           description="Once an application is deployed, its services show up on the cards of their clusters."
-          action={<Button onClick={onCreate}>New application</Button>}
+          actions={
+            <Button onClick={onCreate}>
+              <PlusIcon aria-hidden /> New application
+            </Button>
+          }
         />
       ) : null}
 
@@ -155,7 +150,7 @@ function Loaded({ data, onCreate }: { data: BoardData; onCreate: () => void }) {
           icon={<SearchXIcon />}
           title="Nothing matches"
           description="No application or service fits the current filter."
-          action={
+          actions={
             <Button variant="outline" onClick={clearFilters}>
               Clear filters
             </Button>
@@ -171,6 +166,6 @@ function Loaded({ data, onCreate }: { data: BoardData; onCreate: () => void }) {
           Showing {rows.length} of {board.rows.length} applications.
         </p>
       ) : null}
-    </div>
+    </Stack>
   );
 }
