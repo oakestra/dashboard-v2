@@ -15,7 +15,7 @@ import {
   formatPercent,
   Subsection,
 } from '@oakestra/ui';
-import { ActivityIcon, CpuIcon, MemoryStickIcon, ServerIcon } from 'lucide-react';
+import { ActivityIcon, ChevronRightIcon, CpuIcon, MemoryStickIcon, ServerIcon } from 'lucide-react';
 
 import { placementFailureStatus } from '../placement';
 import { environmentKeys } from '../sla';
@@ -233,15 +233,7 @@ export function ServiceOverview(props: OverviewProps) {
                 },
                 {
                   label: 'Ports',
-                  value: ports.length ? (
-                    <span className="flex flex-wrap gap-1">
-                      {ports.map((port) => (
-                        <Badge key={port} variant="outline" className="font-mono">
-                          {formatPort(port)}
-                        </Badge>
-                      ))}
-                    </span>
-                  ) : undefined,
+                  value: ports.length ? <PortMappings ports={ports} /> : undefined,
                 },
               ]}
               empty="No command, arguments, environment or ports set."
@@ -264,8 +256,44 @@ export function ServiceOverview(props: OverviewProps) {
   );
 }
 
-/** `8081:80/tcp` becomes `8081 -> 80/tcp`; anything else is shown as is. */
-function formatPort(port: string): string {
-  const match = /^(\d+):(\d+)(\/\w+)?$/.exec(port);
-  return match ? `${match[1]} -> ${match[2]}${match[3] ?? ''}` : port;
+const portEndClassName =
+  'inline-flex items-baseline gap-1.5 rounded-md border bg-muted/40 px-2 py-1';
+
+/**
+ * One row per mapping, host port on the left and container port on the right. Both are labelled
+ * because `8081 -> 80` alone does not say which side is which. The service form writes
+ * `8081:80/tcp`; a value in any other shape is shown as it is.
+ */
+function PortMappings({ ports }: { ports: readonly string[] }) {
+  return (
+    <ul className="flex flex-col items-start gap-1.5 text-xs" data-testid="service-ports">
+      {ports.map((port) => {
+        const match = /^(\d+):(\d+)(?:\/(\w+))?$/.exec(port);
+        if (!match) {
+          return (
+            <li key={port} className={`${portEndClassName} font-mono`}>
+              {port}
+            </li>
+          );
+        }
+        const [, host, container, protocol] = match;
+        return (
+          <li key={port} className="inline-flex items-center">
+            <span className={portEndClassName}>
+              <span className="text-muted-foreground">Host</span>
+              <span className="font-mono tabular-nums">{host}</span>
+            </span>
+            <span aria-hidden className="h-px w-4 bg-border" />
+            <ChevronRightIcon aria-hidden className="-ml-2 size-3 text-muted-foreground" />
+            <span className="sr-only">to</span>
+            <span className={portEndClassName}>
+              <span className="text-muted-foreground">Container</span>
+              <span className="font-mono tabular-nums">{container}</span>
+              {protocol ? <span className="text-muted-foreground">{protocol}</span> : null}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
