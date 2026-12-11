@@ -352,13 +352,13 @@ export default defineAddon({
 
 `path` is relative to the addon base path. `label` defaults to the addon's `label`, `description` is
 one sentence on what can be set, and `roles` limits who sees the links (empty or missing means
-everyone). The shell uses the declaration in three places:
+everyone). The shell uses the declaration in two places:
 
-- the dashboard's **Settings** page lists the addon under "Addon settings" with your description,
 - the addon manager shows an **Open settings** link in the details of the installed addon,
 - the command palette gets an entry named "<label> settings".
 
-You can still add the page as a sub-item of your nav entry, as in the example addon. See
+The dashboard's **Settings** page holds platform-wide settings only and does not list addons, so
+add the page as a sub-item of your nav entry too, as in the example addon. See
 [Addon settings](reference.md#addon-settings) in the reference.
 
 ## Dialog forms

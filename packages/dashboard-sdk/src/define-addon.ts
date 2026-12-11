@@ -40,8 +40,8 @@ export interface AddonRoute {
 /**
  * Where the addon keeps its settings. The page itself is one of the addon's `routes`, built with
  * `SettingsForm` from `@oakestra/ui/form`; declaring it here lets the shell link to it from the
- * Settings page, the addon manager and the command palette, so people find it without knowing the
- * addon's own navigation.
+ * addon manager and the command palette, so people find it without knowing the addon's own
+ * navigation. The shell's Settings page does not list it.
  */
 export interface AddonSettings {
   /** Path of the settings route, relative to the addon base path, e.g. `settings`. */

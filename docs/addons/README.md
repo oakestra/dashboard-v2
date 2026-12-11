@@ -82,8 +82,9 @@ Notes:
   **Try again** button; the rest of the page keeps working.
 - Addon pages are only reachable for logged-in users.
 - The shell's Settings page is for the dashboard's own settings. An addon puts its settings on
-  its own page and declares it with `settings` in `defineAddon()`, so the Settings page, the
-  addon manager and the command palette link to it (see [Forms and settings](forms.md) and
+  its own page and declares it with `settings` in `defineAddon()`, so the addon manager and the
+  command palette link to it. The Settings page does not list addons (see
+  [Forms and settings](forms.md) and
   [Addon settings](reference.md#addon-settings)).
 
 All details (fields, props, ordering) are in the [reference](reference.md#extension-points).
@@ -541,8 +542,8 @@ export function SettingsPage() {
 ```
 
 A real settings page uses `SettingsForm`, saves to your addon's backend and is declared with
-`settings` in `defineAddon()`, so the dashboard's Settings page, the addon manager and the command
-palette lead to it. [Forms and settings](forms.md) builds one from the first line to the last.
+`settings` in `defineAddon()`, so the addon manager and the command palette lead to it.
+[Forms and settings](forms.md) builds one from the first line to the last.
 
 ### Step 7: add a home widget
 

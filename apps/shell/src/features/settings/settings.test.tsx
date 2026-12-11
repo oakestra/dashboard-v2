@@ -48,8 +48,8 @@ describe('settings', () => {
     expect(screen.getByTestId('nav-settings-settings')).toBeVisible();
   });
 
-  it('links the settings of addons next to the platform settings', async () => {
-    const { services, router, user } = renderApp({ modules: [settingsModule], route: '/settings' });
+  it('does not list an addon that declares settings', async () => {
+    const { services } = renderApp({ modules: [settingsModule], route: '/settings' });
     expect(await screen.findByText('No platform settings yet')).toBeVisible();
 
     act(() => {
@@ -69,14 +69,8 @@ describe('settings', () => {
       });
     });
 
-    expect(await screen.findByRole('heading', { name: 'Addon settings' })).toBeVisible();
-    expect(screen.getByText('Each addon keeps its settings on its own page.')).toBeVisible();
-    expect(screen.queryByText('No platform settings yet')).not.toBeInTheDocument();
-    const link = screen.getByRole('link', { name: /FLOps/ });
-    expect(link).toHaveAttribute('href', '/addons/flops/settings');
-    expect(link).toHaveTextContent('Training defaults.');
-
-    await user.click(link);
-    expect(router.state.location.pathname).toBe('/addons/flops/settings');
+    expect(screen.getByText('No platform settings yet')).toBeVisible();
+    expect(screen.queryByText('Addon settings')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /FLOps/ })).not.toBeInTheDocument();
   });
 });

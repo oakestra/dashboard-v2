@@ -179,14 +179,14 @@ backends in the browser (installs settle after 3s; `/ui-addons` stays empty).
   `ContributionBoundary`) and the test host fills from its `contributions` option. New points are an
   SDK minor bump; renames or incompatible context changes are a major bump.
 - The shell's Settings page (`features/settings`) is for platform-wide settings and has no
-  extension point. It has none yet, so without addon settings it shows an empty state; per-account
+  extension point and no links to addons. It has none yet, so it shows an empty state; per-account
   preferences (the theme) go in the account menu. An addon puts its settings on its own page (a
   route built with `SettingsForm`, see `docs/addons/forms.md`) and declares it with `settings` on
   `defineAddon` (`path` relative to the base path, optional `label`, `description`, `roles`; the
   route's own `roles` is what keeps a typed URL out). `core/addons/addon-settings.ts` turns the
-  declarations of loaded addons (linked packages included) into links for three places: the
-  "Addon settings" list of `GeneralSettingsPage`, "Open settings" in the addon manager's detail
-  sheet, and a command palette entry "<label> settings". Core sections are added to
+  declarations of loaded addons (linked packages included) into links for two places:
+  "Open settings" in the addon manager's detail sheet and a command palette entry
+  "<label> settings". Core sections are added to
   `GeneralSettingsPage` directly.
 - Addon routes are rendered by `AddonRouteHost` at `/addons/:addonId/*` with `useRoutes`, never
   patched into the data router. Addon routes therefore have no loaders; addons fetch with

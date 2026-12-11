@@ -19,7 +19,7 @@ export default defineAddon({
     // `roles` on the nav item and in `settings` only hide links; this keeps a typed URL out too.
     { path: 'settings', crumb: 'Settings', roles: ['Admin'], Component: SettingsPage },
   ],
-  // Lets the shell link the page from its Settings page, the addon manager and the palette.
+  // Lets the shell link the page from the addon manager and the palette.
   settings: {
     path: 'settings',
     description: 'How __LABEL__ shows the clusters.',

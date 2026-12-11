@@ -329,8 +329,8 @@ function OpenAlertsBadge() {
 #### Addon settings
 
 The shell's **Settings** page (`/settings`, pinned to the bottom of the sidebar) holds platform-wide
-settings of the dashboard itself only. There is no extension point for it. If your addon has settings,
-give it its own page and link it as a sub-item:
+settings of the dashboard itself only. There is no extension point for it and it does not link to
+addons. If your addon has settings, give it its own page and link it as a sub-item:
 
 ```tsx
 routes: [
