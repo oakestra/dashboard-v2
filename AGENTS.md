@@ -131,8 +131,7 @@ image's `v*` tags, addons are checked against them. `publish.ts` refuses a packa
 `repository`. The repo and the four packages are Apache-2.0 (`LICENSE`, copied into each package
 because npm only packs the one next to `package.json`).
 
-Nothing is published yet, so `0.1.0` is the baseline: don't add changesets before the first
-publish. After that, add one (`pnpm changeset`) for any change to the four packages. The three typed
+`0.1.0` is published; add a changeset (`pnpm changeset`) for any change to the four packages. The three typed
 packages build to `dist/` with tsdown (`pnpm build`, and `prepack`); inside the repo `exports` stay
 on `src/`, and `publishConfig.exports` points them at `dist/` when packing. The lint preset ships
 its source files (`files` in its `package.json`) and its `publishConfig.exports` is only `./addon`.
