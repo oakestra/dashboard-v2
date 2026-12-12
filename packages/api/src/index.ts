@@ -7,11 +7,33 @@ export {
 } from './client.ts';
 export {
   ApiError,
+  INVALID_RESPONSE_CODE,
+  OAKESTRA_SERVICE,
+  apiErrorFromResponse,
+  codeFromErrorBody,
+  defaultServiceLabel,
   describeError,
+  fieldErrorsFromBody,
   isApiError,
   messageFromErrorBody,
+  networkErrorMessage,
   type ApiErrorKind,
+  type ApiErrorOptions,
+  type ErrorMessageOptions,
+  type HttpErrorInput,
 } from './errors.ts';
+export {
+  createJsonClient,
+  type JsonClient,
+  type JsonClientFetch,
+  type JsonClientMethod,
+  type JsonClientOptions,
+  type JsonQuery,
+  type JsonRequestOptions,
+  type JsonResponse,
+  type JsonSchemaOptions,
+  type StreamOptions,
+} from './json-client.ts';
 export * from './endpoints/index.ts';
 export * from './models/addon.ts';
 export * from './models/application.ts';

@@ -17,7 +17,7 @@ const MethodologyPage = lazy(() =>
 export default defineAddon({
   id: ADDON_ID,
   // First breadcrumb of the addon's pages.
-  label: 'Carbon & Energy',
+  label: 'Carbon and energy',
   routes: [
     { index: true, Component: OverviewPage },
     { path: 'methodology', crumb: 'Methodology', Component: MethodologyPage },
@@ -26,7 +26,7 @@ export default defineAddon({
     'nav.items': [
       {
         id: 'main',
-        label: 'Carbon & Energy',
+        label: 'Carbon and energy',
         path: '',
         icon: LeafIcon,
         children: [

@@ -1,6 +1,7 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { setEntry } from '../../core/addons/addon-registry';
 import { renderApp } from '../../test/render';
 import { addonManagerModule } from '../addon-manager';
 import { settingsModule } from './index';
@@ -45,5 +46,31 @@ describe('settings', () => {
     expect(await screen.findByText('Access denied')).toBeVisible();
     // The error renders inside the layout, so the navigation stays usable.
     expect(screen.getByTestId('nav-settings-settings')).toBeVisible();
+  });
+
+  it('does not list an addon that declares settings', async () => {
+    const { services } = renderApp({ modules: [settingsModule], route: '/settings' });
+    expect(await screen.findByText('No platform settings yet')).toBeVisible();
+
+    act(() => {
+      setEntry(services.addons, {
+        name: 'flops',
+        version: '1.0.0',
+        sdk: '^0.1.0',
+        entry: 'http://x/mf-manifest.json',
+        origin: 'manager',
+        basePath: '/addons/flops',
+        state: 'loaded',
+        definition: {
+          id: 'flops',
+          label: 'FLOps',
+          settings: { path: 'settings', description: 'Training defaults.' },
+        },
+      });
+    });
+
+    expect(screen.getByText('No platform settings yet')).toBeVisible();
+    expect(screen.queryByText('Addon settings')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /FLOps/ })).not.toBeInTheDocument();
   });
 });

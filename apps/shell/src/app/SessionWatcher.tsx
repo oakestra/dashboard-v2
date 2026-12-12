@@ -30,7 +30,7 @@ export function SessionWatcher({ router }: { router: DataRouter }) {
         if (previous.status !== 'authenticated' || state.status !== 'anonymous') return;
         if (state.lastLogoutReason === 'expired') {
           notify.error('Your session has expired', {
-            description: 'Please log in again.',
+            description: 'Log in again to continue.',
             id: 'session-expired',
           });
         }

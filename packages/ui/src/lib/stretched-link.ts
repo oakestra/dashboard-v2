@@ -5,4 +5,4 @@
  * on the item underlines the link, which is what tells people the whole item opens.
  */
 export const stretchedLinkClassName =
-  'underline-offset-4 outline-none hover:underline after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-ring';
+  'underline-offset-4 outline-none hover:underline after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-ring/50';

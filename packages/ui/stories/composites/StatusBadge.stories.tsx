@@ -107,3 +107,18 @@ export const Stale: Story = {
     </div>
   ),
 };
+
+export const QuietDots: StoryObj = {
+  render: () => (
+    <div className="flex flex-col gap-2 text-sm">
+      {(['success', 'success', 'warning', 'info', 'destructive', 'neutral'] as const).map(
+        (tone, index) => (
+          <span key={index} className="flex items-center gap-2">
+            <StatusDot tone={tone} quiet size="sm" />
+            {tone}
+          </span>
+        ),
+      )}
+    </div>
+  ),
+};

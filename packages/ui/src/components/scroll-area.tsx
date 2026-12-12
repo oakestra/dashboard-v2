@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { focusRingInsetClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { ScrollArea as ScrollAreaPrimitive } from 'radix-ui';
 
@@ -15,7 +16,10 @@ function ScrollArea({
     >
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
-        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-1"
+        className={cn(
+          'size-full rounded-[inherit] transition-[color,box-shadow]',
+          focusRingInsetClassName,
+        )}
       >
         {children}
       </ScrollAreaPrimitive.Viewport>

@@ -3,26 +3,26 @@ import type { Cluster } from '@oakestra/api';
 import { clustersQuery, useOakestraApi } from '@oakestra/dashboard-sdk';
 import {
   Button,
-  Checkbox,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  Field,
-  FieldError,
-  FieldLabel,
+  FormGrid,
+  FormSection,
   JsonViewer,
-  Label,
   QueryErrorAlert,
 } from '@oakestra/ui';
+import { CheckboxGroupField, SelectField, TextField } from '@oakestra/ui/form';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
-import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
+import { Plus } from 'lucide-react';
+import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 
 import { defaultConstraint, type ServiceFormValues } from '../model/schema';
-import { FIELD_GAP, count, FormSelect, Section, TextField, useFieldError } from './fields';
+import { count, RemoveButton } from './rows';
 
-function RigidnessFields({ prefix }: { prefix: `constraints.${number}` }) {
+type Prefix = `constraints.${number}`;
+
+function RigidnessFields({ prefix }: { prefix: Prefix }) {
   return (
     <>
       <TextField
@@ -41,13 +41,9 @@ function RigidnessFields({ prefix }: { prefix: `constraints.${number}` }) {
   );
 }
 
-function GeoMap({ index }: { index: number }) {
+function GeoMap({ prefix }: { prefix: Prefix }) {
   const [latitude, longitude, threshold] = useWatch<ServiceFormValues>({
-    name: [
-      `constraints.${index}.latitude`,
-      `constraints.${index}.longitude`,
-      `constraints.${index}.threshold`,
-    ] as never,
+    name: [`${prefix}.latitude`, `${prefix}.longitude`, `${prefix}.threshold`] as never,
   }) as [string, string, string];
   const lat = Number(latitude);
   const lng = Number(longitude);
@@ -78,68 +74,41 @@ function GeoMap({ index }: { index: number }) {
   );
 }
 
-function ClusterPicker({ index, clusters }: { index: number; clusters: Cluster[] | undefined }) {
-  const { control } = useFormContext<ServiceFormValues>();
-  const error = useFieldError(`constraints.${index}.allowed`);
+/** Names already picked stay listed: an imported file may name clusters that are gone. */
+function clusterOptions(clusters: Cluster[] | undefined, picked: readonly string[]) {
+  return [...new Set([...(clusters?.map((cluster) => cluster.cluster_name) ?? []), ...picked])].map(
+    (name) => ({ value: name, label: name }),
+  );
+}
+
+function ClusterPicker({ prefix, clusters }: { prefix: Prefix; clusters: Cluster[] | undefined }) {
+  const picked = useWatch<ServiceFormValues>({ name: `${prefix}.allowed` as never }) as
+    string[] | undefined;
+  const options = clusterOptions(clusters, picked ?? []);
   return (
-    <Controller
-      control={control}
-      name={`constraints.${index}.allowed`}
-      render={({ field }) => {
-        const selected = (field.value as string[] | undefined) ?? [];
-        // Keep names that are no longer registered (imported files) selectable so they can be removed.
-        const names = [...new Set([...(clusters?.map((c) => c.cluster_name) ?? []), ...selected])];
-        return (
-          <Field data-invalid={!!error} className={FIELD_GAP}>
-            <FieldLabel>Allowed clusters</FieldLabel>
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              {names.map((name) => (
-                <div key={name} className="flex items-center gap-2">
-                  <Checkbox
-                    id={`sla-cluster-${index}-${name}`}
-                    checked={selected.includes(name)}
-                    onCheckedChange={(checked) =>
-                      field.onChange(
-                        checked ? [...selected, name] : selected.filter((item) => item !== name),
-                      )
-                    }
-                  />
-                  <Label htmlFor={`sla-cluster-${index}-${name}`}>{name}</Label>
-                </div>
-              ))}
-            </div>
-            <FieldError errors={[error]} />
-          </Field>
-        );
-      }}
+    <CheckboxGroupField
+      name={`${prefix}.allowed`}
+      label="Allowed clusters"
+      orientation="horizontal"
+      options={options}
     />
   );
 }
 
-function DirectFields({ index, clusters }: { index: number; clusters: Cluster[] | undefined }) {
-  const clusterError = useFieldError(`constraints.${index}.cluster`);
+function DirectFields({ prefix, clusters }: { prefix: Prefix; clusters: Cluster[] | undefined }) {
+  const current = useWatch<ServiceFormValues>({ name: `${prefix}.cluster` as never }) as
+    string | undefined;
+  const options = clusterOptions(clusters, current ? [current] : []);
   return (
-    <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-      <Field data-invalid={!!clusterError} className={FIELD_GAP}>
-        <FieldLabel htmlFor={`sla-direct-cluster-${index}`}>Cluster</FieldLabel>
-        <FormSelect
-          id={`sla-direct-cluster-${index}`}
-          name={`constraints.${index}.cluster`}
-          invalid={!!clusterError}
-          placeholder="Select a cluster"
-          options={(clusters ?? []).map((cluster) => ({
-            value: cluster.cluster_name,
-            label: cluster.cluster_name,
-          }))}
-        />
-        <FieldError errors={[clusterError]} />
-      </Field>
-      <TextField
-        name={`constraints.${index}.node`}
-        label="Node"
-        description="Hostname of the worker node."
+    <FormGrid>
+      <SelectField
+        name={`${prefix}.cluster`}
+        label="Cluster"
+        placeholder="Select a cluster"
+        options={options}
       />
-    </div>
+      <TextField name={`${prefix}.node`} label="Node" description="Hostname of the worker node." />
+    </FormGrid>
   );
 }
 
@@ -165,10 +134,11 @@ export function ConstraintsSection() {
   const clusters = useQuery(clustersQuery(api));
 
   return (
-    <Section
+    <FormSection
       id="constraints"
       title="Constraints"
       description="Where the scheduler may place the service."
+      layout="stack"
       collapsible
       defaultOpen={fields.length > 0}
       summary={count(fields.length, 'constraint')}
@@ -182,85 +152,77 @@ export function ConstraintsSection() {
           {' Cluster constraints cannot be picked from a list.'}
         </QueryErrorAlert>
       ) : null}
-      <div>
-        {fields.map((item, index) => (
-          <div
+      {fields.map((item, index) => {
+        const prefix: Prefix = `constraints.${index}`;
+        const title = TITLES[item.kind];
+        return (
+          <FormSection
             key={item.id}
-            className="space-y-3 border-b py-4 first:pt-0 last:border-b-0 last:pb-0"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium">{TITLES[item.kind]} constraint</h3>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Remove ${TITLES[item.kind].toLowerCase()} constraint`}
+            title={`${title} constraint`}
+            layout="stack"
+            className="border-b pb-5"
+            actions={
+              <RemoveButton
+                label={`Remove ${title.toLowerCase()} constraint`}
                 onClick={() => remove(index)}
-              >
-                <Trash2 />
-              </Button>
-            </div>
+              />
+            }
+          >
             {item.kind === 'latency' ? (
-              <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                <TextField name={`constraints.${index}.area`} label="Area" placeholder="munich-1" />
+              <FormGrid>
+                <TextField name={`${prefix}.area`} label="Area" placeholder="munich-1" />
                 <TextField
-                  name={`constraints.${index}.threshold`}
+                  name={`${prefix}.threshold`}
                   label="Maximum latency (ms)"
                   inputMode="decimal"
                 />
-                <RigidnessFields prefix={`constraints.${index}`} />
-              </div>
+                <RigidnessFields prefix={prefix} />
+              </FormGrid>
             ) : null}
             {item.kind === 'geo' ? (
-              <div className="space-y-4">
-                <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+              <>
+                <FormGrid>
+                  <TextField name={`${prefix}.latitude`} label="Latitude" inputMode="decimal" />
+                  <TextField name={`${prefix}.longitude`} label="Longitude" inputMode="decimal" />
                   <TextField
-                    name={`constraints.${index}.latitude`}
-                    label="Latitude"
-                    inputMode="decimal"
-                  />
-                  <TextField
-                    name={`constraints.${index}.longitude`}
-                    label="Longitude"
-                    inputMode="decimal"
-                  />
-                  <TextField
-                    name={`constraints.${index}.threshold`}
+                    name={`${prefix}.threshold`}
                     label="Maximum distance (km)"
                     inputMode="decimal"
                   />
-                  <RigidnessFields prefix={`constraints.${index}`} />
-                </div>
-                <GeoMap index={index} />
-              </div>
+                  <RigidnessFields prefix={prefix} />
+                </FormGrid>
+                <GeoMap prefix={prefix} />
+              </>
             ) : null}
             {item.kind === 'clusters' ? (
-              <ClusterPicker index={index} clusters={clusters.data} />
+              <ClusterPicker prefix={prefix} clusters={clusters.data} />
             ) : null}
             {item.kind === 'direct' ? (
-              <DirectFields index={index} clusters={clusters.data} />
+              <DirectFields prefix={prefix} clusters={clusters.data} />
             ) : null}
             {item.kind === 'other' ? <JsonViewer data={item.raw} title="Constraint" /> : null}
-          </div>
-        ))}
+          </FormSection>
+        );
+      })}
+      <div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline" size="sm">
+              <Plus aria-hidden /> Add constraint
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {(Object.keys(HINTS) as (keyof typeof HINTS)[]).map((kind) => (
+              <DropdownMenuItem key={kind} onSelect={() => append(defaultConstraint(kind))}>
+                <span>
+                  {TITLES[kind]}
+                  <span className="block text-xs text-muted-foreground">{HINTS[kind]}</span>
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" variant="outline" size="sm">
-            <Plus /> Add constraint
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          {(Object.keys(HINTS) as (keyof typeof HINTS)[]).map((kind) => (
-            <DropdownMenuItem key={kind} onSelect={() => append(defaultConstraint(kind))}>
-              <span>
-                {TITLES[kind]}
-                <span className="block text-xs text-muted-foreground">{HINTS[kind]}</span>
-              </span>
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </Section>
+    </FormSection>
   );
 }

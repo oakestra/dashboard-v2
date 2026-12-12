@@ -55,7 +55,7 @@ export function FlowHoverCard({
           onCloseAutoFocus={(event) => event.preventDefault()}
           onFocusOutside={(event) => event.preventDefault()}
           onPointerDownOutside={(event) => event.preventDefault()}
-          className="pointer-events-none z-50 max-w-72 rounded-xl border bg-popover p-3 text-sm text-popover-foreground shadow-md outline-hidden motion-safe:animate-in motion-safe:fade-in-0"
+          className="pointer-events-none z-50 max-w-72 rounded-lg border bg-popover p-3 text-sm text-popover-foreground shadow-md outline-hidden motion-safe:animate-in motion-safe:fade-in-0"
         >
           {children}
         </PopoverPrimitive.Content>

@@ -4,9 +4,10 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { defaultAddonPort } from './options.ts';
 import { listFiles, renderTemplate } from './render.ts';
 import { scaffold } from './scaffold.ts';
-import { templateRoot } from './workspace.ts';
+import { readName, readPort, templateRoot } from './workspace.ts';
 
 describe('renderTemplate', () => {
   it('replaces every occurrence', () => {
@@ -35,13 +36,26 @@ describe('scaffold', () => {
       name: 'my-insights',
       prefix: 'ins',
       label: 'My Insights',
+      template: 'full',
       port: 5180,
+      explicitPort: true,
       dir,
       install: false,
     });
     expect(files).toEqual(
-      expect.arrayContaining(['package.json', 'tsconfig.json', '.gitignore', 'README.md']),
+      expect.arrayContaining([
+        'package.json',
+        'tsconfig.json',
+        '.gitignore',
+        'README.md',
+        'eslint.config.js',
+        'src/pages/ClusterDetailPage.tsx',
+        'src/pages/SettingsPage.test.tsx',
+        'src/widgets/ClustersWidget.tsx',
+      ]),
     );
+    // vite.config.ts doubles as the Vitest config.
+    expect(files).not.toContain('vitest.config.ts');
     for (const file of files)
       expect(readFileSync(join(dir, file), 'utf8')).not.toMatch(/__[A-Z]+__/);
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
@@ -50,27 +64,54 @@ describe('scaffold', () => {
     };
     expect(pkg.dependencies['@oakestra/dashboard-sdk']).toMatch(/^\^\d/);
     expect(pkg.devDependencies['@oakestra/tsconfig']).toBeUndefined();
+    expect(pkg.devDependencies['@oakestra/eslint-config']).toMatch(/^\^\d/);
+    expect(readFileSync(join(dir, 'eslint.config.js'), 'utf8')).toContain("prefix: 'ins'");
     expect(readFileSync(join(dir, 'vite.config.ts'), 'utf8')).toContain(
       "name: 'my-insights', prefix: 'ins', port: 5180",
     );
   });
 
+  const minimal = {
+    name: 'a',
+    prefix: 'a',
+    label: 'A',
+    template: 'minimal',
+    port: defaultAddonPort('a'),
+    explicitPort: false,
+    install: false,
+  } as const;
+
+  it('writes one page and one test for the minimal template, without a port', () => {
+    const dir = join(tmp(), 'addon');
+    const { files } = scaffold({ ...minimal, dir });
+    expect(files.filter((file) => file.startsWith('src/'))).toEqual([
+      'src/addon.css',
+      'src/index.tsx',
+      'src/pages/ClustersPage.test.tsx',
+      'src/pages/ClustersPage.tsx',
+    ]);
+    expect(readFileSync(join(dir, 'vite.config.ts'), 'utf8')).toContain(
+      "oakestraAddon({ name: 'a', prefix: 'a' })",
+    );
+  });
+
   it('never writes into a non-empty directory', () => {
     const dir = tmp();
-    expect(() =>
-      scaffold({ name: 'a', prefix: 'a', label: 'A', port: 5180, dir, install: false }),
-    ).not.toThrow();
-    expect(() =>
-      scaffold({ name: 'a', prefix: 'a', label: 'A', port: 5180, dir, install: false }),
-    ).toThrow(/not empty/);
+    expect(() => scaffold({ ...minimal, dir })).not.toThrow();
+    expect(() => scaffold({ ...minimal, dir })).toThrow(/not empty/);
   });
 
   it('refuses a directory inside the repository', () => {
     const dir = join(templateRoot, '../../../zz-should-not-exist');
-    expect(() =>
-      scaffold({ name: 'a', prefix: 'a', label: 'A', port: 5180, dir, install: false }),
-    ).toThrow(/outside the repository/);
+    expect(() => scaffold({ ...minimal, dir })).toThrow(/outside the repository/);
     expect(existsSync(dir)).toBe(false);
+  });
+
+  it('reads name and port of an addon config, for the ports already in use', () => {
+    const config = "oakestraAddon({ name: 'carbon', prefix: 'co', port: 5175 })";
+    expect(readName(config)).toBe('carbon');
+    expect(readPort(config)).toBe(5175);
+    expect(readPort("oakestraAddon({ name: 'carbon', prefix: 'co' })")).toBeUndefined();
   });
 
   it('template has no files the renderer skips', () => {

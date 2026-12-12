@@ -18,9 +18,21 @@ export {
   XAxis,
   YAxis,
   type ChartConfig,
+  type ChartStyleProps,
+  type ChartContainerProps,
+  type ChartTooltipContentProps,
+  type ChartLegendContentProps,
 } from './components/chart';
 export {
   TimeSeriesChart,
   type TimeSeriesPoint,
   type TimeSeriesUnit,
+  type TimeSeriesChartProps,
 } from './components/time-series-chart';
+export { ChartCard, type ChartCardProps } from './components/chart-card';
+export {
+  assignSeriesColors,
+  CHART_COLOR_COUNT,
+  seriesColor,
+  useChartColors,
+} from './lib/series-colors';

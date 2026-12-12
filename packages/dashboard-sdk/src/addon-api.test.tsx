@@ -10,7 +10,7 @@ const origin = window.location.origin;
 
 function setup(options: Parameters<typeof createTestHost>[0] = {}) {
   const addonFetch = vi.fn((_request: Request) => Promise.resolve(new Response('ok')));
-  const testHost = createTestHost({ addonFetch, ...options });
+  const testHost = createTestHost({ backend: addonFetch, ...options });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <TestHostProvider testHost={testHost}>{children}</TestHostProvider>
   );
@@ -49,7 +49,7 @@ describe('useAddonApi', () => {
 
   it('hands streams through without reading them', async () => {
     const stream = new ReadableStream<Uint8Array>();
-    const { api } = setup({ addonFetch: () => Promise.resolve(new Response(stream)) });
+    const { api } = setup({ backend: () => Promise.resolve(new Response(stream)) });
     const response = await api.fetch('/events');
     expect(response.body).toBe(stream);
     expect(stream.locked).toBe(false);
@@ -68,14 +68,16 @@ describe('useAddonApi', () => {
     expect(result.current).toBe(api);
   });
 
-  it('fails with a hint when the test did not mock addonFetch', async () => {
+  it('fails with a hint when the test has no backend', async () => {
     let api!: ReturnType<typeof useAddonApi>;
     function Probe() {
       api = useAddonApi();
       return null;
     }
     renderInHost(<Probe />);
-    await expect(api.fetch('/x')).rejects.toThrow(/did not mock it/);
+    await expect(api.fetch('/x')).rejects.toThrow(
+      /this test has none.*createFakeBackend\(\{ 'GET \/x'/,
+    );
   });
 });
 

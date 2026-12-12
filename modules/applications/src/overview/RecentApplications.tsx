@@ -1,7 +1,18 @@
 import type { Application } from '@oakestra/api';
 import { useAddonPath } from '@oakestra/dashboard-sdk';
-import { Button, QueryErrorAlert, SectionCard, Skeleton, StatusBadge, plural } from '@oakestra/ui';
-import { ChevronRightIcon, PlusIcon } from 'lucide-react';
+import {
+  Button,
+  LinkList,
+  LinkListItem,
+  MetaList,
+  QueryErrorAlert,
+  SectionCard,
+  Skeleton,
+  Stack,
+  StatusBadge,
+  plural,
+} from '@oakestra/ui';
+import { PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -53,8 +64,8 @@ export function RecentApplications() {
     <>
       <SectionCard
         title="Recent applications"
-        action={
-          <div className="flex flex-wrap gap-2">
+        actions={
+          <>
             {applications.length > RECENT_APPLICATIONS ? (
               <Button variant="outline" size="sm" asChild>
                 <Link to={addonPath()}>View all</Link>
@@ -63,7 +74,7 @@ export function RecentApplications() {
             <Button size="sm" onClick={() => setCreating(true)} disabled={applicationsLoading}>
               <PlusIcon aria-hidden /> New application
             </Button>
-          </div>
+          </>
         }
         flush
         data-testid="recent-applications"
@@ -86,11 +97,11 @@ function RecentApplicationsSkeleton() {
   return (
     <ul className="divide-y border-t" aria-hidden>
       {[0, 1, 2].map((index) => (
-        <li key={index} className="flex items-center justify-between gap-4 px-4 py-2">
-          <span className="space-y-1.5">
-            <Skeleton className="block h-4 w-36" />
-            <Skeleton className="block h-3 w-52" />
-          </span>
+        <li key={index} className="flex items-center justify-between gap-3 px-5 py-3">
+          <Stack gap="xs">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-3 w-52" />
+          </Stack>
           <Skeleton className="h-5 w-20" />
         </li>
       ))}
@@ -107,39 +118,32 @@ function ApplicationList({
 }) {
   const addonPath = useAddonPath();
   return (
-    <ul className="divide-y border-t">
+    <LinkList flush>
       {applications.map((application) => {
         const health = healthById.get(application._id);
         return (
-          <li key={application._id}>
-            <Link
-              to={addonPath(application._id)}
-              className="group flex items-center gap-3 px-4 py-2 outline-none hover:bg-muted/60 focus-visible:bg-muted/60"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">
-                  {application.application_name}
-                </span>
-                <span className="block truncate text-xs text-muted-foreground">
+          <LinkListItem
+            key={application._id}
+            href={addonPath(application._id)}
+            title={application.application_name}
+            description={
+              <MetaList size="xs" className="flex-nowrap">
+                <span className="shrink-0">
                   {health
                     ? describeServiceCounts(health)
                     : plural(application.microservices.length, 'service')}
-                  {application.application_desc ? ` - ${application.application_desc}` : ''}
                 </span>
-              </span>
-              {health ? (
-                <StatusBadge tone={health.tone} className="shrink-0">
-                  {health.label}
-                </StatusBadge>
-              ) : null}
-              <ChevronRightIcon
-                aria-hidden
-                className="size-4 shrink-0 text-muted-foreground/60 group-hover:text-foreground"
-              />
-            </Link>
-          </li>
+                {application.application_desc ? (
+                  <span className="min-w-0 truncate">{application.application_desc}</span>
+                ) : null}
+              </MetaList>
+            }
+            trailing={
+              health ? <StatusBadge tone={health.tone}>{health.label}</StatusBadge> : undefined
+            }
+          />
         );
       })}
-    </ul>
+    </LinkList>
   );
 }

@@ -5,6 +5,7 @@ import {
   Alert,
   AlertDescription,
   Button,
+  cn,
   Field,
   FieldError,
   FieldGroup,
@@ -17,7 +18,7 @@ import { Link } from 'react-router';
 import { z } from 'zod';
 
 import { describeError } from '../../../core/api/errors';
-import { AuthCard } from '../components/AuthCard';
+import { AuthCard, authLinkClassName } from '../components/AuthCard';
 
 const schema = z.object({ username: z.string().trim().min(1, 'Enter your username') });
 
@@ -46,7 +47,7 @@ export function RequestResetPage() {
             If the account exists and has an email address, a link to choose a new password is on
             its way.
           </p>
-          <Button asChild variant="outline" className="w-full">
+          <Button asChild className="w-full">
             <Link to="/login">Back to login</Link>
           </Button>
         </div>
@@ -77,9 +78,9 @@ export function RequestResetPage() {
           <Button type="submit" className="w-full" disabled={request.isPending}>
             Send reset link
           </Button>
-          <Button asChild variant="link" className="h-auto p-0">
-            <Link to="/login">Back to login</Link>
-          </Button>
+          <Link to="/login" className={cn(authLinkClassName, 'self-center text-sm')}>
+            Back to login
+          </Link>
         </FieldGroup>
       </form>
     </AuthCard>

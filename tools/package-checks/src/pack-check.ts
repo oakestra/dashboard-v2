@@ -1,9 +1,10 @@
 /**
  * Proves that an addon builds outside this repository against the packed packages: packs
- * `@oakestra/api`, `@oakestra/dashboard-sdk` and `@oakestra/ui` (prepack builds `dist/`), copies
- * `addons/example` and generates a fresh addon with `pnpm create:addon --dir` (both outside the
- * workspace), points their `@oakestra/*` dependencies at the tarballs, installs, and runs each
- * addon's typecheck, tests and build.
+ * `@oakestra/api`, `@oakestra/dashboard-sdk`, `@oakestra/ui` and `@oakestra/eslint-config`
+ * (prepack builds `dist/`; the same step as `pnpm pack:local`), copies `addons/example` and
+ * generates a fresh addon with `pnpm create:addon --dir` (both outside the workspace), points
+ * their `@oakestra/*` dependencies at the tarballs, installs, and runs each addon's typecheck,
+ * tests and build, plus the scaffolded addon's lint.
  *
  * Usage: `pnpm pack:check [--dir <empty directory outside the repository>]`. Without `--dir` it
  * works in a fresh temp directory, removed again on success and kept on failure for inspection.
@@ -24,7 +25,8 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { publishedPackages, repoRoot } from './packages.ts';
+import { packPublishedPackages } from './pack.ts';
+import { repoRoot, typedPackages } from './packages.ts';
 
 const { values: args } = parseArgs({ options: { dir: { type: 'string' } } });
 
@@ -63,19 +65,10 @@ interface PackageJson {
 
 let succeeded = false;
 try {
-  // 1. Pack. pnpm applies publishConfig and turns workspace: ranges into versions, exactly as
-  // a publish would.
-  mkdirSync(tarballDir, { recursive: true });
-  const packages = publishedPackages();
-  const tarballs = new Map<string, string>();
-  for (const pkg of packages) {
-    const before = new Set(readdirSync(tarballDir));
-    run('pnpm', ['pack', '--pack-destination', tarballDir], pkg.dir);
-    const created = readdirSync(tarballDir).filter((file) => !before.has(file));
-    if (created.length !== 1)
-      throw new Error(`expected one tarball for ${pkg.name}: ${created.join(', ')}`);
-    tarballs.set(pkg.name, join(tarballDir, created[0]!));
-  }
+  // 1. Pack: the tarballs, not workspace links, are what an addon author would install.
+  const tarballs = new Map(
+    packPublishedPackages(tarballDir).map((packed) => [packed.name, packed.tarball]),
+  );
   // 2. The example addon, copied without anything installed or built, and a fresh one from the
   // `pnpm create:addon --dir` template, so the generator cannot rot unnoticed.
   const exampleCopy = join(workDir, 'addon');
@@ -84,7 +77,7 @@ try {
     filter: (source) =>
       !['node_modules', 'dist', '.__mf__temp'].includes(basename(source)) || source === exampleDir,
   });
-  verifyAddon(exampleCopy, tarballs, 'example addon', true);
+  verifyAddon(exampleCopy, tarballs, 'example addon', true, false);
 
   const scaffolded = join(workDir, 'scaffolded');
   run(
@@ -92,7 +85,7 @@ try {
     ['tools/create-addon/src/cli.ts', 'scaffold-check', '--prefix', 'sc', '--dir', scaffolded],
     repoRoot,
   );
-  verifyAddon(scaffolded, tarballs, 'scaffolded addon', false);
+  verifyAddon(scaffolded, tarballs, 'scaffolded addon', false, true);
 
   succeeded = true;
   console.log(
@@ -106,13 +99,15 @@ try {
 /**
  * Points the addon in `addonDir` at the tarballs, installs it and runs what an addon author runs.
  * `inlineTsconfig`: the example still extends the private @oakestra/tsconfig; a scaffolded addon
- * is already self-contained.
+ * is already self-contained. `lint`: a scaffolded addon has its own eslint.config.js with the
+ * published preset; the example is linted by the repository's config.
  */
 function verifyAddon(
   addonDir: string,
   tarballs: Map<string, string>,
   label: string,
   inlineTsconfig: boolean,
+  lint: boolean,
 ): void {
   console.log(`\n=== ${label} ===`);
   const fileSpec = (name: string) =>
@@ -159,8 +154,9 @@ function verifyAddon(
   }
 
   // The SDK depends on @oakestra/api by version, which is not on the registry yet, so the
-  // override points it at its tarball. The release-age and build-script settings are the
-  // repository's, so the copy resolves the same set of versions the workspace accepts.
+  // override points it at its tarball (the eslint config's peer range on the SDK likewise). The
+  // release-age and build-script settings are the repository's, so the copy resolves the same set
+  // of versions the workspace accepts.
   const workspaceSettings = readFileSync(join(repoRoot, 'pnpm-workspace.yaml'), 'utf8')
     .replace(/^packages:\n(?:\s+-.*\n)+/m, '')
     .trim();
@@ -193,8 +189,15 @@ function verifyAddon(
         ? Object.values(target).flatMap(exportTargets)
         : [];
   for (const name of tarballs.keys()) {
+    // The example has no lint setup, so the eslint config is not installed there.
+    if (name === '@oakestra/eslint-config' && !lint) continue;
     const dir = installedDir(name);
-    if (existsSync(join(dir, 'src')) || !existsSync(join(dir, 'dist'))) {
+    // The eslint config is plain JavaScript without a build: its packed form is the file list.
+    const packedBuild =
+      name === '@oakestra/eslint-config'
+        ? !existsSync(join(dir, 'index.js')) && !existsSync(join(dir, 'rules/rules.test.js'))
+        : !existsSync(join(dir, 'src')) && existsSync(join(dir, 'dist'));
+    if (!packedBuild) {
       throw new Error(`${name} in the copy is not the packed build: ${dir}`);
     }
     const exports = readJson<{ exports?: Record<string, unknown> }>(
@@ -221,12 +224,16 @@ function verifyAddon(
     }
   }
 
+  // The preset loads the SDK's style-check entry from dist/, which only a packed SDK exercises.
+  // Before the declaration check below, whose file imports every entry, the banned ones too.
+  if (lint) run('pnpm', ['run', 'lint', '--max-warnings', '0'], addonDir);
+
   // The addon's own typecheck skips declaration files (skipLibCheck) and only sees the entries
   // it imports. This one loads every public entry the addon can import, and through the SDK the
   // whole of @oakestra/api, with skipLibCheck off, so a broken or unresolvable declaration fails.
   const typesDir = join(addonDir, 'pack-check-types');
   mkdirSync(typesDir);
-  const typeImports = publishedPackages()
+  const typeImports = typedPackages()
     .filter((published) => existsSync(directDir(published.name)))
     .flatMap((published) =>
       published.entries.map(

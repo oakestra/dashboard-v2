@@ -1,4 +1,4 @@
-import { formatRelativeTime } from '@oakestra/ui';
+import { captionClassName, cn, formatRelativeTime } from '@oakestra/ui';
 import { useEffect, useState } from 'react';
 
 /** Its own component so the once-a-second tick does not rerender the board. */
@@ -11,7 +11,7 @@ export function UpdatedAgo({ updatedAt }: { updatedAt: number }) {
 
   if (!Number.isFinite(updatedAt)) return null;
   return (
-    <span className="text-muted-foreground text-xs tabular-nums" data-testid="board-updated">
+    <span className={cn(captionClassName, 'tabular-nums')} data-testid="board-updated">
       Updated {formatRelativeTime(updatedAt, now)}
     </span>
   );

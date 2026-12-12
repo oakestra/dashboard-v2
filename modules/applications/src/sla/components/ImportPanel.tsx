@@ -1,4 +1,4 @@
-import { Alert, AlertDescription, AlertTitle, Button, cn } from '@oakestra/ui';
+import { Alert, AlertDescription, AlertTitle, Button, cn, Stack } from '@oakestra/ui';
 import { FileUp } from 'lucide-react';
 import { useRef, useState, type DragEvent } from 'react';
 
@@ -42,7 +42,7 @@ export function ImportPanel({
   }
 
   return (
-    <div className="space-y-3">
+    <Stack gap="sm">
       <div
         data-testid="sla-dropzone"
         onDragOver={(event) => {
@@ -52,7 +52,7 @@ export function ImportPanel({
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         className={cn(
-          'flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-2',
+          'flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-3',
           dragging && 'border-primary bg-muted/60',
         )}
       >
@@ -61,7 +61,7 @@ export function ImportPanel({
           fill in the form. SLA v2 and the older <code>microservices</code> export work.
         </p>
         <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
-          <FileUp /> Import SLA JSON
+          <FileUp aria-hidden /> Import SLA JSON
         </Button>
         <input
           ref={input}
@@ -84,6 +84,6 @@ export function ImportPanel({
           <AlertDescription>{warning}</AlertDescription>
         </Alert>
       ))}
-    </div>
+    </Stack>
   );
 }

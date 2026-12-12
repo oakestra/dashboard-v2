@@ -71,11 +71,13 @@ describe('<ProfilePage>', () => {
     await user.type(within(dialog).getByLabelText('New password'), 'a-better-password');
     await user.type(within(dialog).getByLabelText('Repeat the new password'), 'a-better-password');
     await user.click(within(dialog).getByRole('button', { name: 'Change password' }));
-    expect(await within(dialog).findByTestId('change-password-error')).toHaveTextContent(
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'Old password is not valid!',
     );
 
     const current = within(dialog).getByLabelText('Current password');
+    expect(current).toHaveValue('wrong-password');
+    expect(within(dialog).getByLabelText('New password')).toHaveValue('a-better-password');
     await user.clear(current);
     await user.type(current, 'alice');
     await user.click(within(dialog).getByRole('button', { name: 'Change password' }));

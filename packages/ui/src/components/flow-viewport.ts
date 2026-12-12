@@ -5,8 +5,8 @@ export interface FitOptions {
   /** Space around the graph in graph units. */
   padding?: number;
   /**
-   * Smallest zoom the frame settles on. Below about 0.6 the node text is too small to read, so a
-   * graph wider than the frame is shown at this zoom from its start, and the rest is a pan away.
+   * Smallest zoom the frame settles on. A graph wider than the frame is shown at this zoom from its
+   * start, and the rest is a pan away.
    */
   minZoom?: number;
   maxZoom?: number;
@@ -22,7 +22,10 @@ export interface ViewportFit {
   height: number;
 }
 
-export const MIN_READABLE_ZOOM = 0.6;
+// At 0.8 a 14px node title is drawn at about 11px and a 12px label at about 10px, and smaller than
+// that nobody can read them. This is only where the frame settles by itself: the fit button and the
+// zoom controls still go further out, down to React Flow's own minZoom.
+export const MIN_READABLE_ZOOM = 0.8;
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 

@@ -1,18 +1,19 @@
 import { servicesByApplicationQuery, useOakestraApi } from '@oakestra/dashboard-sdk';
-import { Button, Field, FieldError, FieldLabel } from '@oakestra/ui';
+import { Button, FormSection } from '@oakestra/ui';
+import { SelectField, TextField } from '@oakestra/ui/form';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
-import { useFieldArray, useFormContext } from 'react-hook-form';
+import { Plus } from 'lucide-react';
+import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 
 import {
   DEFAULT_CONVERGENCE_TIME,
   DEFAULT_RIGIDNESS,
   type ServiceFormValues,
 } from '../model/schema';
-import { FIELD_GAP, count, FormSelect, Section, TextField, useFieldError } from './fields';
+import { count, RemoveButton, Row, RowList } from './rows';
 
 interface Target {
-  id: string;
+  value: string;
   label: string;
 }
 
@@ -28,79 +29,67 @@ function ConnectivityConstraints({ linkIndex }: { linkIndex: number }) {
     name: `connectivity.${linkIndex}.constraints`,
   });
   return (
-    <div className="space-y-3">
+    <RowList
+      legend="Constraints"
+      addLabel="Add constraint"
+      onAdd={() =>
+        append({
+          type: 'latency',
+          threshold: '',
+          rigidness: DEFAULT_RIGIDNESS,
+          convergence_time: DEFAULT_CONVERGENCE_TIME,
+        })
+      }
+    >
       {fields.map((item, index) => {
         const prefix = `connectivity.${linkIndex}.constraints.${index}` as const;
         return (
-          <div key={item.id} className="flex flex-wrap items-start gap-2">
-            <Field className="w-36">
-              <FieldLabel htmlFor={`sla-conn-${linkIndex}-${index}-type`}>Type</FieldLabel>
-              <FormSelect
-                id={`sla-conn-${linkIndex}-${index}-type`}
-                name={`${prefix}.type`}
-                options={CONSTRAINT_TYPES}
+          <Row
+            key={item.id}
+            label={`Connection constraint ${index + 1}`}
+            removeLabel={`Remove connection constraint ${index + 1}`}
+            onRemove={() => remove(index)}
+            labelled
+          >
+            <div className="w-44">
+              <SelectField name={`${prefix}.type`} label="Type" options={CONSTRAINT_TYPES} />
+            </div>
+            <div className="w-32">
+              <TextField name={`${prefix}.threshold`} label="Threshold" inputMode="decimal" />
+            </div>
+            <div className="w-28">
+              <TextField name={`${prefix}.rigidness`} label="Rigidness" inputMode="decimal" />
+            </div>
+            <div className="w-36">
+              <TextField
+                name={`${prefix}.convergence_time`}
+                label="Convergence (s)"
+                inputMode="numeric"
               />
-            </Field>
-            <TextField name={`${prefix}.threshold`} label="Threshold" className="w-32" />
-            <TextField name={`${prefix}.rigidness`} label="Rigidness" className="w-28" />
-            <TextField
-              name={`${prefix}.convergence_time`}
-              label="Convergence (s)"
-              className="w-36"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="mt-[1.375rem]"
-              aria-label={`Remove connection constraint ${index + 1}`}
-              onClick={() => remove(index)}
-            >
-              <Trash2 />
-            </Button>
-          </div>
+            </div>
+          </Row>
         );
       })}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          append({
-            type: 'latency',
-            threshold: '',
-            rigidness: DEFAULT_RIGIDNESS,
-            convergence_time: DEFAULT_CONVERGENCE_TIME,
-          })
-        }
-      >
-        <Plus /> Add constraint
-      </Button>
-    </div>
+    </RowList>
   );
 }
 
 function LinkTarget({ index, targets }: { index: number; targets: Target[] }) {
-  const { getValues } = useFormContext<ServiceFormValues>();
-  const error = useFieldError(`connectivity.${index}.target`);
-  const current = getValues(`connectivity.${index}.target`);
+  const current = useWatch<ServiceFormValues, `connectivity.${number}.target`>({
+    name: `connectivity.${index}.target`,
+  });
   // An imported target that is not (or no longer) in this application stays visible.
   const options =
-    targets.some((t) => t.id === current) || !current
+    !current || targets.some((target) => target.value === current)
       ? targets
-      : [...targets, { id: current, label: current }];
+      : [...targets, { value: current, label: current }];
   return (
-    <Field data-invalid={!!error} className={FIELD_GAP}>
-      <FieldLabel htmlFor={`sla-conn-${index}-target`}>Target service</FieldLabel>
-      <FormSelect
-        id={`sla-conn-${index}-target`}
-        name={`connectivity.${index}.target`}
-        invalid={!!error}
-        placeholder="Select a service"
-        options={options.map((target) => ({ value: target.id, label: target.label }))}
-      />
-      <FieldError errors={[error]} />
-    </Field>
+    <SelectField
+      name={`connectivity.${index}.target`}
+      label="Target service"
+      placeholder="Select a service"
+      options={options}
+    />
   );
 }
 
@@ -110,51 +99,44 @@ export function ConnectivitySection({ applicationId }: { applicationId: string }
   const { fields, append, remove } = useFieldArray({ control, name: 'connectivity' });
   const services = useQuery(servicesByApplicationQuery(api, applicationId));
   const targets: Target[] = (services.data ?? []).map((service) => ({
-    id: service._id,
+    value: service._id,
     label: `${service.microservice_name}.${service.microservice_namespace}`,
   }));
 
   return (
-    <Section
+    <FormSection
       id="connectivity"
       title="Connectivity"
       description="Latency or bandwidth the service needs towards other services of this application."
+      layout="stack"
       collapsible
       defaultOpen={fields.length > 0}
       summary={count(fields.length, 'connection')}
     >
+      {fields.map((item, index) => (
+        <FormSection
+          key={item.id}
+          title={`Connection ${index + 1}`}
+          layout="stack"
+          className="border-b pb-5"
+          actions={
+            <RemoveButton label={`Remove connection ${index + 1}`} onClick={() => remove(index)} />
+          }
+        >
+          <LinkTarget index={index} targets={targets} />
+          <ConnectivityConstraints linkIndex={index} />
+        </FormSection>
+      ))}
       <div>
-        {fields.map((item, index) => (
-          <div
-            key={item.id}
-            className="space-y-3 border-b py-4 first:pt-0 last:border-b-0 last:pb-0"
-          >
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
-                <LinkTarget index={index} targets={targets} />
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Remove connection ${index + 1}`}
-                onClick={() => remove(index)}
-              >
-                <Trash2 />
-              </Button>
-            </div>
-            <ConnectivityConstraints linkIndex={index} />
-          </div>
-        ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => append({ target: '', constraints: [] })}
+        >
+          <Plus aria-hidden /> Add connection
+        </Button>
       </div>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => append({ target: '', constraints: [] })}
-      >
-        <Plus /> Add connection
-      </Button>
-    </Section>
+    </FormSection>
   );
 }

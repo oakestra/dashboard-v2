@@ -5,7 +5,7 @@ import { cn } from '../lib/utils';
 import { Button } from './button';
 import { toast } from './sonner';
 
-interface CopyButtonProps {
+export interface CopyButtonProps {
   value: string;
   /** Accessible name; also the tooltip. */
   label?: string;
@@ -18,6 +18,8 @@ interface CopyButtonProps {
   className?: string;
   size?: 'icon' | 'icon-sm' | 'icon-xs' | 'sm';
   variant?: 'ghost' | 'outline' | 'secondary';
+  /** Called after the value reached the clipboard. */
+  onCopied?: () => void;
 }
 
 export function CopyButton({
@@ -27,6 +29,7 @@ export function CopyButton({
   className,
   size = text ? 'sm' : 'icon-sm',
   variant = 'ghost',
+  onCopied,
 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -42,6 +45,7 @@ export function CopyButton({
       return;
     }
     setCopied(true);
+    onCopied?.();
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopied(false), 1500);
   }

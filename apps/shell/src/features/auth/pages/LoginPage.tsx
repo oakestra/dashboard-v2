@@ -10,6 +10,7 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
+  focusRingClassName,
   Input,
 } from '@oakestra/ui';
 import { useMutation } from '@tanstack/react-query';
@@ -21,7 +22,7 @@ import type { z } from 'zod';
 
 import { useAuthSession, useAuthState } from '../../../core/auth/auth-context';
 import { safeRedirectTarget } from '../../../core/auth/guards';
-import { AuthCard } from '../components/AuthCard';
+import { AuthCard, authLinkClassName } from '../components/AuthCard';
 
 // Static demo only (`vite build --mode demo`). The mode check must stay inline, see
 // bootstrap.tsx: only then does the production build drop the chunk.
@@ -36,15 +37,16 @@ type LoginForm = z.input<typeof loginRequestSchema>;
 
 function loginErrorMessage(error: unknown): string {
   if (isApiError(error)) {
-    if (error.status === 401) return 'Invalid username or password.';
-    if (error.status === 404) return 'There is no organization with this name.';
+    if (error.status === 401) return 'Could not log in. Check the username and password.';
+    if (error.status === 404) return 'Could not log in. There is no organization with this name.';
     return error.message;
   }
-  return 'Login failed. Please try again.';
+  // Not an ApiError: nothing reached or came back from the server that could say more.
+  return 'Could not log in.';
 }
 
 const LOGOUT_MESSAGES = {
-  expired: 'Your session has expired. Please log in again.',
+  expired: 'Your session has expired. Log in again to continue.',
   'other-tab': 'You were logged out in another tab.',
 } as const;
 
@@ -114,25 +116,27 @@ export function LoginPage() {
             />
             <FieldError errors={[form.formState.errors.username]} />
           </Field>
-          <Field data-invalid={!!form.formState.errors.password} className="relative">
-            <FieldLabel htmlFor="password">Password</FieldLabel>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              aria-invalid={!!form.formState.errors.password}
-              {...form.register('password')}
-            />
-            {/* Comes after the input in the DOM so Tab goes username -> password, but sits next
-                to the label visually. w-auto! beats Field's `[&>*]:w-full`, which would stretch
-                the link over the label. */}
-            <Link
-              to="/reset-password"
-              className="text-muted-foreground absolute top-0 right-0 w-auto! text-sm underline-offset-4 hover:underline"
-            >
-              Forgot password?
-            </Link>
-            <FieldError errors={[form.formState.errors.password]} />
+          <Field data-invalid={!!form.formState.errors.password}>
+            {/* The link sits in the label row, but comes after the input in the DOM so Tab goes
+                username -> password. The grid places it; Field stretches only its own children. */}
+            <div className="grid grid-cols-[1fr_auto] items-center gap-3">
+              <FieldLabel htmlFor="password">Password</FieldLabel>
+              <Input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                aria-invalid={!!form.formState.errors.password}
+                className="col-span-2"
+                {...form.register('password')}
+              />
+              <Link
+                to="/reset-password"
+                className={cn(authLinkClassName, 'col-start-2 row-start-1 text-sm')}
+              >
+                Forgot password?
+              </Link>
+              <FieldError errors={[form.formState.errors.password]} className="col-span-2" />
+            </div>
           </Field>
           {/* A disclosure, not a link: it reveals the field in place and folds it away again.
               Folding it clears the value so a hidden organization is never sent. */}
@@ -145,13 +149,16 @@ export function LoginPage() {
                 if (withOrganization) form.setValue('organization_name', '');
                 setWithOrganization(!withOrganization);
               }}
-              className="text-muted-foreground hover:text-foreground aria-expanded:text-foreground focus-visible:ring-ring/50 -mx-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-sm outline-none focus-visible:ring-[3px]"
+              className={cn(
+                'text-muted-foreground hover:text-foreground aria-expanded:text-foreground -mx-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-sm transition-colors',
+                focusRingClassName,
+              )}
             >
               Log in to an organization
               <ChevronDownIcon
                 aria-hidden
                 className={cn(
-                  'size-4 transition-transform motion-reduce:transition-none',
+                  'size-4 transition-transform duration-200 ease-out',
                   withOrganization && 'rotate-180',
                 )}
               />

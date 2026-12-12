@@ -7,12 +7,17 @@ import {
   Badge,
   Button,
   Card,
+  CardAction,
+  CardHeader,
+  DisabledReason,
   DropdownMenuItem,
   plural,
   stretchedLinkClassName,
   RowMenu,
+  cn,
+  rowHoverClassName,
 } from '@oakestra/ui';
-import { LoaderCircleIcon, Trash2Icon } from 'lucide-react';
+import { DownloadIcon, LoaderCircleIcon, SettingsIcon, Trash2Icon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { installedAddonLink } from '../paths';
@@ -23,8 +28,11 @@ interface MarketplaceCardProps {
   /** The installed record of this definition, if any. */
   installed: InstalledAddon | undefined;
   installing: boolean;
-  /** Installing is off while the installed list is unknown, or a double install would slip by. */
-  canInstall: boolean;
+  /**
+   * Why installing is off: while the installed list is unknown a double install would slip by.
+   * Undefined when it is possible.
+   */
+  installBlockedReason: string | undefined;
   onInstall: () => void;
   onDetails: () => void;
   onDelete: () => void;
@@ -34,7 +42,7 @@ export function MarketplaceCard({
   addon,
   installed,
   installing,
-  canInstall,
+  installBlockedReason,
   onInstall,
   onDetails,
   onDelete,
@@ -45,9 +53,9 @@ export function MarketplaceCard({
   return (
     <Card
       data-testid={`marketplace-card-${addon.name}`}
-      className="hover:bg-accent/40 h-full gap-3 transition-colors"
+      className={cn(rowHoverClassName, 'h-full gap-3')}
     >
-      <div className="flex items-start justify-between gap-3 px-5">
+      <CardHeader>
         <div className="min-w-0">
           <button
             type="button"
@@ -61,15 +69,15 @@ export function MarketplaceCard({
             {plural(addon.services.length, 'service')}
           </div>
         </div>
-        <div className="relative z-10 -mt-1 -mr-2">
+        <CardAction className="relative z-10">
           <RowMenu label={`More actions for ${addon.name}`}>
             <DropdownMenuItem variant="destructive" onSelect={onDelete}>
               <Trash2Icon aria-hidden />
               Delete from marketplace
             </DropdownMenuItem>
           </RowMenu>
-        </div>
-      </div>
+        </CardAction>
+      </CardHeader>
       <p className="text-muted-foreground line-clamp-2 min-h-10 px-5 text-sm">
         {addon.description || 'No description'}
       </p>
@@ -82,20 +90,27 @@ export function MarketplaceCard({
           {installed ? (
             <Button size="sm" variant="outline" asChild>
               <Link to={installedAddonLink(installed._id)} aria-label={`Manage ${addon.name}`}>
+                <SettingsIcon aria-hidden />
                 Manage
               </Link>
             </Button>
           ) : (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy || !canInstall}
-              onClick={onInstall}
-              aria-label={`Install ${addon.name}`}
-            >
-              {installing ? <LoaderCircleIcon className="animate-spin" aria-hidden /> : null}
-              {installing ? 'Installing' : 'Install'}
-            </Button>
+            <DisabledReason reason={installing ? undefined : installBlockedReason}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || installBlockedReason !== undefined}
+                onClick={onInstall}
+                aria-label={`Install ${addon.name}`}
+              >
+                {installing ? (
+                  <LoaderCircleIcon className="animate-spin" aria-hidden />
+                ) : (
+                  <DownloadIcon aria-hidden />
+                )}
+                {installing ? 'Installing' : 'Install'}
+              </Button>
+            </DisabledReason>
           )}
         </div>
       </div>

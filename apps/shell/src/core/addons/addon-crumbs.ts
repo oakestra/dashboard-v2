@@ -142,13 +142,3 @@ function lastSegment(pathname: string): string {
     return segment;
   }
 }
-
-/** The `fullWidth` of every matched route of an addon page, outermost first (see pageFullWidth). */
-export function useAddonFullWidth(match: UIMatch | undefined): (boolean | undefined)[] {
-  const page = addonPageOf(match);
-  const entry = useAddonEntry(page);
-  if (!match || !page) return [];
-  return matchAddonRoutes(page.basePath, match.pathname, entry).map(
-    (route) => (route.route.handle as AddonRouteHandle | undefined)?.fullWidth,
-  );
-}

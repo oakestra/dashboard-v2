@@ -28,3 +28,13 @@ export const OverMax: Story = { args: { value: 130, valueLabel: '130%' } };
 export const NoData: Story = { args: { value: null } };
 
 export const Small: Story = { args: { size: 'sm' } };
+
+export const AlignedValues: Story = {
+  render: (args) => (
+    <div className="flex flex-col gap-2">
+      <PointerGauge {...args} label="CPU" value={5} valueLabel="5%" valueWidth="3rem" />
+      <PointerGauge {...args} label="Memory" value={64} valueLabel="64%" valueWidth="3rem" />
+      <PointerGauge {...args} label="Disk" value={100} valueLabel="100%" valueWidth="3rem" />
+    </div>
+  ),
+};

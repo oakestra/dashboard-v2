@@ -113,7 +113,7 @@ test.describe('addon runtime', () => {
 
     const error = page.getByTestId('contribution-error');
     await expect(error).toBeVisible();
-    await expect(error).toContainText('Crash test from addon "example" failed to render.');
+    await expect(error).toContainText('Crash test from Example failed to render.');
     await expect(error).toHaveAttribute('data-source', 'addon:example');
     // Sibling contributions from the same addon, the nav and the page itself keep working.
     await expect(page.getByTestId('example-hello-widget')).toBeVisible();
@@ -130,7 +130,7 @@ test.describe('addon runtime', () => {
     await expect(error).toBeVisible();
 
     await page.evaluate(() => window.localStorage.removeItem('oakestra.example.throw'));
-    await error.getByRole('button', { name: 'Reload Crash test' }).click();
+    await error.getByRole('button', { name: 'Try again: Crash test' }).click();
 
     await expect(error).toHaveCount(0);
     await expect(page.getByText('to make this widget crash')).toBeVisible();

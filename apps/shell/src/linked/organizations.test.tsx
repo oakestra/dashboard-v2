@@ -1,4 +1,4 @@
-import { http } from '@oakestra/mocks';
+import { HttpResponse, http } from '@oakestra/mocks';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -17,7 +17,8 @@ describe('organizations list', () => {
   it('shows names and member counts', async () => {
     renderOrgs();
     const card = (await screen.findByRole('link', { name: 'root' })).closest('li')!;
-    expect(within(card).getByText('5 members, 1 admin')).toBeVisible();
+    expect(within(card).getByText('5 members')).toBeVisible();
+    expect(within(card).getByText('1 admin')).toBeVisible();
     expect(screen.getByRole('link', { name: 'edge-lab' })).toBeVisible();
   });
 
@@ -39,6 +40,25 @@ describe('organizations list', () => {
     expect(await screen.findByRole('link', { name: 'campus' })).toBeVisible();
     expect(body).toEqual({ name: 'campus', member: [] });
     expect(orgByName('campus').member).toEqual([]);
+  });
+
+  it('keeps the dialog and the typed name when creating fails', async () => {
+    mockServer.use(
+      http.post(`${TEST_API_URL}/organization/`, () =>
+        HttpResponse.json({ message: 'Organization name already exists' }, { status: 409 }),
+      ),
+    );
+    const { user } = renderOrgs();
+    await user.click(await screen.findByRole('button', { name: 'Create organization' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Name'), 'campus');
+    await user.click(within(dialog).getByRole('button', { name: 'Create organization' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Organization name already exists',
+    );
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('campus');
+    expect(screen.getByRole('dialog')).toBeVisible();
   });
 
   it('deletes an organization after confirmation', async () => {
@@ -90,7 +110,7 @@ describe('organization detail', () => {
     const { user } = renderOrgs(`/organizations/${edge._id}`);
 
     // The empty state repeats the header's button.
-    await screen.findByText('No members');
+    await screen.findByText('No members yet');
     await user.click(screen.getAllByRole('button', { name: 'Add member' })[0]!);
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('combobox', { name: 'User' }));
@@ -152,7 +172,7 @@ describe('organization detail', () => {
     const dialog = await screen.findByRole('dialog');
     await user.clear(within(dialog).getByLabelText('Name'));
     await user.type(within(dialog).getByLabelText('Name'), 'campus');
-    await user.click(within(dialog).getByRole('button', { name: 'Rename' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Rename organization' }));
 
     expect(await screen.findByRole('heading', { name: 'campus' })).toBeVisible();
     expect(body).toEqual({ name: 'campus', member: members });
@@ -175,9 +195,8 @@ describe('organization detail', () => {
     const org = orgByName('edge-lab');
     const { user, router } = renderOrgs(`/organizations/${org._id}`);
 
-    expect(await screen.findByTestId('member-summary')).toHaveTextContent(
-      /\d+ members?, \d+ admins?/,
-    );
+    expect(await screen.findByTestId('member-summary')).toHaveTextContent(/^\d+ members?$/);
+    expect(screen.getByText(/^\d+ admins?$/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'More actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Delete organization' }));
     await user.click(await screen.findByRole('button', { name: 'Delete organization' }));
@@ -219,7 +238,7 @@ describe('organization detail', () => {
   it('does not let you remove yourself', async () => {
     const { user } = renderOrgs(`/organizations/${orgByName('root')._id}`);
     await user.click(await screen.findByRole('button', { name: 'Actions for Admin' }));
-    expect(await screen.findByRole('menuitem', { name: 'Remove member' })).toHaveAttribute(
+    expect(await screen.findByRole('menuitem', { name: /^Remove member/ })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
@@ -261,5 +280,9 @@ describe('organization detail', () => {
   it('shows a not-found state for an unknown organization', async () => {
     renderOrgs('/organizations/nope');
     expect(await screen.findByText('Organization not found')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to organizations' })).toHaveAttribute(
+      'href',
+      '/organizations',
+    );
   });
 });

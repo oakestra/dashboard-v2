@@ -27,4 +27,11 @@ describe('PointerGauge', () => {
     expect(screen.getByRole('img', { name: 'CPU: no data' })).toHaveTextContent('No data');
     expect(container.querySelector('.bg-foreground')).toBeNull();
   });
+
+  it('gives the value text a fixed width so stacked gauges line up', () => {
+    const { container } = render(
+      <PointerGauge value={5} label="CPU" valueLabel="5%" valueWidth="3rem" />,
+    );
+    expect(container.querySelector<HTMLElement>('span')?.style.width).toBe('3rem');
+  });
 });

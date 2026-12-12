@@ -395,7 +395,7 @@ describe('applications board, the "By cluster" view (linked addon)', () => {
     expect(await screen.findByText(/Could not refresh/)).toBeVisible();
     expect(within(cards).getByRole('link', { name: 'analytics' })).toBeVisible();
     expect(within(cards).getByRole('link', { name: /^warehouse unplaced: / })).toBeVisible();
-    expect(screen.queryByText('Services could not be loaded')).not.toBeInTheDocument();
+    expect(screen.queryByText('Could not load the services')).not.toBeInTheDocument();
     expect(document.querySelector('[data-sonner-toast]')).toBeNull();
 
     down = false;
@@ -408,7 +408,7 @@ describe('applications board, the "By cluster" view (linked addon)', () => {
     mockServer.use(failing('/services/:appId'));
     renderBoard({ user: ALICE });
 
-    expect((await screen.findAllByText('Services could not be loaded'))[0]).toBeVisible();
+    expect((await screen.findAllByText('Could not load the services'))[0]).toBeVisible();
     expect(screen.getByText(/Could not refresh/)).toBeVisible();
   });
 });

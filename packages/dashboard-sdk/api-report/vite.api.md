@@ -7,6 +7,9 @@
 import { Plugin as Plugin_2 } from 'vite';
 
 // @public
+export function defaultAddonPort(name: string): number;
+
+// @public
 export function oakestraAddon(options: OakestraAddonOptions): Plugin_2[];
 
 // @public (undocumented)
@@ -15,6 +18,7 @@ export interface OakestraAddonOptions {
     name: string;
     port?: number;
     prefix: string;
+    strict?: boolean;
 }
 
 // (No @packageDocumentation comment for this package)

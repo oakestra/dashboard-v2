@@ -14,6 +14,8 @@ interface QueryErrorAlertProps extends Omit<ComponentProps<typeof Alert>, 'title
   title: ReactNode;
   error: unknown;
   onRetry: () => void;
+  /** The retry is running: the button shows a spinner and cannot be pressed twice. */
+  retrying?: boolean;
   /** Extra text after the error message, e.g. that the data below may be out of date. */
   children?: ReactNode;
 }
@@ -23,6 +25,7 @@ export function QueryErrorAlert({
   title,
   error,
   onRetry,
+  retrying = false,
   children,
   ...props
 }: QueryErrorAlertProps) {
@@ -34,10 +37,18 @@ export function QueryErrorAlert({
           {messageOf(error)}
           {children}
         </p>
-        <Button type="button" size="sm" variant="outline" className="mt-2" onClick={onRetry}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="mt-2"
+          loading={retrying}
+          onClick={onRetry}
+        >
           Try again
         </Button>
       </AlertDescription>
     </Alert>
   );
 }
+export type { QueryErrorAlertProps };

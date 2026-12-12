@@ -13,7 +13,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.10",
     "@oakestra/api": "workspace:*",
     "@oakestra/dashboard-sdk": "workspace:*",
     "@oakestra/ui": "workspace:*",

@@ -37,13 +37,12 @@ describe('import boundaries', () => {
       'addons/example/vitest.config.ts',
       "import { oakestraAddon } from '@oakestra/dashboard-sdk/vite';",
     ],
-    [
-      'addons/example/vite.config.ts',
-      "import { sharedDeps } from '@oakestra/dashboard-sdk/federation';",
-    ],
     ['addons/example/src/x.ts', "import { ADDON_ID } from 'virtual:oakestra-addon';"],
     ['addons/example/src/x.ts', "import { ExamplePage } from './pages/ExamplePage';"],
     ['addons/example/src/x.ts', "import type { Paths } from '@oakestra/api';"],
+    // A shared singleton since it carries the JSON client, so runtime imports cost nothing.
+    ['addons/example/src/x.ts', "import { parseClusterLocation } from '@oakestra/api';"],
+    ['addons/example/src/x.ts', "import '@oakestra/ui/addon-theme.css';"],
     ['apps/shell/src/features/other/x.ts', "import { overviewModule } from '../overview';"],
     [
       'apps/shell/src/features/overview/x.ts',
@@ -52,6 +51,10 @@ describe('import boundaries', () => {
     ['apps/shell/src/app/x.ts', "import { overviewModule } from '../features/overview';"],
     ['apps/shell/src/features/other/x.ts', "import { appKeys } from '../applications/keys';"],
     ['apps/shell/src/core/x.ts', "import { Slot } from './extensions/Slot';"],
+    [
+      'apps/shell/src/core/query/x.ts',
+      "import { createQueryCaches } from '@oakestra/dashboard-sdk/host';",
+    ],
     [
       'apps/shell/src/features/overview/x.ts',
       "import { formatIssue } from '../../lib/zod-issues';",
@@ -74,6 +77,8 @@ describe('import boundaries', () => {
     ['modules/help/src/x.ts', "import { DataTable } from '@oakestra/ui/data-table';"],
     ['modules/help/src/x.ts', "import { FlowGraph } from '@oakestra/ui/flow';"],
     ['addons/example/src/x.ts', "import { FlowGraph } from '@oakestra/ui/flow';"],
+    ['modules/help/src/x.ts', "import { SettingsForm } from '@oakestra/ui/form';"],
+    ['addons/example/src/x.ts', "import { SettingsForm } from '@oakestra/ui/form';"],
     ['modules/help/src/x.ts', "import type { Cluster } from '@oakestra/api';"],
     ['modules/help/src/x.ts', "import { parseClusterLocation } from '@oakestra/api';"],
     ['modules/help/src/x.ts', "import { HelpPage } from './pages/HelpPage';"],
@@ -175,6 +180,21 @@ describe('import boundaries', () => {
     ],
     [
       'addons/example/src/x.ts',
+      "import { createQueryCaches } from '@oakestra/dashboard-sdk/host';",
+      '@typescript-eslint/no-restricted-imports',
+    ],
+    [
+      'addons/example/src/x.test.ts',
+      "import { createQueryCaches } from '@oakestra/dashboard-sdk/host';",
+      '@typescript-eslint/no-restricted-imports',
+    ],
+    [
+      'modules/help/src/x.ts',
+      "import { createQueryCaches } from '@oakestra/dashboard-sdk/host';",
+      '@typescript-eslint/no-restricted-imports',
+    ],
+    [
+      'addons/example/src/x.ts',
       "import { oakestraAddon } from '@oakestra/dashboard-sdk/vite';",
       '@typescript-eslint/no-restricted-imports',
     ],
@@ -211,6 +231,21 @@ describe('import boundaries', () => {
     [
       'addons/example/src/x.ts',
       "import { createOakestraApi } from '@oakestra/api';",
+      '@typescript-eslint/no-restricted-imports',
+    ],
+    [
+      'addons/example/src/x.ts',
+      "import { createJsonClient } from '@oakestra/api';",
+      '@typescript-eslint/no-restricted-imports',
+    ],
+    [
+      'addons/example/vite.config.ts',
+      "import { sharedDeps } from '@oakestra/dashboard-sdk/federation';",
+      '@typescript-eslint/no-restricted-imports',
+    ],
+    [
+      'addons/example/src/x.ts',
+      "import { findClassIssues } from '@oakestra/dashboard-sdk/style-check';",
       '@typescript-eslint/no-restricted-imports',
     ],
     [

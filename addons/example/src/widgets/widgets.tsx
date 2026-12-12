@@ -19,6 +19,8 @@ export function HelloWidget() {
 export const THROW_FLAG = 'oakestra.example.throw';
 
 export function ThrowingWidget() {
+  // The e2e suite sets the flag with page.evaluate, outside any user, so not a usePreference().
+  // eslint-disable-next-line oakestra/no-direct-storage
   if (window.localStorage.getItem(THROW_FLAG) === '1') {
     throw new Error('Example addon widget crashed on purpose');
   }

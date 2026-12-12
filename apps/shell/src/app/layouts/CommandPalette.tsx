@@ -4,6 +4,7 @@ import { SearchIcon } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
 import { ErrorBoundary } from '../../core/extensions/ErrorBoundary';
+import { modKeyHint } from './shortcuts';
 
 const LABEL = 'Find or run anything';
 
@@ -13,8 +14,6 @@ const loadDialog = () => import('./command-palette/CommandPaletteDialog');
 const CommandPaletteDialog = lazy(() =>
   loadDialog().then((m) => ({ default: m.CommandPaletteDialog })),
 );
-
-const IS_MAC = /mac|iphone|ipad/i.test(navigator.platform);
 
 function isPaletteShortcut(event: KeyboardEvent): boolean {
   return (
@@ -73,7 +72,7 @@ export function CommandPalette() {
       >
         <SearchIcon aria-hidden />
         <span className="hidden font-normal md:inline">{LABEL}</span>
-        <Kbd className="ml-auto hidden md:inline-flex">{IS_MAC ? '⌘K' : 'Ctrl K'}</Kbd>
+        <Kbd className="ml-auto hidden md:inline-flex">{modKeyHint('k')}</Kbd>
       </Button>
       {open && user ? (
         // Without this a failed chunk download would take the page down with it, and it is not

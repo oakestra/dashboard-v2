@@ -113,9 +113,7 @@ describe('DataTable', () => {
   });
 
   it('renders skeleton rows while loading', () => {
-    render(
-      <DataTable label="People" columns={columns} data={undefined} isLoading loadingRows={3} />,
-    );
+    render(<DataTable label="People" columns={columns} data={undefined} loading loadingRows={3} />);
     expect(screen.getAllByTestId('data-table-skeleton-row')).toHaveLength(3);
     expect(screen.queryByText('Nothing here yet')).not.toBeInTheDocument();
   });

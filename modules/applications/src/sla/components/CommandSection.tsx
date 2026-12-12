@@ -1,80 +1,59 @@
-import { Button, Field, FieldError, FieldLabel, Input } from '@oakestra/ui';
-import { Plus, Trash2 } from 'lucide-react';
+import { FormSection } from '@oakestra/ui';
+import { ListField, SecretField, TextField } from '@oakestra/ui/form';
 import { useFieldArray, useFormContext } from 'react-hook-form';
 
 import type { ServiceFormValues } from '../model/schema';
-import { FIELD_GAP, Section, SecretInput, StringListField, useFieldError } from './fields';
-
-function EnvironmentRow({ index, onRemove }: { index: number; onRemove: () => void }) {
-  const { register } = useFormContext<ServiceFormValues>();
-  const error = useFieldError(`environment.${index}.key`);
-  const n = index + 1;
-  return (
-    <div className="space-y-1">
-      <div className="flex gap-2">
-        <Input
-          className="flex-1"
-          placeholder="NAME"
-          aria-label={`Variable name ${n}`}
-          aria-invalid={!!error}
-          {...register(`environment.${index}.key`)}
-        />
-        {/* Duplicate pre-fills real values, which may be secrets. */}
-        <div className="flex-[2]">
-          <SecretInput
-            placeholder="value"
-            label={`Variable value ${n}`}
-            {...register(`environment.${index}.value`)}
-          />
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Remove variable ${n}`}
-          onClick={onRemove}
-        >
-          <Trash2 />
-        </Button>
-      </div>
-      <FieldError errors={[error]} />
-    </div>
-  );
-}
+import { Row, RowList } from './rows';
 
 export function CommandSection() {
   const { control } = useFormContext<ServiceFormValues>();
   const { fields, append, remove } = useFieldArray({ control, name: 'environment' });
   return (
-    <Section
+    <FormSection
       id="command"
       title="Command and environment"
       description="Overrides for the image's entrypoint and its environment."
+      layout="stack"
     >
-      <StringListField
-        name="cmd"
-        label="Command"
-        itemLabel="Command part"
-        placeholder="/bin/sh"
-        addLabel="Add command part"
-      />
-      <StringListField name="args" label="Arguments" itemLabel="Argument" addLabel="Add argument" />
-      <Field className={FIELD_GAP}>
-        <FieldLabel>Environment variables</FieldLabel>
-        <div className="space-y-2">
-          {fields.map((item, index) => (
-            <EnvironmentRow key={item.id} index={index} onRemove={() => remove(index)} />
-          ))}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => append({ key: '', value: '' })}
-          >
-            <Plus /> Add variable
-          </Button>
-        </div>
-      </Field>
-    </Section>
+      <ListField name="cmd" label="Command" itemLabel="command part" placeholder="/bin/sh" mono />
+      <ListField name="args" label="Arguments" itemLabel="argument" mono />
+      <RowList
+        legend="Environment variables"
+        addLabel="Add variable"
+        onAdd={() => append({ key: '', value: '' })}
+      >
+        {fields.map((item, index) => {
+          const n = index + 1;
+          return (
+            <Row
+              key={item.id}
+              label={`Variable ${n}`}
+              removeLabel={`Remove variable ${n}`}
+              onRemove={() => remove(index)}
+            >
+              <div className="min-w-32 flex-1">
+                <TextField
+                  name={`environment.${index}.key`}
+                  label={`Variable name ${n}`}
+                  hideLabel
+                  placeholder="NAME"
+                  autoComplete="off"
+                  mono
+                />
+              </div>
+              {/* Duplicate prefills real values, which may be secrets: masked until revealed. */}
+              <div className="min-w-48 flex-[2]">
+                <SecretField
+                  name={`environment.${index}.value`}
+                  label={`Variable value ${n}`}
+                  hideLabel
+                  placeholder="value"
+                />
+              </div>
+            </Row>
+          );
+        })}
+      </RowList>
+    </FormSection>
   );
 }

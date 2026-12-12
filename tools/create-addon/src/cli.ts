@@ -30,6 +30,11 @@ function main(): void {
     execFileSync('pnpm', ['install'], { cwd: repoRoot, stdio: 'inherit' });
   }
   console.log(nextSteps(options.name, options.port, dir, standalone, options.install));
+  if (options.explicitPort && raw.port === undefined) {
+    console.log(
+      `\nAnother addon has the port derived from "${options.name}", so vite.config.ts sets ${options.port}.`,
+    );
+  }
 }
 
 function nextSteps(

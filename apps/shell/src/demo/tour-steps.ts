@@ -56,7 +56,7 @@ export const DEMO_TOUR_STEPS: readonly TourStep[] = [
     selector: '[data-tour="cluster-widget-carbon-energy"]',
     title: 'Addons extend core pages',
     description:
-      'The Energy card comes from the Carbon & Energy addon, which adds it to every cluster page.',
+      'The Energy card comes from the Carbon and energy addon, which adds it to every cluster page.',
   },
   {
     path: `/applications/${MLBATCH_APPLICATION_ID}`,
@@ -69,7 +69,7 @@ export const DEMO_TOUR_STEPS: readonly TourStep[] = [
     selector: '[data-tour="nav-group-addons"]',
     title: 'Addons',
     description:
-      'Example and Carbon & Energy are addons. The dashboard loads their code at runtime with Module Federation.',
+      'Example and Carbon and energy are addons. The dashboard loads their code at runtime with Module Federation.',
     side: 'right',
   },
   {

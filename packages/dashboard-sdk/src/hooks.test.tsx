@@ -15,6 +15,7 @@ import {
   usePermissions,
 } from './hooks';
 import { hasAnyRole } from './permissions';
+import { createMemoryPreferenceStore } from './preferences';
 import type { CurrentUser, OakestraApi } from './types';
 
 const user: CurrentUser = {
@@ -33,6 +34,7 @@ function host(overrides: Partial<HostContextValue> = {}): HostContextValue {
     addonBackendFetch: vi.fn(),
     isFeatureEnabled: () => true,
     links: {},
+    preferences: createMemoryPreferenceStore(),
     ...overrides,
   };
 }
@@ -117,6 +119,28 @@ describe('addon hooks', () => {
   it('build the same paths without a hook', () => {
     expect(buildAddonPath('/fleet')).toBe('/fleet');
     expect(buildAddonPath('/fleet', '', 'a/b', 42)).toBe('/fleet/a%2Fb/42');
+  });
+
+  it('add a query string and fragment from a trailing options object', () => {
+    const { result } = renderHook(() => useAddonPath(), { wrapper: withAddon });
+    const addonPath = result.current;
+    expect(addonPath('jobs', { search: { state: 'failed', page: 2, empty: '' } })).toBe(
+      '/addons/flops/jobs?state=failed&page=2&empty=',
+    );
+    expect(addonPath({ search: { tab: 'logs', node: undefined, from: null } })).toBe(
+      '/addons/flops?tab=logs',
+    );
+    expect(addonPath('a b', { search: { q: 'x&y z' }, hash: '#events' })).toBe(
+      '/addons/flops/a%20b?q=x%26y+z#events',
+    );
+    expect(addonPath('jobs', { search: '?state=failed', hash: 'top' })).toBe(
+      '/addons/flops/jobs?state=failed#top',
+    );
+    expect(addonPath('jobs', { search: new URLSearchParams([['id', '1']]) })).toBe(
+      '/addons/flops/jobs?id=1',
+    );
+    expect(addonPath('jobs', { search: {}, hash: '' })).toBe('/addons/flops/jobs');
+    expect(buildAddonPath('/fleet', 7, { hash: 'x' })).toBe('/fleet/7#x');
   });
 
   it('keep the path builder stable across renders', () => {

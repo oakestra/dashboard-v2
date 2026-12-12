@@ -29,6 +29,7 @@ import {
 } from 'react';
 
 import { usePrefersReducedMotion } from '../hooks/use-prefers-reduced-motion';
+import { focusRingClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import type {
   FlowEdge,
@@ -166,8 +167,7 @@ function NodeLabel({ data, className }: { data: NodeData; className?: string }) 
     <span data-flow-link className={cn('nopan min-w-0 truncate', className)} title={node.label}>
       {renderLink({
         href: node.href,
-        className:
-          'rounded-sm underline-offset-2 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        className: cn('rounded-sm underline-offset-2 hover:underline', focusRingClassName),
         children: node.label,
       })}
     </span>
@@ -198,7 +198,7 @@ function Glyph({ data }: { data: NodeData }) {
 function MeterRows({ meters, className }: { meters: readonly FlowMeter[]; className?: string }) {
   return meters.map((meter) => (
     // The row height is METER_ROW in flow-layout.ts, which reserves the room.
-    <div key={meter.label} className={cn('flex h-[18px] items-center gap-2 text-xs', className)}>
+    <div key={meter.label} className={cn('flex h-5 items-center gap-2 text-xs', className)}>
       <span aria-hidden className="w-12 shrink-0 text-muted-foreground">
         {meter.label}
       </span>
@@ -392,6 +392,7 @@ function ToneEdgeView({
               EDGE_LABEL_TONE_CLASSES[tone],
               dimmed && (dimmed === 'hover' ? 'opacity-30' : 'opacity-60'),
             )}
+            title={edge.label}
           >
             {edge.label}
           </div>

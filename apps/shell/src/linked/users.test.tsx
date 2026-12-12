@@ -55,7 +55,7 @@ describe('users (linked addon)', () => {
     expect(await screen.findByText('Could not load the roles')).toBeVisible();
     expect(await findRow('alice')).toBeVisible();
     await openActions(user, 'alice');
-    expect(screen.getByRole('menuitem', { name: 'Edit roles' })).toHaveAttribute(
+    expect(screen.getByRole('menuitem', { name: /^Edit roles/ })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
@@ -77,7 +77,7 @@ describe('users (linked addon)', () => {
 
     expect(await findRow('alice')).toBeVisible();
     await openActions(user, 'alice');
-    expect(screen.getByRole('menuitem', { name: 'Edit roles' })).toHaveAttribute(
+    expect(screen.getByRole('menuitem', { name: /^Edit roles/ })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
@@ -85,7 +85,7 @@ describe('users (linked addon)', () => {
     releaseRoles();
     await rolesLoaded();
     await openActions(user, 'alice');
-    expect(screen.getByRole('menuitem', { name: 'Edit roles' })).not.toHaveAttribute(
+    expect(screen.getByRole('menuitem', { name: /^Edit roles/ })).not.toHaveAttribute(
       'aria-disabled',
       'true',
     );
@@ -186,9 +186,11 @@ describe('users (linked addon)', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: /^Admin/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Create user' }));
 
-    expect(await screen.findByTestId('create-user-error')).toHaveTextContent(
-      'Username already exists',
-    );
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Username already exists');
+    expect(within(dialog).getByLabelText('Username')).toHaveValue('alice');
+    expect(within(dialog).getByLabelText('Email address')).toHaveValue('a@example.com');
+    expect(within(dialog).getByLabelText('Password')).toHaveValue('password-123');
+    expect(within(dialog).getByRole('checkbox', { name: /^Admin/ })).toBeChecked();
   });
 
   it('sends only the roles when editing', async () => {

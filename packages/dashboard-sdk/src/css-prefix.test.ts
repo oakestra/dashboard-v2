@@ -3,8 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   assertValidPrefix,
   checkClassPrefix,
+  collectClassNames,
   collectSelectors,
   describePrefixProblem,
+  findClassIssues,
+  findUnusedClasses,
+  formatClassIssues,
+  scanClasses,
+  type ClassIssue,
 } from './css-prefix';
 
 const unprefixed = (css: string) => checkClassPrefix(css, 'ex').unprefixed;
@@ -119,7 +125,7 @@ describe('describePrefixProblem', () => {
     const css = String.raw`.flex{x:y}.md\:hidden{x:y}.dark\:x{x:y}`;
     const message = describePrefixProblem('a.css', 'ex', checkClassPrefix(css, 'ex'));
     expect(message).toContain('no class selector carries the prefix "ex:" (3 without it');
-    expect(message).toContain("@import 'tailwindcss/theme.css' layer(theme) prefix(ex);");
+    expect(message).toContain("@import '@oakestra/ui/addon-theme.css' layer(theme) prefix(ex);");
   });
 });
 
@@ -130,5 +136,347 @@ describe('assertValidPrefix', () => {
 
   it.each(['', 'Ex', 'ex1', 'my-addon', 'ex:', ' ex', undefined])('rejects %j', (prefix) => {
     expect(() => assertValidPrefix(prefix)).toThrow(/lowercase letters a-z only/);
+  });
+});
+
+/** The issues of one class written in a JSX attribute, as `rule candidate -> suggestion`. */
+const issuesOf = (className: string, prefix = 'ex') =>
+  findClassIssues(`<div className="${className}" />`, prefix, 'a.tsx').map(
+    ({ rule, candidate, suggestion }) =>
+      `${rule} ${candidate}${suggestion === undefined ? '' : ` -> ${suggestion}`}`,
+  );
+
+describe('findClassIssues', () => {
+  it.each([
+    ['sm:ex:flex', 'misplaced-prefix sm:ex:flex -> ex:sm:flex'],
+    ['hover:ex:bg-muted', 'misplaced-prefix hover:ex:bg-muted -> ex:hover:bg-muted'],
+    ['dark:md:ex:p-2', 'misplaced-prefix dark:md:ex:p-2 -> ex:dark:md:p-2'],
+    // The three bugs the audit of the real addons found.
+    ['sm:oas:grid-cols-2', 'misplaced-prefix sm:oas:grid-cols-2 -> oas:sm:grid-cols-2', 'oas'],
+    ['hover:oai:bg-muted', 'misplaced-prefix hover:oai:bg-muted -> oai:hover:bg-muted', 'oai'],
+    ['sm:mcp:flex-row', 'misplaced-prefix sm:mcp:flex-row -> mcp:sm:flex-row', 'mcp'],
+    [
+      'data-[state=open]:ex:block',
+      'misplaced-prefix data-[state=open]:ex:block -> ex:data-[state=open]:block',
+    ],
+  ])('reports the misplaced prefix of %s', (className, expected, prefix = 'ex') => {
+    expect(issuesOf(className, prefix)).toEqual([expected]);
+  });
+
+  it.each([
+    ['ex:flex!', 'important ex:flex! -> ex:flex'],
+    ['ex:md:!hidden', 'important ex:md:!hidden -> ex:md:hidden'],
+    ['!ex:flex', 'important !ex:flex -> ex:flex'],
+  ])('reports !important in %s', (className, expected) => {
+    expect(issuesOf(className)).toEqual([expected]);
+  });
+
+  it.each([
+    'ex:bg-[#fff]',
+    'ex:text-[#1a2b3c]/50',
+    'ex:text-[rgb(10,20,30)]',
+    'ex:border-[oklch(0.5_0.1_200)]',
+    'ex:bg-[color:red]',
+    'ex:hover:ring-[hsl(10_50%_50%)]',
+    'ex:shadow-[0_1px_2px_rgba(0,0,0,.4)]',
+    'ex:bg-[color-mix(in_oklab,var(--primary),#fff)]',
+  ])('reports the literal color in %s', (className) => {
+    expect(issuesOf(className)).toEqual([`arbitrary-color ${className}`]);
+  });
+
+  it.each([
+    'ex:bg-[var(--chart-1)]',
+    'ex:text-(--muted-foreground)',
+    'ex:bg-(color:--primary)',
+    'ex:bg-[color:var(--primary)]',
+    'ex:bg-[color-mix(in_oklab,var(--primary)_10%,transparent)]',
+    'ex:bg-[oklch(from_var(--primary)_0.9_c_h)]',
+    'ex:border-[2px]',
+    'ex:bg-[url(/a.svg#x)]',
+    'ex:grid-cols-[auto_1fr]',
+    'ex:text-[length:var(--text-sm)]',
+  ])('accepts %s', (className) => {
+    expect(issuesOf(className)).toEqual([]);
+  });
+
+  it.each([
+    ['ex:text-[13px]', 'ex:text-sm'],
+    ['ex:text-[0.7rem]', 'ex:text-xs'],
+    ['ex:md:text-[18px]/6', 'ex:md:text-lg'],
+    ['ex:text-[length:12px]', 'ex:text-xs'],
+    ['ex:text-[clamp(1rem,2vw,2rem)]', undefined],
+  ])('reports the arbitrary font size %s', (className, suggestion) => {
+    expect(issuesOf(className)).toEqual([
+      `arbitrary-font-size ${className}${suggestion === undefined ? '' : ` -> ${suggestion}`}`,
+    ]);
+  });
+
+  it.each([
+    ['ex:bg-red-500', 'ex:bg-destructive'],
+    ['ex:text-slate-400', 'ex:text-muted-foreground'],
+    ['ex:border-zinc-200', 'ex:border-border'],
+    ['ex:dark:bg-amber-950/40', 'ex:dark:bg-warning'],
+    ['ex:fill-emerald-600', 'ex:fill-success'],
+    ['ex:ring-offset-sky-50', 'ex:ring-offset-info'],
+  ])('reports the default palette in %s', (className, suggestion) => {
+    expect(issuesOf(className)).toEqual([`default-palette ${className} -> ${suggestion}`]);
+  });
+
+  it('reports a gradient stop in the default palette under both rules', () => {
+    expect(issuesOf('ex:from-fuchsia-500')).toEqual([
+      'default-palette ex:from-fuchsia-500 -> ex:from-chart-1',
+      'gradient ex:from-fuchsia-500',
+    ]);
+  });
+
+  it.each([
+    'ex:bg-white',
+    'ex:text-black',
+    'ex:bg-muted',
+    'ex:text-destructive',
+    'ex:bg-chart-3/20',
+    'ex:text-red',
+    'ex:bg-red-550',
+  ])('accepts the color %s', (className) => {
+    expect(issuesOf(className)).toEqual([]);
+  });
+
+  it.each([
+    'ex:bg-gradient-to-r',
+    'ex:bg-linear-to-b',
+    'ex:-bg-linear-45',
+    'ex:bg-radial',
+    'ex:bg-conic-180',
+    'ex:via-primary',
+    'ex:to-transparent',
+  ])('reports the gradient %s', (className) => {
+    expect(issuesOf(className)).toEqual([`gradient ${className}`]);
+  });
+
+  it.each([
+    ['ex:shadow-sm', 'ex:shadow-xs'],
+    ['ex:shadow-md', 'ex:shadow-xs'],
+    ['ex:hover:shadow-2xl', 'ex:hover:shadow-xs'],
+    ['ex:drop-shadow-lg', 'ex:drop-shadow-xs'],
+  ])('reports the heavy shadow %s', (className, suggestion) => {
+    expect(issuesOf(className)).toEqual([`heavy-shadow ${className} -> ${suggestion}`]);
+  });
+
+  it.each(['ex:shadow-xs', 'ex:shadow-2xs', 'ex:shadow-none', 'ex:shadow'])(
+    'accepts %s',
+    (className) => {
+      expect(issuesOf(className)).toEqual([]);
+    },
+  );
+
+  it('reads single-quoted, double-quoted and template strings with the line of each class', () => {
+    const source = [
+      "const a = 'ex:flex sm:ex:grid';",
+      'const b = "ex:p-2";',
+      'const c = `ex:gap-2',
+      '  ${open ? "hover:ex:underline" : `md:ex:hidden`} ex:text-[#000]`;',
+    ].join('\n');
+    expect(findClassIssues(source, 'ex', 'a.ts').map((i) => `${i.line} ${i.candidate}`)).toEqual([
+      '1 sm:ex:grid',
+      '4 hover:ex:underline',
+      '4 md:ex:hidden',
+      '4 ex:text-[#000]',
+    ]);
+  });
+
+  it('skips classes glued to an interpolation', () => {
+    expect(findClassIssues('const a = `sm:ex:${x} ${y}:ex:flex`;', 'ex', 'a.ts')).toEqual([]);
+  });
+
+  it('ignores comments, module specifiers, URLs and prose', () => {
+    const source = [
+      "import x from 'sm:ex:flex';",
+      "const y = import('md:ex:flex');",
+      '// className="sm:ex:flex"',
+      '/* hover:ex:underline */',
+      "const url = 'http://sm:ex:flex/';",
+      "const text = 'Note: ex: this is sm: ex: prose, see sm:ex:flex.';",
+      "const key = 'Sm:ex:Flex';",
+      '<p>The addon\'s settings, "sm:ex:flex" quoted</p>',
+    ].join('\n');
+    expect(findClassIssues(source, 'ex', 'a.tsx').map((i) => `${i.line} ${i.candidate}`)).toEqual([
+      '8 sm:ex:flex',
+    ]);
+  });
+
+  it('only looks at classes with the configured prefix', () => {
+    expect(issuesOf('sm:flex bg-red-500 shadow-lg sm:ins:flex')).toEqual([]);
+  });
+
+  it('reports every issue of a class and each class once per line', () => {
+    expect(issuesOf('sm:ex:bg-red-500! sm:ex:bg-red-500!')).toEqual([
+      'misplaced-prefix sm:ex:bg-red-500! -> ex:sm:bg-red-500!',
+      'important sm:ex:bg-red-500! -> ex:sm:bg-red-500',
+      'default-palette sm:ex:bg-red-500! -> ex:sm:bg-destructive',
+    ]);
+  });
+
+  it('carries the message, file and line', () => {
+    const [issue] = findClassIssues('\n\nconst a = "ex:shadow-lg";', 'ex', 'src/a.ts');
+    expect(issue).toEqual({
+      file: 'src/a.ts',
+      line: 3,
+      candidate: 'ex:shadow-lg',
+      rule: 'heavy-shadow',
+      message: expect.stringContaining('shadow-xs') as unknown,
+      suggestion: 'ex:shadow-xs',
+    });
+  });
+});
+
+describe('oakestra-style-ignore', () => {
+  const lines = (source: string) =>
+    findClassIssues(source, 'ex', 'a.tsx').map((i) => `${i.line} ${i.rule}`);
+
+  it('silences every rule on its own line and the next one', () => {
+    expect(
+      lines(
+        [
+          '// oakestra-style-ignore',
+          'const a = "sm:ex:bg-red-500";',
+          'const b = "ex:shadow-lg"; // oakestra-style-ignore',
+          'const c = "ex:shadow-lg";',
+          '',
+          'const d = "ex:shadow-lg";',
+        ].join('\n'),
+      ),
+    ).toEqual(['6 heavy-shadow']);
+  });
+
+  it('silences only the named rules', () => {
+    expect(
+      lines(
+        [
+          '// oakestra-style-ignore default-palette, important: the e2e probe',
+          'const a = "sm:ex:bg-red-500!";',
+        ].join('\n'),
+      ),
+    ).toEqual(['2 misplaced-prefix']);
+  });
+
+  it('works as a JSX comment spanning lines', () => {
+    expect(
+      lines(
+        [
+          '{/* The probe of the e2e test.',
+          '    oakestra-style-ignore default-palette */}',
+          '<div className="ex:bg-fuchsia-50" />',
+          '<div className="ex:bg-fuchsia-50" />',
+        ].join('\n'),
+      ),
+    ).toEqual(['4 default-palette']);
+  });
+
+  it('applies to unused-class too', () => {
+    const { candidates } = scanClasses(
+      [
+        '// oakestra-style-ignore unused-class',
+        'const a = "ex:nope";',
+        'const b = "ex:nada";',
+      ].join('\n'),
+      'ex',
+      'a.ts',
+    );
+    expect(findUnusedClasses(candidates, ['.ex\\:flex{}']).map((i) => i.candidate)).toEqual([
+      'ex:nada',
+    ]);
+  });
+});
+
+describe('collectClassNames', () => {
+  it('unescapes Tailwind selectors', () => {
+    const css = String.raw`@layer utilities{.ex\:md\:hidden{display:none}.ex\:w-1\/2{x:y}.ex\:gap-y-1\.5{x:y}.ex\:grid-cols-\[auto_1fr\]{x:y}.ex\:flex\!{x:y}.ex\3a -mt-2{x:y}.ex\:group-hover\:x:is(:where(.ex\:group):hover *){x:y}.ex\:\[\&_svg\:not\(\[class\*\=\'size-\'\]\)\]\:size-4 svg:not([class*='a.b']){x:y}}`;
+    expect([...collectClassNames(css)]).toEqual([
+      'ex:md:hidden',
+      'ex:w-1/2',
+      'ex:gap-y-1.5',
+      'ex:grid-cols-[auto_1fr]',
+      'ex:flex!',
+      'ex:-mt-2',
+      'ex:group-hover:x',
+      'ex:group',
+      "ex:[&_svg:not([class*='size-'])]:size-4",
+    ]);
+  });
+});
+
+describe('findUnusedClasses', () => {
+  const css = String.raw`.ex\:flex{display:flex}@media (min-width:48rem){.ex\:md\:hidden{display:none}}.ex\:bg-muted\/50{x:y}.ex\:data-\[state\=open\]\:block[data-state=open]{x:y}`;
+  const unused = (source: string, stylesheets = [css]) =>
+    findUnusedClasses(scanClasses(source, 'ex', 'a.tsx').candidates, stylesheets).map(
+      (issue) => `${issue.line} ${issue.candidate}`,
+    );
+
+  it('reports prefixed classes without a selector', () => {
+    expect(
+      unused(
+        [
+          'const a = "ex:flex ex:md:hidden ex:bg-muted/50 ex:data-[state=open]:block";',
+          'const b = "ex:flexx ex:md:hiden ex:bg-muted/55";',
+        ].join('\n'),
+      ),
+    ).toEqual(['2 ex:flexx', '2 ex:md:hiden', '2 ex:bg-muted/55']);
+  });
+
+  it('looks across all stylesheets', () => {
+    expect(unused('"ex:flex ex:grid"', [css, String.raw`.ex\:grid{display:grid}`])).toEqual([]);
+  });
+
+  it('skips misplaced prefixes, markers and classes without the prefix in front', () => {
+    expect(unused('"sm:ex:flex !ex:flex ex:group ex:peer/item flexx"')).toEqual([]);
+  });
+
+  it('reports nothing without stylesheets', () => {
+    expect(unused('"ex:flexx"', [])).toEqual([]);
+  });
+});
+
+describe('formatClassIssues', () => {
+  const issue = (overrides: Partial<ClassIssue>): ClassIssue => ({
+    file: 'src/a.tsx',
+    line: 1,
+    candidate: 'ex:shadow-lg',
+    rule: 'heavy-shadow',
+    message: 'Too heavy.',
+    ...overrides,
+  });
+
+  it('lists the issues sorted by file and line, with the suggestion', () => {
+    const text = formatClassIssues(
+      [
+        issue({ file: 'src/b.tsx', line: 3 }),
+        issue({
+          line: 9,
+          candidate: 'sm:ex:flex',
+          rule: 'misplaced-prefix',
+          suggestion: 'ex:sm:flex',
+        }),
+        issue({ line: 2 }),
+      ],
+      false,
+    );
+    expect(text).toBe(
+      [
+        "3 style issues in the addon's classes (warnings for now; oakestraAddon({ strict: true }) makes them errors, the default in the next release):",
+        '  src/a.tsx:2  ex:shadow-lg  [heavy-shadow]',
+        '    Too heavy.',
+        '  src/a.tsx:9  sm:ex:flex  [misplaced-prefix]',
+        '    Too heavy. Try ex:sm:flex.',
+        '  src/b.tsx:3  ex:shadow-lg  [heavy-shadow]',
+        '    Too heavy.',
+        'Silence one on purpose with a comment on the same or the previous line: // oakestra-style-ignore <rule>',
+      ].join('\n'),
+    );
+  });
+
+  it('drops the warning note when strict', () => {
+    expect(formatClassIssues([issue({})], true)).toMatch(
+      /^1 style issue in the addon's classes:\n/,
+    );
   });
 });

@@ -6,6 +6,7 @@ import type {
 } from '@oakestra/dashboard-sdk';
 import { Fragment, type ComponentType } from 'react';
 
+import { contributionLabel } from './contribution-host';
 import { ContributionBoundary } from './ContributionBoundary';
 import { useContributions } from './use-contributions';
 
@@ -20,16 +21,6 @@ export type SlotProps<P extends RenderablePointId> = SdkSlotProps<P> & {
 // Shared so a slot without context passes the same object every render; a fresh `{}` would
 // defeat the memo in useContributions.
 const NO_CONTEXT: EmptyContext = Object.freeze({});
-
-function labelOf(item: object): string {
-  for (const key of ['title', 'label'] as const) {
-    if (key in item) {
-      const value = (item as Record<typeof key, unknown>)[key];
-      if (typeof value === 'string') return value;
-    }
-  }
-  return 'Contribution';
-}
 
 export function Slot<P extends RenderablePointId>(props: SlotProps<P>) {
   const { point, render, empty = null, wrap, filter } = props;
@@ -51,7 +42,7 @@ export function Slot<P extends RenderablePointId>(props: SlotProps<P>) {
       component: ComponentType<object>;
     };
     const content = (
-      <ContributionBoundary source={source} label={labelOf(item)} resetKey={contextKey}>
+      <ContributionBoundary source={source} label={contributionLabel(item)} resetKey={contextKey}>
         <Contribution {...context} />
       </ContributionBoundary>
     );

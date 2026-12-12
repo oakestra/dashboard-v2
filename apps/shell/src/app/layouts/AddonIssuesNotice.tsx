@@ -102,12 +102,7 @@ function AddonIssues() {
       {shown.length > 0 ? (
         // Not role="alert": this shows up long after the page loaded and is no reason to interrupt
         // a screen reader in the middle of something else.
-        <Alert
-          variant="warning"
-          role="status"
-          data-testid="addon-issues-notice"
-          className="mb-4 py-2"
-        >
+        <Alert variant="warning" role="status" data-testid="addon-issues-notice" className="mb-4">
           <TriangleAlertIcon aria-hidden />
           <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <ul className="min-w-0 flex-1 basis-48">

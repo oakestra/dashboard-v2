@@ -47,7 +47,7 @@ describe('EnergyWidget', () => {
 describe('FootprintWidget', () => {
   it('links into the addon', async () => {
     renderInHost(<FootprintWidget />, { api, addon: { addonId: ADDON_ID } });
-    const link = await screen.findByRole('link', { name: 'Open Carbon & Energy' });
+    const link = await screen.findByRole('link', { name: 'Open carbon and energy' });
     expect(link.getAttribute('href')).toBe('/addons/carbon');
     expect(screen.getByText(/Greenest: berlin/)).toBeTruthy();
   });

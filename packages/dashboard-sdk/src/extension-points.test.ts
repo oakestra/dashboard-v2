@@ -4,16 +4,23 @@ import { defineAddon } from './define-addon';
 import type {
   CommandAction,
   CommandContext,
+  DetailAction,
+  DetailActionPointId,
   ExtensionPointId,
   RenderablePointId,
   SlotContext,
+  TabPointId,
 } from './extension-points';
 
 describe('extension point types', () => {
-  it('treats every point except nav items and commands as renderable', () => {
+  it('treats every point except nav items, commands and detail actions as renderable', () => {
     expectTypeOf<RenderablePointId>().toEqualTypeOf<
-      Exclude<ExtensionPointId, 'nav.items' | 'command.actions' | 'command.sources'>
+      Exclude<
+        ExtensionPointId,
+        'nav.items' | 'command.actions' | 'command.sources' | DetailActionPointId
+      >
     >();
+    expectTypeOf<TabPointId>().toEqualTypeOf<'application.detail.tabs' | 'service.detail.tabs'>();
   });
 
   it('derives the slot context from the point', () => {
@@ -69,5 +76,39 @@ describe('extension point types', () => {
     // @ts-expect-error an action has to do something
     const neither: CommandAction = { id: 'neither', label: 'Neither' };
     void [both, neither];
+  });
+
+  it('gives a detail action the entity of its page', () => {
+    defineAddon({
+      id: 'typed',
+      contributions: {
+        'service.detail.actions': [
+          { id: 'open', label: 'Open', path: 'jobs' },
+          {
+            id: 'run',
+            label: 'Run',
+            destructive: true,
+            run: (ctx) => {
+              expectTypeOf(ctx.serviceId).toEqualTypeOf<string>();
+              expectTypeOf(ctx.navigate).toEqualTypeOf<CommandContext['navigate']>();
+            },
+          },
+        ],
+        'cluster.detail.actions': [
+          {
+            id: 'wrong',
+            label: 'Wrong',
+            run: (ctx) => {
+              // @ts-expect-error a cluster action does not receive an applicationId
+              void ctx.applicationId;
+            },
+          },
+        ],
+      },
+    });
+    const run = () => undefined;
+    // @ts-expect-error an action opens a page or runs a function
+    const both: DetailAction<object> = { id: 'both', label: 'Both', path: 'jobs', run };
+    void both;
   });
 });

@@ -109,7 +109,7 @@ export const WithToolbar: Story = {
 };
 
 export const Loading: Story = {
-  render: () => <DataTable label="Clusters" columns={columns} data={undefined} isLoading />,
+  render: () => <DataTable label="Clusters" columns={columns} data={undefined} loading />,
 };
 
 export const Empty: Story = {

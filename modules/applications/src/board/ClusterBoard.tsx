@@ -1,12 +1,16 @@
 import { clusterCpuPercent, clusterStateLabel } from '@oakestra/api';
 import { useAddonPath, useFeatureEnabled, usePermissions } from '@oakestra/dashboard-sdk';
 import {
+  captionClassName,
   Card,
   cn,
+  focusRingClassName,
   formatPercent,
   formatRelativeTime,
   plural,
   PointerGauge,
+  sectionTitleClassName,
+  Stack,
   staleSurfaceClassName,
 } from '@oakestra/ui';
 import { CircleDashedIcon } from 'lucide-react';
@@ -28,8 +32,7 @@ import {
 import { Mark } from './Mark';
 import { PlacedRow, UnplacedRow } from './ServiceRows';
 
-const linkClassName =
-  'hover:underline focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2';
+const linkClassName = cn('rounded-sm hover:underline', focusRingClassName);
 
 function clusterSubline({ state, cluster }: ClusterLane): string {
   if (state === 'never-reported') return 'Registered, no report yet';
@@ -53,7 +56,7 @@ function ClusterLoad({ lane, lens }: { lane: ClusterLane; lens: Lens }) {
   }
   if (lens === 'memory') {
     return (
-      <span className="text-muted-foreground mt-2 block text-xs">
+      <span className={cn('mt-2 block', captionClassName)}>
         {availableMemoryLabel(lane.cluster) ?? 'No data'}
       </span>
     );
@@ -65,7 +68,7 @@ function Group({ group, children }: { group: ApplicationRow; children: ReactNode
   const addonPath = useAddonPath();
   return (
     <div>
-      <h3 className="text-muted-foreground px-3 py-1 text-xs font-medium">
+      <h3 className={cn('px-3 py-0.5 font-medium', captionClassName)}>
         <Link to={addonPath(group.application._id)} className={cn('block truncate', linkClassName)}>
           {group.application.application_name}
         </Link>
@@ -97,7 +100,7 @@ const ClusterCard = memo(function ClusterCard({
     >
       <div className="px-5 py-3.5">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="min-w-0 truncate font-semibold">
+          <h2 className={cn('min-w-0 truncate', sectionTitleClassName)}>
             <ClusterName lane={lane} link={linkToCluster} />
           </h2>
           <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-xs">
@@ -105,7 +108,7 @@ const ClusterCard = memo(function ClusterCard({
             {clusterStateLabel(lane.state)}
           </span>
         </div>
-        <p className="text-muted-foreground mt-0.5 text-xs">{clusterSubline(lane)}</p>
+        <p className={captionClassName}>{clusterSubline(lane)}</p>
         <ClusterLoad lane={lane} lens={lens} />
       </div>
       <div className={cardBodyClassName}>
@@ -137,11 +140,11 @@ const UnplacedCard = memo(function UnplacedCard({ groups }: { groups: readonly A
       className="bg-muted/40 gap-0 overflow-hidden border-dashed py-0 shadow-none"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-5 py-3">
-        <h2 className="flex items-center gap-2 font-semibold">
+        <h2 className={cn('flex items-center gap-2', sectionTitleClassName)}>
           <CircleDashedIcon aria-hidden className="text-muted-foreground size-4" />
           Unplaced
         </h2>
-        <p className="text-muted-foreground text-xs">
+        <p className={captionClassName}>
           {count === 0 ? 'Nothing to place' : `${plural(count, 'service')} not on a cluster`}
         </p>
       </div>
@@ -150,7 +153,7 @@ const UnplacedCard = memo(function UnplacedCard({ groups }: { groups: readonly A
           <Group key={group.application._id} group={group}>
             {group.services.length === 0 ? (
               <p className="text-muted-foreground px-3 py-1 text-sm">
-                {group.servicesUnavailable ? 'Services could not be loaded' : 'No services'}
+                {group.servicesUnavailable ? 'Could not load the services' : 'No services'}
               </p>
             ) : (
               // The same columns as the cards below, so the band fills its width instead of
@@ -237,7 +240,7 @@ export const ClusterBoard = memo(function ClusterBoard({
     [board.lanes, rows, filtering],
   );
   return (
-    <div className="@container space-y-4">
+    <Stack className="@container">
       <ul
         aria-label="Applications by cluster"
         data-tour="cluster-board"
@@ -255,6 +258,6 @@ export const ClusterBoard = memo(function ClusterBoard({
         ))}
       </ul>
       {filtering ? null : <IdleClusters lanes={board.idleLanes} link={linkToCluster} />}
-    </div>
+    </Stack>
   );
 });

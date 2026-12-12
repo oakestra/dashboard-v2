@@ -8,6 +8,7 @@ import { readJson, repoRoot, templateRoot } from './workspace.ts';
 interface PackageJson {
   version?: string;
   packageManager?: string;
+  scripts?: Record<string, string>;
   devDependencies?: Record<string, string>;
   [key: string]: unknown;
 }
@@ -31,7 +32,7 @@ function standaloneTsconfig(): string {
         ...tsconfigOptions('react.json'),
         ...workspace.compilerOptions,
       },
-      include: ['src', 'vite.config.ts', 'vitest.config.ts'],
+      include: ['src', 'vite.config.ts'],
     },
     null,
     2,
@@ -48,6 +49,8 @@ export function placeholderValues(options: AddonOptions): Record<string, string>
     PREFIX: options.prefix,
     LABEL: options.label,
     PORT: String(options.port),
+    // Left out when oakestraAddon() derives the same port from the name.
+    PORT_OPTION: options.explicitPort ? `, port: ${options.port}` : '',
     PACKAGE_NAME: standalone ? `oakestra-addon-${options.name}` : `@oakestra/addon-${options.name}`,
     SDK_DEP: standalone ? `^${sdk.version}` : 'workspace:*',
     UI_DEP: standalone ? `^${ui.version}` : 'workspace:*',
@@ -75,7 +78,11 @@ export function scaffold(options: AddonOptions): { dir: string; files: string[] 
   const standalone = options.dir !== undefined;
   const values = placeholderValues(options);
   const files = renderTree(
-    [join(templateRoot, 'common'), join(templateRoot, standalone ? 'standalone' : 'workspace')],
+    [
+      join(templateRoot, 'common'),
+      join(templateRoot, options.template),
+      join(templateRoot, standalone ? 'standalone' : 'workspace'),
+    ],
     dir,
     values,
     { gitignore: '.gitignore', dockerignore: '.dockerignore' },
@@ -89,6 +96,16 @@ function postProcessStandalone(dir: string, files: string[]): void {
   const pkgPath = join(dir, 'package.json');
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as PackageJson;
   delete pkg.devDependencies?.['@oakestra/tsconfig'];
+  // A workspace addon is linted by the repository's eslint.config.js, which applies the same
+  // preset; a standalone one runs it itself (template/standalone/eslint.config.js).
+  const eslintConfig = readJson<PackageJson>(join(repoRoot, 'packages/eslint-config/package.json'));
+  const root = readJson<PackageJson>(join(repoRoot, 'package.json'));
+  pkg.scripts = { ...pkg.scripts, lint: 'eslint .' };
+  pkg.devDependencies = {
+    ...pkg.devDependencies,
+    '@oakestra/eslint-config': `^${eslintConfig.version}`,
+    eslint: root.devDependencies?.eslint ?? '^9.39.0',
+  };
   writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
   files.push('tsconfig.json');
 }

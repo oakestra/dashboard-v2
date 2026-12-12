@@ -47,15 +47,22 @@ export function Breadcrumbs() {
           const current = index === crumbs.length - 1;
           // Phones only have room for the current page; the trail starts at md.
           const trail = current ? '' : 'hidden md:inline-flex';
+          // Truncated crumbs keep their full text in a tooltip. Addon crumbs that render an element
+          // name themselves and get none.
+          const title = typeof crumb.label === 'string' ? crumb.label : undefined;
           return (
             <Fragment key={crumb.id}>
               {index > 0 ? <BreadcrumbSeparator className="hidden md:inline-flex" /> : null}
               <BreadcrumbItem className={cn('min-w-0', trail)}>
                 {current ? (
-                  <BreadcrumbPage className="truncate font-medium">{crumb.label}</BreadcrumbPage>
+                  <BreadcrumbPage className="truncate font-medium" title={title}>
+                    {crumb.label}
+                  </BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink asChild className="max-w-48 truncate">
-                    <Link to={crumb.to}>{crumb.label}</Link>
+                    <Link to={crumb.to} title={title}>
+                      {crumb.label}
+                    </Link>
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>

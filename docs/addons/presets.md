@@ -151,6 +151,13 @@ Fields, all optional: `label`, `order` (a number, lower first), `group` (`main`,
 item (the one that links to the addon itself) also renames the first breadcrumb of its pages. An
 unknown key only logs a warning, because an addon may load late or not be installed.
 
+Addons loaded at runtime always land in the "Addons" group, sorted A to Z, whatever their
+definition asks for (see [Placement in the sidebar](reference.md#placement-in-the-sidebar)). An
+override is how a deployment promotes one: `group` moves it to another group, where it sorts by
+`order` among the built-in items, and an `order` within "Addons" pins it above the alphabetical
+rest. For example, `"addon:flops:main": { "group": "main", "order": 15 }` puts FLOps in the
+"Platform" group, right after Applications (10).
+
 To find the keys of an addon, open it in the addon manager (Addons, Installed) and read the nav
 item keys in its detail view. Built-in keys are in the [module table](#modules).
 

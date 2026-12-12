@@ -1,19 +1,21 @@
-import { servicesByApplicationQuery, useAddonPath, useOakestraApi } from '@oakestra/dashboard-sdk';
+import type { Application } from '@oakestra/api';
+import {
+  servicesByApplicationQuery,
+  SlotTabs,
+  useAddonPath,
+  useContributedActions,
+  useOakestraApi,
+} from '@oakestra/dashboard-sdk';
 import {
   Alert,
   Button,
+  DisabledReason,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  PageHeader,
-  Skeleton,
+  Page,
+  QueryState,
+  Stack,
   StatusBadge,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   QueryErrorAlert,
   plural,
   RowMenu,
@@ -27,22 +29,22 @@ import {
   Trash2Icon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
 
-import { isNotFound, NotFound } from '../../components/NotFound';
 import { seededApplicationQuery } from '../../queries';
 import { useDeployAll } from '../../services/mutations';
 import { isUndeployed, usePollWhileTransitional } from '../../services/status';
 import { applicationHealth, describeServiceCounts } from '../health';
-import {
-  ContributedTabPanels,
-  ContributedTabTriggers,
-} from '../../components/ContributedTabContent';
+import { ContributedMenuItems } from '../../components/ContributedMenuItems';
+import { TAB_COMPONENTS } from '../../components/tab-components';
 import { ApplicationTopology } from '../components/ApplicationTopology';
 import { ServicesList } from '../components/ServicesList';
 import { ApplicationFormDialog } from '../components/ApplicationFormDialog';
 import { DeleteApplicationDialog } from '../components/DeleteApplicationDialog';
+
+// The selected node only means something on the topology tab.
+const TOPOLOGY_PARAMS = ['node'];
 
 export function ApplicationDetailPage() {
   const { appId = '' } = useParams();
@@ -51,88 +53,12 @@ export function ApplicationDetailPage() {
   const addonPath = useAddonPath();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  // In the URL so a link can open the topology with a node selected.
-  const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') ?? 'services';
-  // Stable on purpose: ContributedTabContent runs its cleanup whenever this changes, which would
-  // look like the tab being removed.
-  const setParamsRef = useRef(setParams);
-  useLayoutEffect(() => {
-    setParamsRef.current = setParams;
-  });
-  const changeTab = useCallback((value: string) => {
-    setParamsRef.current(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        if (value === 'services') next.delete('tab');
-        else next.set('tab', value);
-        // The selected node only means something on the topology tab.
-        next.delete('node');
-        return next;
-      },
-      { replace: true },
-    );
-  }, []);
-  const paramsRef = useRef(params);
-  useLayoutEffect(() => {
-    paramsRef.current = params;
-  });
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  // A tab's cleanup also runs when the user leaves the page, and setParams always navigates (back
-  // to this page). Wait until all cleanups have run and skip it if the page itself went away.
-  const leaveTab = useCallback((value: string) => {
-    queueMicrotask(() => {
-      if (!mounted.current || paramsRef.current.get('tab') !== value) return;
-      setParamsRef.current(
-        (previous) => {
-          const next = new URLSearchParams(previous);
-          next.delete('tab');
-          return next;
-        },
-        { replace: true },
-      );
-    });
-  }, []);
-
   const application = useQuery(seededApplicationQuery(api, useQueryClient(), appId));
   const refetchInterval = usePollWhileTransitional();
   const services = useQuery({ ...servicesByApplicationQuery(api, appId), refetchInterval });
   const deployAll = useDeployAll();
   const tabContext = useMemo(() => ({ applicationId: appId }), [appId]);
-
-  if (application.isPending) {
-    return (
-      <div className="space-y-4" data-testid="application-loading">
-        <Skeleton className="h-10 w-72" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
-  }
-  if (isNotFound(application.error)) {
-    return (
-      <NotFound
-        title="Application not found"
-        description="It may have been deleted."
-        back={addonPath()}
-        backLabel="All applications"
-      />
-    );
-  }
-  if (application.isError) {
-    return (
-      <QueryErrorAlert
-        title="Could not load the application"
-        error={application.error}
-        onRetry={() => void application.refetch()}
-      />
-    );
-  }
+  const contributedActions = useContributedActions('application.detail.actions', tabContext);
 
   const app = application.data;
   // The backend marks a service REQUESTED right away but only adds the instance once it is
@@ -153,8 +79,8 @@ export function ApplicationDetailPage() {
       ? `${plural(undeployed.length - stuck, 'service')} not deployed yet, ${stuck} could not be scheduled.`
       : `${plural(undeployed.length, 'service')} ${undeployed.length === 1 ? 'is' : 'are'} not deployed yet.`;
 
-  const servicesPanel = (
-    <div className="space-y-3" data-tour="application-services">
+  const servicesPanel = (target: Application) => (
+    <Stack gap="sm" data-tour="application-services">
       {undeployed.length > 0 ? (
         // A standing hint, not an event: role=status keeps screen readers from interrupting.
         <Alert
@@ -170,7 +96,12 @@ export function ApplicationDetailPage() {
             )}
             <span className="text-foreground">{bannerText}</span>
           </span>
-          <Button size="sm" disabled={!canDeploy} onClick={deployUndeployed}>
+          <Button
+            size="sm"
+            disabled={!canDeploy}
+            loading={deployAll.isPending}
+            onClick={deployUndeployed}
+          >
             <PlayIcon aria-hidden />{' '}
             {onlyStuck ? 'Try again' : undeployed.length === 1 ? 'Deploy it' : 'Deploy them'}
           </Button>
@@ -184,53 +115,59 @@ export function ApplicationDetailPage() {
         />
       ) : (
         <ServicesList
-          applicationId={app._id}
-          applicationNamespace={app.application_namespace}
+          applicationId={target._id}
+          applicationNamespace={target.application_namespace}
           services={services.data}
-          isLoading={services.isPending}
+          loading={services.isPending}
         />
       )}
-    </div>
+    </Stack>
   );
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={app.application_name}
-        description={
+    <Page
+      title={app?.application_name}
+      fallbackTitle="Application"
+      pending={application.isPending}
+      description={app?.application_desc || undefined}
+      meta={
+        app ? (
           <>
-            {app.application_desc ? <span className="block">{app.application_desc}</span> : null}
-            <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="font-mono text-xs">{app.application_namespace}</span>
-              {services.data ? (
-                <>
-                  <StatusBadge tone={health.tone}>{health.label}</StatusBadge>
-                  <span className="tabular-nums">{describeServiceCounts(health)}</span>
-                </>
-              ) : null}
-            </span>
+            <span className="font-mono text-xs">{app.application_namespace}</span>
+            {services.data ? (
+              <>
+                <StatusBadge tone={health.tone}>{health.label}</StatusBadge>
+                <span className="tabular-nums">{describeServiceCounts(health)}</span>
+              </>
+            ) : null}
           </>
-        }
-        actions={
+        ) : null
+      }
+      actions={
+        // Nothing to act on while the application is missing or failed to load.
+        !app ? null : (
           <>
             <Button asChild>
-              <Link to={addonPath(app._id, 'services', 'new')}>
+              <Link to={addonPath(appId, 'services', 'new')}>
                 <PlusIcon aria-hidden /> New service
               </Link>
             </Button>
-            <Tooltip>
-              {/* A disabled button swallows pointer events, so the span carries the tooltip. */}
-              <TooltipTrigger asChild>
-                <span tabIndex={canDeploy ? undefined : 0}>
-                  <Button variant="outline" disabled={!canDeploy} onClick={deployUndeployed}>
-                    <PlayIcon aria-hidden /> Deploy all
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              {!canDeploy && !deployAll.isPending ? (
-                <TooltipContent>Every service already has an instance</TooltipContent>
-              ) : null}
-            </Tooltip>
+            <DisabledReason
+              reason={
+                !canDeploy && !deployAll.isPending
+                  ? 'Every service already has an instance.'
+                  : undefined
+              }
+            >
+              <Button
+                variant="outline"
+                disabled={!canDeploy}
+                loading={deployAll.isPending}
+                onClick={deployUndeployed}
+              >
+                <PlayIcon aria-hidden /> Deploy all
+              </Button>
+            </DisabledReason>
             <RowMenu label="More actions" size="icon">
               <DropdownMenuItem onSelect={() => setEditing(true)}>
                 <PencilIcon aria-hidden /> Edit
@@ -239,34 +176,47 @@ export function ApplicationDetailPage() {
               <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
                 <Trash2Icon aria-hidden /> Delete
               </DropdownMenuItem>
+              <ContributedMenuItems actions={contributedActions} />
             </RowMenu>
           </>
-        }
-      />
+        )
+      }
+    >
+      <QueryState
+        query={application}
+        errorTitle="Could not load the application"
+        notFound={{
+          title: 'Application not found',
+          description: 'It may have been deleted.',
+          back: { href: addonPath(), label: 'All applications' },
+        }}
+      >
+        {(loaded) => (
+          <>
+            <SlotTabs
+              point="application.detail.tabs"
+              context={tabContext}
+              components={TAB_COMPONENTS}
+              tabParams={TOPOLOGY_PARAMS}
+              tabs={[
+                { id: 'services', label: 'Services', content: servicesPanel(loaded) },
+                {
+                  id: 'topology',
+                  label: 'Topology',
+                  content: <ApplicationTopology application={loaded} />,
+                },
+              ]}
+            />
 
-      <Tabs value={tab} onValueChange={changeTab}>
-        <TabsList>
-          <TabsTrigger value="services">Services</TabsTrigger>
-          <TabsTrigger value="topology">Topology</TabsTrigger>
-          <ContributedTabTriggers point="application.detail.tabs" context={tabContext} />
-        </TabsList>
-        <TabsContent value="services">{servicesPanel}</TabsContent>
-        <TabsContent value="topology">
-          <ApplicationTopology application={app} />
-        </TabsContent>
-        <ContributedTabPanels
-          point="application.detail.tabs"
-          context={tabContext}
-          onRemoved={leaveTab}
-        />
-      </Tabs>
-
-      <ApplicationFormDialog open={editing} onOpenChange={setEditing} application={app} />
-      <DeleteApplicationDialog
-        application={deleting ? app : null}
-        onOpenChange={setDeleting}
-        onDeleted={() => void navigate(addonPath(), { replace: true })}
-      />
-    </div>
+            <ApplicationFormDialog open={editing} onOpenChange={setEditing} application={loaded} />
+            <DeleteApplicationDialog
+              application={deleting ? loaded : null}
+              onOpenChange={setDeleting}
+              onDeleted={() => void navigate(addonPath(), { replace: true })}
+            />
+          </>
+        )}
+      </QueryState>
+    </Page>
   );
 }

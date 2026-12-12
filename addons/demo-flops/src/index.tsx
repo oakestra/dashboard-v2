@@ -21,6 +21,11 @@ export default defineAddon({
     // `roles` on the nav sub-item only hides the link; this keeps a typed URL out as well.
     { path: 'settings', crumb: 'Settings', roles: ['Admin'], Component: SettingsPage },
   ],
+  settings: {
+    path: 'settings',
+    description: 'Defaults for new federated learning projects.',
+    roles: ['Admin'],
+  },
   contributions: {
     'nav.items': [
       {

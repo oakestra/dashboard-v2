@@ -10,3 +10,10 @@ Object.assign(window.HTMLElement.prototype, {
   hasPointerCapture: () => false,
   releasePointerCapture: () => {},
 });
+
+// Radix Switch, Checkbox and Slider measure themselves.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};

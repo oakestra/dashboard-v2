@@ -9,4 +9,5 @@ export {
   CommandList,
   CommandSeparator,
   CommandShortcut,
+  type CommandDialogProps,
 } from './components/command';

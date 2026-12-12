@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
+import { assignSeriesColors, CHART_COLOR_COUNT, seriesColor } from '../../src/chart';
+
 // Token names, not values: the swatches read the live CSS variables, so this page always shows
 // what styles.css defines for the current theme.
 const GROUPS: { title: string; description: string; tokens: string[] }[] = [
@@ -53,7 +55,16 @@ const GROUPS: { title: string; description: string; tokens: string[] }[] = [
   {
     title: 'Charts',
     description: 'Series colors, in order. Starts with the brand, then the leaf green of the logo.',
-    tokens: ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'],
+    tokens: [
+      'chart-1',
+      'chart-2',
+      'chart-3',
+      'chart-4',
+      'chart-5',
+      'chart-6',
+      'chart-7',
+      'chart-8',
+    ],
   },
   {
     title: 'Sidebar',
@@ -168,4 +179,62 @@ export const Typography: Story = {
       <p className="font-mono text-xs">registry.example.com/oakestra/nginx:1.27</p>
     </div>
   ),
+};
+
+const SERIES_KEYS = ['munich-1', 'berlin-2', 'paris-3', 'lyon-4'];
+
+export const ChartPalette: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          '`seriesColor(i)` from `@oakestra/ui/chart` is the CSS variable of series `i`, cycling after `CHART_COLOR_COUNT`. `assignSeriesColors(keys)` assigns them in sorted key order, so the same set of keys always gets the same colors, whatever order the data arrives in.',
+      },
+    },
+  },
+  render: () => {
+    const shuffled = [...SERIES_KEYS].reverse();
+    const assigned = assignSeriesColors(shuffled);
+    return (
+      <div className="space-y-6">
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold">seriesColor(0 to {CHART_COLOR_COUNT - 1})</h2>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4">
+            {Array.from({ length: CHART_COLOR_COUNT }, (_, index) => (
+              <div key={index} className="flex items-center gap-3">
+                <div
+                  className="size-10 shrink-0 rounded-md border"
+                  style={{ background: seriesColor(index) }}
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">seriesColor({index})</p>
+                  <code className="text-xs text-muted-foreground">{seriesColor(index)}</code>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold">assignSeriesColors</h2>
+          <p className="text-sm text-muted-foreground">
+            Keys passed as <code className="font-mono text-xs">{JSON.stringify(shuffled)}</code>,
+            colored in sorted order:
+          </p>
+          <ul className="space-y-2">
+            {Object.entries(assigned).map(([key, color]) => (
+              <li key={key} className="flex items-center gap-3 text-sm">
+                <span
+                  aria-hidden
+                  className="size-3 shrink-0 rounded-sm"
+                  style={{ background: color }}
+                />
+                <span className="font-mono">{key}</span>
+                <code className="text-xs text-muted-foreground">{color}</code>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    );
+  },
 };

@@ -1,6 +1,13 @@
 import type { Cluster } from '@oakestra/api';
 import { useSearchParam } from '@oakestra/dashboard-sdk';
-import { SectionCard, Skeleton, StatusDot } from '@oakestra/ui';
+import {
+  SectionCard,
+  Skeleton,
+  Stack,
+  StatusDot,
+  captionClassName,
+  focusRingClassName,
+} from '@oakestra/ui';
 import { FlowGraph, type FlowNode } from '@oakestra/ui/flow';
 import { useMemo } from 'react';
 
@@ -108,9 +115,9 @@ export function InfrastructureTopology({ clusters }: { clusters: readonly Cluste
   return (
     <SectionCard
       title="Topology"
-      description="Clusters registered with the root orchestrator and, below each cluster, the workers running your instances. Hatched clusters have stopped reporting. Hover for a preview, click for details."
+      description="Clusters registered with the root orchestrator and the workers running your instances."
     >
-      <div className="space-y-2">
+      <Stack gap="sm">
         {problems.length > 0 ? (
           <ul aria-label="Needs attention" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {problems.map((problem) => (
@@ -118,7 +125,7 @@ export function InfrastructureTopology({ clusters }: { clusters: readonly Cluste
                 <button
                   type="button"
                   onClick={() => setNodeParam(problem.nodeId)}
-                  className="focus-visible:ring-ring/50 inline-flex items-center gap-2 rounded-sm text-left outline-none hover:underline focus-visible:ring-[3px]"
+                  className={`${focusRingClassName} inline-flex items-center gap-2 rounded-sm text-left hover:underline`}
                 >
                   <StatusDot tone={problem.tone} stale={problem.stale} />
                   {problem.text}
@@ -152,16 +159,16 @@ export function InfrastructureTopology({ clusters }: { clusters: readonly Cluste
         />
         {pending ? (
           <Skeleton className="h-4 w-48" data-testid="topology-workers-loading" />
-        ) : failed ? (
-          <p role="status" className="text-muted-foreground text-xs">
-            Workers are not shown: the services could not be loaded.
-          </p>
         ) : (
-          <p className="text-muted-foreground text-xs">
-            Workers appear once an instance you can see runs on them; idle workers are not listed.
+          <p role={failed ? 'status' : undefined} className={captionClassName}>
+            Hatched clusters have stopped reporting. Hover a node for a preview, click it for
+            details.{' '}
+            {failed
+              ? 'Workers are not shown: the services could not be loaded.'
+              : 'Workers appear once an instance you can see runs on them; idle workers are not listed.'}
           </p>
         )}
-      </div>
+      </Stack>
     </SectionCard>
   );
 }

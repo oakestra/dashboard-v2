@@ -1,5 +1,5 @@
 import type { AddonNetwork, AddonService, AddonVolume } from '@oakestra/api';
-import { Badge, StatusBadge, cn } from '@oakestra/ui';
+import { Badge, Fact, FactList, StatusBadge, Subsection, cn } from '@oakestra/ui';
 import type { ReactNode } from 'react';
 
 interface DefinitionLike {
@@ -10,21 +10,26 @@ interface DefinitionLike {
   networks: readonly AddonNetwork[];
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count: number;
+  children: ReactNode;
+}) {
   return (
-    <section className="space-y-2 border-t pt-4 first:border-t-0 first:pt-0">
-      <h3 className="text-sm font-semibold">{title}</h3>
+    <Subsection
+      title={
+        <>
+          {title} <span className="text-muted-foreground font-normal tabular-nums">{count}</span>
+        </>
+      }
+      className="border-t pt-4 first:border-t-0 first:pt-0"
+    >
       {children}
-    </section>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[6rem_1fr] gap-x-6 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-words">{children}</dd>
-    </div>
+    </Subsection>
   );
 }
 
@@ -33,7 +38,7 @@ function Mono({ children }: { children: ReactNode }) {
 }
 
 function List({ items }: { items: readonly string[] }) {
-  if (items.length === 0) return <span className="text-muted-foreground">none</span>;
+  if (items.length === 0) return <span className="text-muted-foreground">-</span>;
   return (
     <span className="flex flex-wrap gap-1">
       {items.map((item) => (
@@ -55,7 +60,7 @@ export function DefinitionDetails({
 }: DefinitionLike) {
   return (
     <div className="space-y-4">
-      <Section title={`Services (${services.length})`}>
+      <Section title="Services" count={services.length}>
         {services.length === 0 ? (
           <p className="text-muted-foreground text-sm">No services.</p>
         ) : (
@@ -79,36 +84,36 @@ export function DefinitionDetails({
                     {service.service_name}
                     {failing ? <StatusBadge tone="destructive">Failing</StatusBadge> : null}
                   </p>
-                  <dl className="text-foreground space-y-1.5">
-                    <Row label="Image">
+                  <FactList labelWidth="sm" className="text-foreground">
+                    <Fact label="Image">
                       <Mono>{service.image}</Mono>
-                    </Row>
+                    </Fact>
                     {ports.length > 0 ? (
-                      <Row label="Ports">
+                      <Fact label="Ports">
                         <List items={ports} />
-                      </Row>
+                      </Fact>
                     ) : null}
                     {service.networks.length > 0 ? (
-                      <Row label="Networks">
+                      <Fact label="Networks">
                         <List items={service.networks} />
-                      </Row>
+                      </Fact>
                     ) : null}
                     {service.volumes.length > 0 ? (
-                      <Row label="Volumes">
+                      <Fact label="Volumes">
                         <List items={service.volumes} />
-                      </Row>
+                      </Fact>
                     ) : null}
                     {environment.length > 0 ? (
-                      <Row label="Environment">
+                      <Fact label="Environment">
                         <span className="space-y-1">
                           <List items={environment} />
                           <span className="text-muted-foreground block text-xs">
                             Variable names only, values are hidden.
                           </span>
                         </span>
-                      </Row>
+                      </Fact>
                     ) : null}
-                  </dl>
+                  </FactList>
                 </li>
               );
             })}
@@ -117,7 +122,7 @@ export function DefinitionDetails({
       </Section>
 
       {volumes.length > 0 ? (
-        <Section title={`Volumes (${volumes.length})`}>
+        <Section title="Volumes" count={volumes.length}>
           <ul className="flex flex-wrap gap-2">
             {volumes.map((volume) => (
               <li key={volume.name}>
@@ -134,7 +139,7 @@ export function DefinitionDetails({
       ) : null}
 
       {networks.length > 0 ? (
-        <Section title={`Networks (${networks.length})`}>
+        <Section title="Networks" count={networks.length}>
           <ul className="flex flex-wrap gap-2">
             {networks.map((network) => (
               <li key={network.name}>

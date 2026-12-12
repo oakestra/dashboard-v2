@@ -80,6 +80,8 @@ function ContributionError({
   onReload: () => void;
 }) {
   const needsPageReload = isChunkLoadError(error);
+  // The name people know the addon by (its label), not the id it is registered under.
+  const origin = source.kind === 'addon' ? (source.displayName ?? source.id) : source.label;
   return (
     <div
       role="alert"
@@ -91,7 +93,7 @@ function ContributionError({
       <TriangleAlertIcon className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="font-medium">
-          {label} from {source.label} failed to render.
+          {label} from {origin} failed to render.
         </p>
         <p className="text-muted-foreground mt-1">
           {needsPageReload
@@ -104,8 +106,13 @@ function ContributionError({
               Reload page
             </Button>
           ) : (
-            <Button size="sm" variant="outline" aria-label={`Reload ${label}`} onClick={onReload}>
-              Reload
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={`Try again: ${label}`}
+              onClick={onReload}
+            >
+              Try again
             </Button>
           )}
           {error.message ? (

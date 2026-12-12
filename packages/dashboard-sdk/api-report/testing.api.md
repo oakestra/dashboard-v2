@@ -22,6 +22,15 @@ interface AddonContextValue {
     readonly version: string;
 }
 
+// @public
+type AddonPathArgs = readonly (string | number)[] | readonly [...segments: (string | number)[], options: AddonPathOptions];
+
+// @public
+interface AddonPathOptions {
+    hash?: string;
+    search?: string | URLSearchParams | Readonly<Record<string, string | number | boolean | null | undefined>>;
+}
+
 // @public (undocumented)
 interface ApplicationContext {
     // (undocumented)
@@ -44,7 +53,7 @@ interface CommandAddon {
     // (undocumented)
     readonly addonId: string;
     readonly basePath: string;
-    readonly path: (...segments: readonly (string | number)[]) => string;
+    readonly path: (...args: AddonPathArgs) => string;
 }
 
 // @public
@@ -115,6 +124,9 @@ type Contributions = { readonly [P in ExtensionPointId]?: readonly ExtensionPoin
 export function createCommandContext(options?: CommandContextOptions): TestCommandContext;
 
 // @public
+export function createFakeBackend(routes?: FakeRoutes, options?: FakeBackendOptions): FakeBackend;
+
+// @public
 export function createMockApi(implementation?: MockApiImplementation): OakestraApi;
 
 // @public (undocumented)
@@ -123,8 +135,8 @@ export function createNotifyRecorder(): NotifyRecorder;
 // @public
 export function createTestHost(options?: TestHostOptions): TestHost;
 
-// @public (undocumented)
-export function createTestQueryClient(): QueryClient;
+// @public
+export function createTestQueryClient(notify?: Notify): QueryClient;
 
 // @public (undocumented)
 interface CurrentUser {
@@ -135,6 +147,35 @@ interface CurrentUser {
     readonly username: string;
 }
 
+// @public (undocumented)
+export interface Deferred<T> {
+    // (undocumented)
+    readonly promise: Promise<T>;
+    // (undocumented)
+    reject(reason?: unknown): void;
+    // (undocumented)
+    resolve(value: T | PromiseLike<T>): void;
+}
+
+// @public
+export function deferred<T = void>(): Deferred<T>;
+
+// @public
+type DetailAction<C extends object> = ContributionBase & {
+    label: string;
+    icon?: ComponentType<IconProps>;
+    destructive?: boolean;
+} & ({
+    path: string;
+    run?: never;
+} | {
+    run: (ctx: DetailActionContext<C>) => void | Promise<void>;
+    path?: never;
+});
+
+// @public
+type DetailActionContext<C extends object> = CommandContext & Readonly<C>;
+
 // @public
 type EmptyContext = Record<never, never>;
 
@@ -143,8 +184,10 @@ type ExtensionPointId = keyof ExtensionPoints;
 
 // @public
 interface ExtensionPoints {
+    'application.detail.actions': DetailAction<ApplicationContext>;
     // (undocumented)
     'application.detail.tabs': Tab<ApplicationContext>;
+    'cluster.detail.actions': DetailAction<ClusterContext>;
     // (undocumented)
     'cluster.widgets': Widget<ClusterContext>;
     'command.actions': CommandAction;
@@ -153,9 +196,57 @@ interface ExtensionPoints {
     'home.widgets': Widget;
     // (undocumented)
     'nav.items': NavItem;
+    'service.detail.actions': DetailAction<ServiceContext>;
     // (undocumented)
     'service.detail.tabs': Tab<ServiceContext>;
 }
+
+// @public (undocumented)
+export interface FakeBackend {
+    readonly calls: readonly FakeCall[];
+    readonly fetch: (request: Request) => Promise<Response>;
+    reset(): void;
+    use(routes: FakeRoutes): void;
+}
+
+// @public (undocumented)
+export interface FakeBackendOptions {
+    onUnmatched?: 'warn' | 'silent';
+}
+
+// @public
+export interface FakeCall {
+    readonly body?: unknown;
+    // (undocumented)
+    readonly method: string;
+    readonly path: string;
+}
+
+// @public
+export type FakeMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
+
+// @public
+export interface FakeRequest {
+    readonly body: unknown;
+    // (undocumented)
+    readonly headers: Headers;
+    // (undocumented)
+    readonly method: FakeMethod;
+    readonly params: Readonly<Record<string, string>>;
+    readonly path: string;
+    // (undocumented)
+    readonly query: URLSearchParams;
+    readonly request: Request;
+}
+
+// @public
+export type FakeRouteHandler = (request: FakeRequest) => unknown;
+
+// @public
+export type FakeRouteKey = `${FakeMethod} /${string}`;
+
+// @public (undocumented)
+export type FakeRoutes = Partial<Record<FakeRouteKey, FakeRouteHandler>>;
 
 // @public
 interface HostContextValue {
@@ -166,6 +257,7 @@ interface HostContextValue {
     readonly links: HostLinks;
     // (undocumented)
     readonly notify: Notify;
+    readonly preferences: PreferenceStore;
     readonly sdkVersion: string;
     // (undocumented)
     readonly user: CurrentUser | null;
@@ -181,6 +273,9 @@ interface IconProps {
     // (undocumented)
     className?: string;
 }
+
+// @public
+export function json(data: unknown, init?: ResponseInit): Response;
 
 // @public
 type KnownRole = 'Admin' | 'Organization_Admin' | 'Application_Provider' | 'Infrastructure_Provider';
@@ -260,6 +355,14 @@ export interface NotifyRecorder extends Notify {
 interface OakestraApi extends OakestraEndpoints {
     readonly baseUrl: string;
     fetch(path: string, init?: RequestInit): Promise<Response>;
+}
+
+// @public
+interface PreferenceStore {
+    // (undocumented)
+    get: (key: string) => string | null;
+    set: (key: string, value: string | null) => void;
+    subscribe: (key: string, onChange: () => void) => () => void;
 }
 
 // @public (undocumented)
@@ -348,13 +451,14 @@ export interface TestHost {
 export interface TestHostOptions {
     // (undocumented)
     addon?: Partial<AddonContextValue>;
-    addonFetch?: (request: Request) => Promise<Response>;
     api?: MockApiImplementation;
+    backend?: FakeBackend | ((request: Request) => Promise<Response>);
     contributions?: Contributions;
     contributionSource?: Pick<SlotSource, 'remote' | 'displayName' | 'version'>;
     features?: readonly string[];
     links?: HostLinks;
     path?: string;
+    preferences?: PreferenceStore;
     route?: string;
     user?: (Partial<CurrentUser> & {
         username: string;

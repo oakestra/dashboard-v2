@@ -207,8 +207,8 @@ export function TimeSeriesChart({
       {showTitle ? <figcaption className="text-sm font-medium">{title}</figcaption> : null}
       <ChartContainer
         config={config}
-        className="aspect-auto h-56 w-full"
-        initialDimension={{ width: 600, height: 224 }}
+        className="aspect-auto h-60 w-full"
+        initialDimension={{ width: 600, height: 240 }}
       >
         {variant === 'line' ? (
           <LineChart data={points} margin={{ left: 4, right: 8, top: 4 }}>
@@ -245,3 +245,4 @@ export function TimeSeriesChart({
     </figure>
   );
 }
+export type { TimeSeriesChartProps };

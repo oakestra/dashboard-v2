@@ -1,6 +1,12 @@
 import * as React from 'react';
 import { Slider as SliderPrimitive } from 'radix-ui';
+import { focusRingClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
+
+interface SliderProps extends React.ComponentProps<typeof SliderPrimitive.Root> {
+  thumbLabel?: string | readonly string[];
+  thumbValueText?: string;
+}
 
 /**
  * `thumbLabel` names the thumb (one label, or one per thumb for a range). Radix reads
@@ -17,10 +23,7 @@ function Slider({
   thumbLabel,
   thumbValueText,
   ...props
-}: React.ComponentProps<typeof SliderPrimitive.Root> & {
-  thumbLabel?: string | readonly string[];
-  thumbValueText?: string;
-}) {
+}: SliderProps) {
   const values = React.useMemo(
     () => (Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min]),
     [value, defaultValue, min],
@@ -56,11 +59,113 @@ function Slider({
           data-slot="slider-thumb"
           aria-label={labelFor(index)}
           aria-valuetext={thumbValueText}
-          className="block size-4 shrink-0 rounded-full border border-primary bg-background transition-[box-shadow] hover:ring-4 hover:ring-ring/20 focus-visible:ring-4 focus-visible:ring-ring/30 focus-visible:outline-hidden disabled:pointer-events-none"
+          className={cn(
+            'block size-4 shrink-0 rounded-full border border-primary bg-background transition-[box-shadow] hover:ring-2 hover:ring-ring/20 disabled:pointer-events-none',
+            focusRingClassName,
+          )}
         />
       ))}
     </SliderPrimitive.Root>
   );
 }
 
-export { Slider };
+interface StepSliderProps {
+  /** The values to choose from, in order. They are spaced evenly whatever their size. */
+  steps: readonly number[];
+  value: number;
+  onValueChange: (value: number) => void;
+  /** Names the thumb for screen readers. */
+  label?: string;
+  /** The value as a person reads it, announced by screen readers: "2 GB". */
+  format?: (value: number) => string;
+  /** The short form under each step: "2G". Defaults to `format`. */
+  tick?: (value: number) => string;
+  id?: string;
+  'aria-describedby'?: string;
+  disabled?: boolean;
+  onBlur?: React.FocusEventHandler<HTMLElement>;
+  className?: string;
+}
+
+/** The step a value sits on, or the closest one for a value that is none of them. */
+function nearestStep(steps: readonly number[], value: number): number {
+  let best = 0;
+  steps.forEach((step, index) => {
+    if (Math.abs(step - value) < Math.abs((steps[best] ?? step) - value)) best = index;
+  });
+  return best;
+}
+
+/**
+ * A slider over a fixed list of values, each with the same room on the track, so 512 MB to 16 GB
+ * or 100K to 10M stay usable where a linear scale would crowd the small values. For more values
+ * than fit a segmented control. A value that is not a step shows at the nearest one and is kept
+ * until the thumb moves.
+ */
+function StepSlider({
+  steps,
+  value,
+  onValueChange,
+  label,
+  format = String,
+  tick = format,
+  id,
+  disabled,
+  onBlur,
+  className,
+  ...props
+}: StepSliderProps) {
+  const index = nearestStep(steps, value);
+  const last = steps.length - 1;
+  const pick = (next: number) => {
+    const step = steps[next];
+    if (step !== undefined && step !== value) onValueChange(step);
+  };
+
+  return (
+    <div data-slot="step-slider" className={cn('flex flex-col gap-2 pt-1', className)}>
+      <Slider
+        id={id}
+        aria-describedby={props['aria-describedby']}
+        min={0}
+        max={last}
+        step={1}
+        value={[index]}
+        onValueChange={([next]) => pick(next ?? 0)}
+        thumbLabel={label}
+        thumbValueText={format(value)}
+        disabled={disabled}
+        onBlur={onBlur}
+      />
+      {/*
+       * Radix keeps the 1rem thumb inside the track, so its centre runs from 0.5rem to
+       * 100% - 0.5rem; the labels follow the same line to sit under their step. They are
+       * shortcuts for the pointer only: the slider itself takes the keyboard.
+       */}
+      <div aria-hidden className="relative h-4 text-xs text-muted-foreground">
+        {steps.map((step, i) => (
+          <button
+            key={step}
+            type="button"
+            tabIndex={-1}
+            disabled={disabled}
+            onClick={() => pick(i)}
+            style={{ left: `calc(0.5rem + (100% - 1rem) * ${last === 0 ? 0 : i / last})` }}
+            className={cn(
+              'absolute top-0 -translate-x-1/2 whitespace-nowrap tabular-nums transition-colors enabled:cursor-pointer enabled:hover:text-foreground',
+              // The edge labels are pulled in so they end with the track instead of overhanging it.
+              i === 0 && last > 0 && '-translate-x-2',
+              i === last && last > 0 && 'translate-x-[calc(-100%+0.5rem)]',
+              step === value && 'font-medium text-foreground',
+            )}
+          >
+            {tick(step)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export { Slider, StepSlider };
+export type { SliderProps, StepSliderProps };

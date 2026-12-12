@@ -1,8 +1,10 @@
+import { cn, focusRingClassName } from '@oakestra/ui';
 import { Suspense } from 'react';
 import { Outlet } from 'react-router';
 
 import { OakestraLogo } from '../../components/OakestraLogo';
 import { OrchestrationTree } from './OrchestrationTree';
+import { ShellPageChrome } from './ShellPageChrome';
 
 /** Frame for pages without a session: login and password reset. */
 export function AuthLayout() {
@@ -22,9 +24,11 @@ export function AuthLayout() {
             <OakestraLogo className="h-8" />
           </div>
           <main>
-            <Suspense fallback={null}>
-              <Outlet />
-            </Suspense>
+            <ShellPageChrome>
+              <Suspense fallback={null}>
+                <Outlet />
+              </Suspense>
+            </ShellPageChrome>
           </main>
         </div>
         <footer className="text-muted-foreground mt-10 text-xs">
@@ -32,7 +36,11 @@ export function AuthLayout() {
             href="https://www.oakestra.io/docs/"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-foreground underline-offset-4 hover:underline"
+            // Same look as the links of the auth pages (authLinkClassName in features/auth).
+            className={cn(
+              'hover:text-foreground rounded-sm underline-offset-4 transition-colors hover:underline',
+              focusRingClassName,
+            )}
           >
             Oakestra documentation
           </a>

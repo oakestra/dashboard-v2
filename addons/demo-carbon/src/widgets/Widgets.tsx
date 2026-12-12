@@ -1,4 +1,5 @@
 import { useAddonPath } from '@oakestra/dashboard-sdk';
+import { Button, captionClassName } from '@oakestra/ui';
 import { Link } from 'react-router';
 
 import { formatIntensity, formatKg, formatKw, summarize } from '../estimate';
@@ -12,11 +13,9 @@ export function FootprintWidget() {
 
   return (
     <div className="co:space-y-1">
-      <p className="co:text-2xl co:font-semibold co:tabular-nums">
+      <p className="co:text-sm co:text-muted-foreground">CO2, last 24 h</p>
+      <p className="co:text-2xl co:leading-8 co:font-semibold co:tracking-tight co:tabular-nums">
         {fleet.reporting > 0 ? formatKg(fleet.co2KgDay) : 'No estimate'}
-        <span className="co:ml-1 co:text-sm co:font-normal co:text-muted-foreground">
-          CO2, last 24 h
-        </span>
       </p>
       <p className="co:text-sm co:text-muted-foreground">
         {fleet.greenest
@@ -24,9 +23,9 @@ export function FootprintWidget() {
           : 'No cluster is reporting.'}{' '}
         Estimate, demo data.
       </p>
-      <Link className="co:text-sm co:underline" to={addonPath()}>
-        Open Carbon & Energy
-      </Link>
+      <Button asChild variant="outline" size="sm" className="co:mt-2">
+        <Link to={addonPath()}>Open carbon and energy</Link>
+      </Button>
     </div>
   );
 }
@@ -42,12 +41,12 @@ export function EnergyWidget({ clusterId }: { clusterId: string }) {
   const { estimate } = footprint;
   return (
     <div className="co:space-y-2">
-      <dl className="co:grid co:grid-cols-3 co:gap-3 co:text-sm">
+      <dl className="co:grid co:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] co:gap-3 co:text-sm">
         <Figure label="Power" value={formatKw(estimate.powerKw)} />
         <Figure label="Grid intensity" value={formatIntensity(estimate.intensity)} />
         <Figure label="CO2 per day" value={formatKg(estimate.co2KgDay)} />
       </dl>
-      <p className="co:text-xs co:text-muted-foreground">Estimate, demo data.</p>
+      <p className={captionClassName}>Estimate, demo data.</p>
     </div>
   );
 }

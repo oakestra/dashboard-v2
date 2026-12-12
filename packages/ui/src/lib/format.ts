@@ -114,3 +114,55 @@ export function formatDateTime(date: Date): string {
 function trimTrailingZeros(text: string): string {
   return text.includes('.') ? text.replace(/\.?0+$/, '') : text;
 }
+
+const compactFormat = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+/** "1.2K", "3.4M". */
+export function formatCount(count: number | null | undefined): string {
+  if (count === null || count === undefined || !Number.isFinite(count)) return '-';
+  return compactFormat.format(count);
+}
+
+const DURATION_UNITS = [
+  ['d', 86_400_000],
+  ['h', 3_600_000],
+  ['min', 60_000],
+  ['s', 1000],
+] as const;
+
+/** "850 ms", "12 s", "3 min 20 s", "2 h 5 min", "3 d 4 h": the two largest non-zero units. */
+export function formatDuration(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return '-';
+  // Rounded first, so 999.6 is "1 s" and never "1000 ms".
+  const whole = Math.round(ms);
+  if (whole < 1000) return `${whole} ms`;
+  let rest = whole;
+  const parts: string[] = [];
+  for (const [unit, size] of DURATION_UNITS) {
+    const amount = Math.floor(rest / size);
+    rest -= amount * size;
+    if (amount > 0) parts.push(`${amount} ${unit}`);
+    else if (parts.length > 0) break;
+    if (parts.length === 2) break;
+  }
+  return parts.join(' ');
+}
+
+/** "5 min", "2 h", "3 d": how old something is, without "ago". Under a minute is "<1 min". */
+export function formatAge(
+  date: Date | string | number | null | undefined,
+  now: Date | number = Date.now(),
+): string {
+  if (date === null || date === undefined) return '-';
+  const time = new Date(date).getTime();
+  if (Number.isNaN(time)) return '-';
+  const minutes = Math.floor(Math.max(0, new Date(now).getTime() - time) / 60_000);
+  if (minutes < 1) return '<1 min';
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h`;
+  return `${Math.floor(hours / 24)} d`;
+}

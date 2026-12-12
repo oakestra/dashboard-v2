@@ -23,7 +23,7 @@ const meta = {
   },
   argTypes: {
     headingLevel: { control: 'inline-radio', options: [2, 3, 4] },
-    action: { control: false },
+    actions: { control: false },
     footer: { control: false },
     children: { control: false },
   },
@@ -43,7 +43,7 @@ export const Playground: Story = {};
 
 export const WithAction: Story = {
   args: {
-    action: (
+    actions: (
       <Button size="sm" variant="outline">
         <PlusIcon />
         Add service
@@ -68,7 +68,7 @@ export const WithFooter: Story = {
 export const FlushList: Story = {
   args: {
     flush: true,
-    action: (
+    actions: (
       <Button size="sm" variant="ghost">
         View all
       </Button>

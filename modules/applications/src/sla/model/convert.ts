@@ -125,8 +125,8 @@ export function fromSlaMicroservice(ms: SlaMicroservice | Raw): ServiceFormValue
     bandwidth_out: asString(raw.bandwidth_out),
     storage: asString(raw.storage),
     ports,
-    cmd: asStrings(raw.cmd).map((value) => ({ value })),
-    args: asStrings(raw.args).map((value) => ({ value })),
+    cmd: asStrings(raw.cmd),
+    args: asStrings(raw.args),
     environment: asStrings(raw.environment).map((entry) => {
       const index = entry.indexOf('=');
       return index < 0
@@ -137,7 +137,7 @@ export function fromSlaMicroservice(ms: SlaMicroservice | Raw): ServiceFormValue
     privileged: raw.privileged === true,
     sla_violation_strategy: asString(raw.sla_violation_strategy),
     target_node: asString(raw.target_node),
-    added_files: asStrings(raw.added_files).map((value) => ({ value })),
+    added_files: asStrings(raw.added_files),
     addresses: {
       rr_ip: asString(addresses.rr_ip),
       rr_ip_v6: asString(addresses.rr_ip_v6),
@@ -267,8 +267,8 @@ export function toSlaMicroservice(values: ServiceFormValues): SlaMicroservice {
     out[key] = value;
   };
   const num = (value: string) => (value.trim() === '' ? undefined : Number(value));
-  const list = (items: { value: string }[]) =>
-    items.map((item) => item.value.trim()).filter((value) => value !== '');
+  const list = (items: string[]) =>
+    items.map((item) => item.trim()).filter((value) => value !== '');
 
   set('microservice_name', values.name);
   set('microservice_namespace', values.namespace);
@@ -319,4 +319,53 @@ export function toSlaMicroservice(values: ServiceFormValues): SlaMicroservice {
   );
 
   return out as SlaMicroservice;
+}
+
+/** SLA keys whose value the form edits in one control under another name. */
+const RENAMED_FIELDS: Record<string, string> = {
+  microservice_name: 'name',
+  microservice_namespace: 'namespace',
+};
+/** SLA keys the form edits in one control of the same name. */
+const SAME_NAME_FIELDS = new Set([
+  'virtualization',
+  'arch',
+  'description',
+  'code',
+  'state',
+  'memory',
+  'vcpus',
+  'vgpus',
+  'vtpus',
+  'bandwidth_in',
+  'bandwidth_out',
+  'storage',
+  'cmd',
+  'args',
+  'added_files',
+  'one_shot',
+  'privileged',
+  'sla_violation_strategy',
+  'target_node',
+]);
+const ADDRESS_FIELD = /^addresses\.(rr_ip|rr_ip_v6|closest_ip|closest_ip_v6)$/;
+const CONSTRAINT_FIELD =
+  /^constraints\.\d+\.(area|threshold|rigidness|convergence_time|allowed|cluster|node)$/;
+
+/**
+ * The form field a validation error of `POST /service/` belongs to, for an SLA built from this
+ * form (one application, one microservice). Paths without a control of their own (`port` is one
+ * string for all mappings, a geo `location` two fields) give `undefined`, so the message is shown
+ * above the form instead of on nothing.
+ */
+export function formFieldOfSlaPath(path: string): string | undefined {
+  const match = /^applications\.0\.microservices\.0\.(.+)$/.exec(path);
+  if (!match) return undefined;
+  const rest = match[1]!;
+  const [key = '', index] = rest.split('.');
+  if (key in RENAMED_FIELDS) return index === undefined ? RENAMED_FIELDS[key] : undefined;
+  // A list item's message goes to the list: its entries have no error of their own.
+  if (SAME_NAME_FIELDS.has(key)) return key;
+  if (ADDRESS_FIELD.test(rest) || CONSTRAINT_FIELD.test(rest)) return rest;
+  return undefined;
 }

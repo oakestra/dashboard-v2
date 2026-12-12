@@ -1,0 +1,745 @@
+# How a page is built
+
+Read this page when you write the pages of an addon and want them to look and behave like the
+rest of the dashboard without designing anything yourself. It goes through the building blocks of
+`@oakestra/ui` in the order you need them: the page frame, loading and error states, lists,
+status, numbers and charts, and then the data hooks of the SDK. Forms and settings pages have
+their own page, [Forms and settings](forms.md); button labels and messages are in
+[Words](wording.md). If you have not built an addon yet, start with the
+[tutorial](README.md#tutorial-build-your-first-addon-ui). For the build setup and the Tailwind prefix see
+[Packaging](packaging.md#styling), for every export of the SDK see the [reference](reference.md).
+
+All samples are addon code. They use the example prefix `ex:` on every Tailwind class (yours is
+the one in your `addon.css`) and import only from `@oakestra/dashboard-sdk`, `@oakestra/ui` and
+its subpaths, so they run in the shell and in the SDK's test host alike. Most of the time you
+need no classes at all: the components own their spacing.
+
+## The page frame
+
+Every route component renders one `Page`. It draws the header, spaces the content with one
+vertical rhythm, and sets the browser tab title, so you never touch `document.title`.
+
+```tsx
+import { Button, Page, StatusBadge } from '@oakestra/ui';
+import { PlusIcon } from 'lucide-react';
+
+export function PoolPage() {
+  return (
+    <Page
+      title="Edge pool"
+      description="Clusters that share one scheduling policy."
+      meta={<StatusBadge tone="success">Active</StatusBadge>}
+      actions={
+        <Button>
+          <PlusIcon />
+          Add cluster
+        </Button>
+      }
+    >
+      {/* sections go here */}
+    </Page>
+  );
+}
+```
+
+What each prop is for:
+
+- `title` is the heading and, when it is a string, the browser tab title. It is `undefined` while
+  the data that names the page is loading.
+- `description` is one sentence under the title.
+- `meta` is one line below the title for status badges, ids and counts. Status goes here and
+  never into the title, where it would become part of the page's accessible name.
+- `actions` are the header buttons and menus. The primary action is the only `Button` with the
+  default variant.
+- `tabs` is a `TabNav` for pages that share one header (see below).
+- `width` is `full` (the default, the whole panel), `readable` (long prose) or `form` (one create
+  or edit form). The narrower two stay left-aligned, so the left edge does not move between pages.
+- `fill` makes the page take the height left in the viewport and gives its last child that
+  height, for chat or canvas pages that scroll inside themselves.
+- `pending` and `fallbackTitle` are for detail pages, see
+  [the next section](#loading-errors-and-missing-things).
+
+Inside a page, group content with these pieces. Do not write your own margins between them.
+
+| Component     | Use it for                                                                           |
+| ------------- | ------------------------------------------------------------------------------------ |
+| `PageSection` | A titled part of a page without a frame, around content that draws its own (a list). |
+| `SectionCard` | A titled part of a page with a frame. `flush` lets a list run to the card's edges.   |
+| `Subsection`  | A titled group inside a section or card, one heading level lower.                    |
+| `CardGrid`    | Cards of equal weight side by side (`columns` 2 or 3).                               |
+| `Stack`       | Children below each other with a standard gap (`xs`, `sm`, `md`, `lg`).              |
+| `Inline`      | Children in a wrapping row (`align`, `justify`, `gap`, `nowrap`).                    |
+
+Heading levels follow the nesting by themselves: the page owns the `h1`, a section takes `h2`, a
+`Subsection` inside it `h3`.
+
+```tsx
+import { CardGrid, Inline, Page, PageSection, SectionCard, Stack } from '@oakestra/ui';
+
+export function OverviewPage() {
+  return (
+    <Page title="Overview">
+      <CardGrid columns={2}>
+        <SectionCard title="Throughput">...</SectionCard>
+        <SectionCard title="Latency">...</SectionCard>
+      </CardGrid>
+      <PageSection title="Recent runs" description="The last ten runs of any pool.">
+        <Stack gap="sm">
+          <Inline justify="between">...</Inline>
+        </Stack>
+      </PageSection>
+    </Page>
+  );
+}
+```
+
+### Pages that share a header
+
+When several routes are sibling pages of one topic ("Pools", "Policies", "History"), give each
+its own URL and let every page render the same `tabs`. `TabNav` is for routes. For views of one
+page that live in its state, use `Tabs` with `useTabParam` (see [Data](#data)).
+
+```tsx
+import { useAddonPath } from '@oakestra/dashboard-sdk';
+import { Page, TabNav, TabNavLink } from '@oakestra/ui';
+
+function PoolsTabs() {
+  const addonPath = useAddonPath();
+  return (
+    <TabNav aria-label="Pools sections">
+      <TabNavLink href={addonPath()} end>
+        Pools
+      </TabNavLink>
+      <TabNavLink href={addonPath('policies')}>Policies</TabNavLink>
+    </TabNav>
+  );
+}
+
+export function PoliciesPage() {
+  return (
+    <Page title="Pools" tabs={<PoolsTabs />}>
+      ...
+    </Page>
+  );
+}
+```
+
+The link of the page on screen marks itself with `aria-current`.
+
+## Loading, errors and missing things
+
+Wrap the content of a page in `QueryState`, not the page. The header stays where it is while the
+content changes from skeleton to data or to an error, so the page does not jump.
+
+`QueryState` takes a TanStack Query result (or `queries` for several, which all have to succeed)
+and calls `children` with the data once it has arrived:
+
+- while loading it shows a skeleton; pick its shape with `skeleton` (`list`, `detail`, `form`,
+  `cards`), or use `scope="section"` inside a card for a few text lines.
+- on failure it shows an inline alert with a "Try again" button, titled by `errorTitle`. A 403 shows
+  `ForbiddenState` instead, because retrying cannot help.
+- with `notFound`, a missing record shows `NotFoundState` with a way back: a 404, and also a
+  query that succeeded with `null` (see below). `children` then only ever receives the found value.
+
+A detail page needs one more thing: the title comes from the data, so it is not known while
+loading. Pass `pending` and a plain-text `fallbackTitle`, and the header shows a placeholder where
+the title will be. `addons/demo-flops/src/pages/ProjectDetailPage.tsx` is the worked example; the
+core of it:
+
+```tsx
+import { useAddonPath } from '@oakestra/dashboard-sdk';
+import { Page, QueryState, StatusBadge } from '@oakestra/ui';
+import { useQuery } from '@tanstack/react-query';
+import { useParams } from 'react-router';
+
+import { projectsQuery } from '../queries';
+
+export function ProjectDetailPage() {
+  const { projectId } = useParams();
+  const addonPath = useAddonPath();
+  // `null` for an id that is not in the list: the query worked, the project does not exist.
+  const query = useQuery({
+    ...projectsQuery(),
+    select: (projects) => projects.find((candidate) => candidate.id === projectId) ?? null,
+  });
+  const project = query.data;
+
+  return (
+    <Page
+      title={project?.name}
+      fallbackTitle="Project"
+      pending={query.isPending}
+      meta={project ? <StatusBadge tone="success">Running</StatusBadge> : null}
+    >
+      <QueryState
+        query={query}
+        errorTitle="Could not load the project"
+        notFound={{
+          title: 'Project not found',
+          description: `There is no project "${projectId ?? ''}".`,
+          back: { href: addonPath(), label: 'Back to projects' },
+        }}
+      >
+        {(found) => <ProjectDetail project={found} />}
+      </QueryState>
+    </Page>
+  );
+}
+```
+
+`notFound` covers both ways a record can be missing: the backend answers 404 (a detail request),
+or the query worked and `select` picked `null` out of a list, as above. Without `notFound` a 404 is
+shown as any other error, which is right for lists.
+
+The messages themselves are components you can also use directly:
+
+| Component                                         | When                                                                             |
+| ------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `NotFoundState`                                   | The thing the page is about does not exist (any more). `back` links to its list. |
+| `ForbiddenState`                                  | The user is signed in but may not see this. Nothing to retry.                    |
+| `CrashState`                                      | Rendering failed. Put "Try again" or "Reload page" in `actions`.                 |
+| `QueryErrorAlert`                                 | A failed query inside your own layout, with `title`, `error` and `onRetry`.      |
+| `BodySkeleton`, `PageSkeleton`, `SectionSkeleton` | A placeholder of your own where `QueryState` does not fit.                       |
+
+The shell already catches a contribution that throws while rendering and shows its own message
+with "Reload", so you rarely need `CrashState`. For what the messages should say see
+[Words](wording.md).
+
+## Collections
+
+Show collections as lists of items, not as tables. `DataList` comes from
+`@oakestra/ui/data-table`. It owns search, sorting, paging, the loading skeleton and the empty
+states; you say how one row looks with an `Item`.
+
+```tsx
+import { useAddonPath } from '@oakestra/dashboard-sdk';
+import {
+  Button,
+  EmptyState,
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+  StatusBadge,
+  stretchedLinkClassName,
+} from '@oakestra/ui';
+import { DataList } from '@oakestra/ui/data-table';
+import { PlusIcon, ServerIcon } from 'lucide-react';
+import { Link } from 'react-router';
+
+import type { Pool } from '../data';
+
+// Module scope: these feed the row model and must keep their identity.
+const searchValue = (pool: Pool) => `${pool.name} ${pool.region}`;
+const sortOptions = [
+  { id: 'name', label: 'Name', value: (pool: Pool) => pool.name },
+  { id: 'size', label: 'Largest first', value: (pool: Pool) => pool.clusters, desc: true },
+] as const;
+
+export function PoolList({ pools, loading }: { pools: Pool[] | undefined; loading: boolean }) {
+  const addonPath = useAddonPath();
+  return (
+    <DataList
+      label="Pools"
+      noun="pool"
+      data={pools}
+      loading={loading}
+      getRowId={(pool) => pool.id}
+      searchValue={searchValue}
+      searchPlaceholder="Search pools"
+      sortOptions={sortOptions}
+      emptyState={
+        <EmptyState
+          icon={<ServerIcon />}
+          title="No pools yet"
+          description="Pools group clusters that share a scheduling policy."
+          actions={
+            <Button>
+              <PlusIcon />
+              Create pool
+            </Button>
+          }
+        />
+      }
+      renderItem={(pool) => (
+        <Item>
+          <ItemContent>
+            <ItemTitle>
+              <Link to={addonPath('pools', pool.id)} className={stretchedLinkClassName}>
+                {pool.name}
+              </Link>
+            </ItemTitle>
+            <ItemDescription>{pool.region}</ItemDescription>
+          </ItemContent>
+          <ItemActions>
+            <StatusBadge tone="success">Active</StatusBadge>
+          </ItemActions>
+        </Item>
+      )}
+    />
+  );
+}
+```
+
+Things to know:
+
+- `layout="grid"` lays out separate cards instead of one joined list; `renderItem` then returns a
+  `Card`.
+- An item that opens a page gets `stretchedLinkClassName` on its main link. Other controls in the
+  same item need `relative z-10` (with your prefix: `ex:relative ex:z-10`) to stay clickable.
+- `searchValue`, `sortOptions` and `pageSizeOptions` belong at module scope. A new array on every
+  render makes the table rebuild its rows.
+- `emptyState` is for "there is nothing yet", `noResultsState` for "the search matched nothing". The
+  default for the second is already right.
+- Search, sort and paging are uncontrolled. To keep them in the URL, pass `globalFilter` with
+  `onGlobalFilterChange` (and the same pairs for `sort` and `pagination`), for example from
+  `useSearchParam`.
+
+Use `EmptyState` on its own wherever a section has nothing to show. It always says what will
+appear and how to add the first one.
+
+### Opening one item
+
+There are three ways to show the details of one thing. Which one depends on what the thing is:
+
+| Use              | When                                                                                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| A page           | The default. Anything people come back to, share a link to or watch while it changes; anything with sections of its own, a log or a form. |
+| A `Sheet`        | A quick look at a row that has no page of its own: a few facts and at most two actions, read and closed again without leaving the list.   |
+| `InspectorPanel` | The selection inside a canvas (a `FlowGraph`, a map), where the surroundings must stay visible and usable. It does not block the page.    |
+
+A page is a route (`path: ':runId'` below the list's route) with a crumb, a `Page` and a
+`QueryState` with `notFound`, so the link works for someone who was never on the list. The list's
+main link opens it; Back returns to the list where it was scrolled.
+
+A sheet is modal: the list behind it is dimmed and cannot be used. That suits a glance, but not a
+record somebody works in. If you use one:
+
+- Keep the open item in a search param (`useSearchParam('run')`), so the link can be shared, Back
+  closes the sheet and a reload keeps it.
+- Put the content in `SheetBody`, the part that scrolls. The title stays on top and the actions in
+  `SheetFooter` stay at the bottom.
+- Never open a dialog or a second sheet from it. The exception is the `ConfirmDialog` of a
+  destructive action.
+- When the content gets sections with headings, needs more width than `size="lg"`, or shows
+  something that is still running, make it a page.
+
+```tsx
+import { useSearchParam } from '@oakestra/dashboard-sdk';
+import {
+  Button,
+  Fact,
+  FactList,
+  RelativeTime,
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@oakestra/ui';
+
+function WorkerSheet({ workers }: { workers: Worker[] }) {
+  const [openId, setOpenId] = useSearchParam('worker', '');
+  const worker = workers.find((w) => w.id === openId);
+  return (
+    <Sheet open={worker !== undefined} onOpenChange={(open) => !open && setOpenId('')}>
+      <SheetContent size="md">
+        {worker ? (
+          <>
+            <SheetHeader>
+              <SheetTitle>{worker.name}</SheetTitle>
+              <SheetDescription>Worker of pool {worker.pool}.</SheetDescription>
+            </SheetHeader>
+            <SheetBody>
+              <FactList layout="columns">
+                <Fact label="Address">{worker.address}</Fact>
+                <Fact label="Last seen">
+                  <RelativeTime value={worker.seenAt} />
+                </Fact>
+              </FactList>
+            </SheetBody>
+            <SheetFooter>
+              <Button variant="outline">Drain worker</Button>
+            </SheetFooter>
+          </>
+        ) : null}
+      </SheetContent>
+    </Sheet>
+  );
+}
+```
+
+### Filtering by a category
+
+For a handful of exclusive filters ("All", "Running", "Failed") use `FilterChips` in the
+`toolbar` of the list. `null` is "All", and chips can carry a count.
+
+```tsx
+import { FilterChips } from '@oakestra/ui';
+import { useSearchParam } from '@oakestra/dashboard-sdk';
+
+function StateFilter({ counts }: { counts: { running: number; failed: number } }) {
+  const [state, setState] = useSearchParam('state', '');
+  return (
+    <FilterChips
+      label="Filter by state"
+      value={state === '' ? null : state}
+      onValueChange={(next) => setState(next ?? '')}
+      options={[
+        { value: 'running', label: 'Running', count: counts.running },
+        { value: 'failed', label: 'Failed', count: counts.failed },
+      ]}
+    />
+  );
+}
+```
+
+### Search without a list
+
+A page that has no `DataList` but wants a search box (a card of long text, a tree) uses
+`CollectionSearch` with `useSearchText`. The hook keeps the typed text in the box while the value
+lives in the URL, so fast typing is not overwritten by a slow route update.
+
+```tsx
+import { useSearchParam } from '@oakestra/dashboard-sdk';
+import { CollectionSearch, useSearchText } from '@oakestra/ui';
+
+function LogSearch() {
+  const [query, setQuery] = useSearchParam('q', '');
+  const [text, setText] = useSearchText(query, setQuery);
+  return (
+    <CollectionSearch label="logs" placeholder="Search logs" value={text} onChange={setText} />
+  );
+}
+```
+
+## Status
+
+A status is a meaning, not a backend word and not a colour. The tones are:
+
+| Tone          | Meaning                                    | Examples                        |
+| ------------- | ------------------------------------------ | ------------------------------- |
+| `success`     | Healthy, nothing to do.                    | Running, active                 |
+| `warning`     | Works but degraded, or needs attention.    | Partially active, high usage    |
+| `info`        | In progress or waiting on the system.      | Installing, scheduled           |
+| `destructive` | Failed, someone has to act.                | Failed, dead                    |
+| `neutral`     | No judgement: stopped on purpose, unknown. | Disabled, not deployed, unknown |
+
+`StatusBadge` is the label (a glyph plus text), `StatusDot` the bare glyph for dense lists next to
+your own text. Each tone has its own shape, so status never depends on colour alone. Pass
+`pulse` while a state is actively changing, and `stale` for a last-known state without a recent
+report.
+
+Map the backend's states onto tones in one place, with `createToneMap`, and turn them into words
+with `humanizeState`. An unknown state falls back to `neutral` ("Unknown" for a missing one), so a
+new backend state never breaks the page.
+
+```tsx
+import { StatusBadge, createToneMap, humanizeState } from '@oakestra/ui';
+
+const toneOf = createToneMap({
+  RUNNING: 'success',
+  DEGRADED: 'warning',
+  SYNCING: 'info',
+  FAILED: 'destructive',
+});
+
+export function PoolStatus({ state }: { state: string }) {
+  return (
+    <StatusBadge tone={toneOf(state)} pulse={state === 'SYNCING'}>
+      {humanizeState(state)}
+    </StatusBadge>
+  );
+}
+```
+
+`humanizeState('NO_WORKER_CAPACITY')` is "No worker capacity". If a state needs a better word,
+keep a label table next to the tone map instead of showing the constant.
+
+## Facts and numbers
+
+### Key figures
+
+`StatCard` is a tile with a label, a value and an optional hint. Put related tiles in one
+`StatGroup`. Only abnormal values take a colour: `tone="destructive"` or `"warning"` colours the
+value, `neutral` mutes it and the other tones leave it alone. Give a tile `loading` while its query is pending, so the layout is
+already in place.
+
+```tsx
+import { StatCard, StatGroup, formatCount } from '@oakestra/ui';
+
+<StatGroup>
+  <StatCard label="Runs today" value={formatCount(runs.data?.total)} loading={runs.isPending} />
+  <StatCard
+    label="Failed"
+    value={runs.data?.failed ?? '-'}
+    tone={runs.data?.failed ? 'destructive' : 'default'}
+    hint="Last 24 hours"
+    loading={runs.isPending}
+  />
+</StatGroup>;
+```
+
+### Details of one thing
+
+`FactList` with `Fact` is the label and value list. A `Fact` with no value leaves its row out, so
+you do not need to guard optional fields. Choose the layout by where it sits:
+
+| `layout`  | Use it                                                                      |
+| --------- | --------------------------------------------------------------------------- |
+| `rows`    | Default. Label and value side by side, label column as wide as the longest. |
+| `columns` | The same with a fixed label width (`labelWidth`), so stacked lists align.   |
+| `grid`    | Two to four columns, label above value, for a card of many facts.           |
+| `inline`  | One wrapping line of pairs, for a page header's `meta`.                     |
+
+```tsx
+import {
+  Fact,
+  FactList,
+  InlineCode,
+  RelativeTime,
+  SectionCard,
+  formatDuration,
+} from '@oakestra/ui';
+
+<SectionCard title="Details">
+  <FactList layout="columns">
+    <Fact label="Pool">{pool.name}</Fact>
+    <Fact label="ID">
+      <InlineCode>{pool.id}</InlineCode>
+    </Fact>
+    <Fact label="Last sync">
+      <RelativeTime value={pool.syncedAt} />
+    </Fact>
+    <Fact label="Sync took">{formatDuration(pool.syncMs)}</Fact>
+  </FactList>
+</SectionCard>;
+```
+
+### Times, counts and sizes
+
+Never print a raw number or timestamp. The format helpers give every addon the same wording:
+
+- `RelativeTime` renders "5 minutes ago" with the exact time as a tooltip and keeps itself up to date.
+  `fallback` is shown for a missing value (default "-").
+- `formatCount(1234)` is "1.2K", `formatDuration(200000)` is "3 min 20 s", `formatBytes`,
+  `formatMegabytes`, `formatPercent`, `plural(2, 'pool')`, `formatDate`, `formatDateTime` and
+  `formatAge` cover the rest. A missing value comes out as "-".
+- Numbers in tables and tiles use tabular figures (`ex:tabular-nums`) so columns line up.
+
+### Code and identifiers
+
+`InlineCode` is for an id or a command inside a sentence. `CodeBlock` shows a multi-line value
+(a config, a command) with a copy button; `language` is only a label, there is no highlighting.
+
+```tsx
+import { CodeBlock } from '@oakestra/ui';
+
+<CodeBlock title="Install" language="sh" code="oak addon install my-addon" />;
+```
+
+### Charts
+
+Charts live in the subpath `@oakestra/ui/chart`, so pages without a chart do not load the chart
+library. `TimeSeriesChart` draws one series of `{ timestamp: Date, value: number }` points;
+`unit` is `percent`, `bytes`, `number` or a formatting function, and `title` is the accessible
+name. `ChartCard` wraps a chart in a card and keeps one height for loading, empty and loaded, so
+the page does not jump.
+
+```tsx
+import { ChartCard, TimeSeriesChart } from '@oakestra/ui/chart';
+
+<ChartCard
+  title="CPU usage"
+  description="Averaged over all workers."
+  loading={usage.isPending}
+  empty={usage.data?.length === 0}
+  emptyLabel="No samples yet"
+>
+  <TimeSeriesChart title="CPU usage" unit="percent" data={usage.data ?? []} />
+</ChartCard>;
+```
+
+For your own Recharts charts, take colours from the shared palette and never write a colour of
+your own: `seriesColor(index)` is the CSS variable of the n-th series, `assignSeriesColors(keys)`
+gives every key a stable colour, and `useChartColors()` returns concrete colour strings for
+drawing code that cannot use `var()` (canvas), updated when the theme changes.
+
+```tsx
+import { seriesColor } from '@oakestra/ui/chart';
+
+const config = {
+  cpu: { label: 'CPU', color: seriesColor(0) },
+  memory: { label: 'Memory', color: seriesColor(1) },
+};
+```
+
+## Looking like the dashboard
+
+The look is neutral on purpose, so that abnormal things stand out. Follow these rules and your
+pages will fit.
+
+Do:
+
+- Keep a screen in its normal state neutral: neutral text, hairline borders, at most `shadow-xs`.
+- Use `primary` only for interactive elements: the main button, links, a selected tab.
+- Use `warning` and `destructive` only for abnormal states: a failed run, a missing capacity.
+- Pick radius by hierarchy: tags `rounded-sm`, controls and tooltips `rounded-md`, panels and
+  floating surfaces (menus, popovers) `rounded-lg`, dialogs and sheets `rounded-xl`.
+- Pick elevation by layer: a panel on the page has a hairline and `shadow-xs`, a floating surface
+  `shadow-md`, a dialog or sheet `shadow-lg`. The components do this for you.
+- Keep to the type scale: the page title comes from `Page`, a section or card title is
+  `sectionTitleClassName` (16px semibold, what `PageSection` and `SectionCard` render), a group
+  inside a section is `Subsection` (14px medium), body text is 14px and a note under a figure is
+  `captionClassName`. Weight alone does not make a heading.
+- Give anything clickable that you build yourself the shared focus ring (`focusRingClassName`, or
+  `focusRingInsetClassName` inside a container that clips) and, for a row or tile,
+  `rowHoverClassName`.
+- Let things move the way the components do: colours over 150 ms, overlays and expanding parts
+  over 200 ms, easing out. Reduced motion is switched off globally by the shell, so do not add
+  `motion-reduce` classes of your own.
+- Use semantic colour tokens only: `text-muted-foreground`, `bg-card`, `border`, `text-destructive`
+  (with your prefix: `ex:text-muted-foreground`).
+- Use `font-mono` (`ex:font-mono`) for real identifiers and machine values only.
+- Put related stat tiles in a `StatGroup`.
+
+Do not:
+
+- Add gradients, tinted icon boxes or uppercase eyebrow labels.
+- Colour a healthy value green. Healthy is the default and needs no colour.
+- Use arbitrary colours (`ex:text-[#3b82f6]`, `ex:bg-blue-500`) or arbitrary font sizes
+  (`ex:text-[13px]`). Use the theme's tokens and the standard text sizes.
+- Build tables for collections. Use `DataList` with `Item`s or `Card`s.
+- Pick a colour per page for a status. Map the state to a tone once.
+- Import `@oakestra/ui` deeper than its root and the documented subpaths: other imports bypass the
+  shared copy and break component contexts.
+
+Most of this is checked for you. `@oakestra/ui/addon-theme.css` gives your classes no default
+palette, no shadow above `xs` and no text above `2xl`; the build of `oakestraAddon()` and the lint
+preset `@oakestra/eslint-config/addon` warn about palette colours, arbitrary colours and font
+sizes, gradients, heavy shadows and `!important` in classes, and the preset also about literal
+colours in `style`, `<h1>` outside `Page`, `fetch()` and `localStorage`. See
+[styling](packaging.md#styling) and [linting](packaging.md#linting).
+
+## Data
+
+Components get data with TanStack Query. The SDK gives you a few hooks so that the conventions
+cost nothing.
+
+| Hook or helper       | What it does                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| `useAddonClient()`   | A typed client for your addon's own backend (`/addon-assets/<id>/api`). It sends the user's token. |
+| `useAddonMutation()` | `useMutation` with one error toast, cache invalidation and a success toast built in.               |
+| `addonQueryKey()`    | Prefixes a query key with your addon id, so keys never collide.                                    |
+| `usePreference()`    | A personal setting of the signed-in user, applied at once and kept in this browser.                |
+| `useTabParam()`      | The active tab of one page, kept in the URL.                                                       |
+
+`useAddonClient()` has `get`, `post`, `put`, `patch` and `delete`. Give it a `schema` (any
+Standard Schema such as a `zod` schema) and the answer is validated and typed. A failure is
+an `ApiError` with a readable `message`, the backend's `code` and, for a validation answer,
+`fieldErrors`. `ADDON_ID` comes from `virtual:oakestra-addon`, see
+[Packaging](packaging.md).
+
+```tsx
+import { addonQueryKey, useAddonClient, useAddonMutation } from '@oakestra/dashboard-sdk';
+import { Button, ConfirmDialog, Page, QueryState } from '@oakestra/ui';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { ADDON_ID } from 'virtual:oakestra-addon';
+import { z } from 'zod';
+
+const poolsSchema = z.array(z.object({ id: z.string(), name: z.string() }));
+
+export function PoolsPage() {
+  const client = useAddonClient();
+  const [pending, setPending] = useState<string | null>(null);
+
+  const pools = useQuery({
+    queryKey: addonQueryKey(ADDON_ID, 'pools'),
+    queryFn: ({ signal }) => client.get('/pools', { signal, schema: poolsSchema }),
+  });
+
+  const remove = useAddonMutation({
+    mutationFn: (id: string) => client.delete(`/pools/${encodeURIComponent(id)}`),
+    errorMessage: 'Could not delete the pool',
+    success: 'Pool deleted',
+    invalidate: [addonQueryKey(ADDON_ID, 'pools')],
+    // Closes whether it worked or not: a failure is already toasted.
+    onSettled: () => setPending(null),
+  });
+
+  return (
+    <Page title="Pools">
+      <QueryState query={pools} skeleton="list" errorTitle="Could not load the pools">
+        {(data) => (
+          <ul>
+            {data.map((pool) => (
+              <li key={pool.id}>
+                {pool.name}
+                <Button variant="outline" onClick={() => setPending(pool.id)}>
+                  Delete
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </QueryState>
+      <ConfirmDialog
+        open={pending !== null}
+        onOpenChange={(open) => !open && setPending(null)}
+        title="Delete the pool?"
+        description="Its clusters stay, only the grouping is removed."
+        confirmLabel="Delete"
+        destructive
+        pending={remove.isPending}
+        onConfirm={() => pending && remove.mutate(pending)}
+      />
+    </Page>
+  );
+}
+```
+
+Points about the mutation:
+
+- `errorMessage` is required. It is the title of the error toast, and the error's own message
+  becomes the description. Pass `false` when your component shows the error itself, as forms do,
+  so that nothing is toasted twice.
+- `invalidate` lists the narrowest key prefixes that changed. The mutation stays pending until the
+  refetch is done, so a dialog that closes on success closes over fresh data.
+- Never call `notify.error` in `onError` of a mutation that already has an `errorMessage`.
+
+`usePreference(name, fallback)` returns `[value, setValue, reset]`, like `useState`, but the value
+survives reloads and is scoped to the user and your addon. Use it for a view mode, a collapsed
+panel or the last filter. It is not for settings other people or the backend depend on (those are
+saved through a [form](forms.md)), and not for secrets.
+
+```tsx
+import { usePreference } from '@oakestra/dashboard-sdk';
+
+const [layout, setLayout] = usePreference<'list' | 'grid'>('pools.layout', 'list');
+```
+
+`useTabParam(tabs)` keeps the active tab in the `?tab=` search param. The first id is the
+default and leaves the URL clean; an id that no longer exists falls back to it.
+
+```tsx
+import { useTabParam } from '@oakestra/dashboard-sdk';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@oakestra/ui';
+
+const [tab, setTab] = useTabParam(['overview', 'activity']);
+
+<Tabs value={tab} onValueChange={setTab}>
+  <TabsList>
+    <TabsTrigger value="overview">Overview</TabsTrigger>
+    <TabsTrigger value="activity">Activity</TabsTrigger>
+  </TabsList>
+  <TabsContent value="overview">...</TabsContent>
+  <TabsContent value="activity">...</TabsContent>
+</Tabs>;
+```
+
+Next: [Forms and settings](forms.md) for everything the user can edit, [Words](wording.md) for
+what to write on buttons and in messages.

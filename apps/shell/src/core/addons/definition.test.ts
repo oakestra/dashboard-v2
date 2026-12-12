@@ -191,8 +191,7 @@ describe('parseAddonDefinition', () => {
               path: 'admin',
               roles: ['Admin'],
               crumb: 'Admin',
-              fullWidth: true,
-              children: [{ path: 'jobs', crumb: 'Jobs', fullWidth: false, Component: Page }],
+              children: [{ path: 'jobs', crumb: 'Jobs', Component: Page }],
             },
           ],
         },
@@ -202,8 +201,6 @@ describe('parseAddonDefinition', () => {
     expect(parsed.label).toBe('FLOps');
     expect(parsed.routes?.[0]).toMatchObject({ roles: ['Admin'], crumb: 'Admin' });
     expect(parsed.routes?.[0]?.children?.[0]?.crumb).toBe('Jobs');
-    expect(parsed.routes?.[0]?.fullWidth).toBe(true);
-    expect(parsed.routes?.[0]?.children?.[0]?.fullWidth).toBe(false);
   });
 
   it('accepts a component as crumb', () => {
@@ -222,11 +219,6 @@ describe('parseAddonDefinition', () => {
     ['a label that is not a string', { label: 42 }, /label/],
     ['roles that are not a list', { routes: [{ path: 'a', roles: 'Admin' }] }, /roles/],
     ['an empty crumb', { routes: [{ path: 'a', crumb: '' }] }, /crumb/],
-    [
-      'a fullWidth that is not a boolean',
-      { routes: [{ path: 'a', fullWidth: 'yes' }] },
-      /fullWidth/,
-    ],
     [
       'a crumb that is neither text nor a component',
       { routes: [{ path: 'a', crumb: 42 }] },
@@ -330,6 +322,68 @@ describe('parseAddonDefinition', () => {
         ),
       ).toThrow(AddonDefinitionError);
     });
+  });
+
+  describe.each(['application.detail.actions', 'service.detail.actions', 'cluster.detail.actions'])(
+    '%s',
+    (point) => {
+      const parseActions = (actions: unknown[]) =>
+        parseAddonDefinition(
+          { default: { id: 'flops', contributions: { [point]: actions } } },
+          'flops',
+        );
+
+      it('accepts entries with a relative path or a run function', () => {
+        const run = () => undefined;
+        const parsed = parseActions([
+          { id: 'open', label: 'Open', path: 'jobs?state=failed', icon: Page },
+          { id: 'run', label: 'Run', run, destructive: true, roles: ['Admin'], order: 5 },
+        ]);
+        const actions = parsed.contributions?.[point as 'service.detail.actions'];
+        expect(actions?.[0]?.path).toBe('jobs?state=failed');
+        expect(actions?.[1]).toMatchObject({ run, destructive: true, roles: ['Admin'], order: 5 });
+      });
+
+      it.each([
+        ['both', { id: 'a', label: 'A', path: 'x', run: () => undefined }],
+        ['neither', { id: 'a', label: 'A' }],
+      ])('rejects an entry with %s of path and run', (_name, action) => {
+        expect(() => parseActions([action])).toThrow(/either `path` or `run`/);
+      });
+
+      it.each(['/jobs', 'https://example.com', '../users', '%2e%2E/users'])(
+        'rejects the path %s',
+        (path) => {
+          expect(() => parseActions([{ id: 'a', label: 'A', path }])).toThrow(AddonDefinitionError);
+        },
+      );
+
+      it.each([
+        ['no label', { id: 'a', path: '' }],
+        ['an icon that is not a component', { id: 'a', label: 'A', path: '', icon: 'trash' }],
+        [
+          'a destructive flag that is not a boolean',
+          { id: 'a', label: 'A', path: '', destructive: 'yes' },
+        ],
+      ])('rejects an entry with %s', (_name, action) => {
+        expect(() => parseActions([action])).toThrow(AddonDefinitionError);
+      });
+
+      it('rejects duplicate ids', () => {
+        const action = { id: 'a', label: 'A', path: '' };
+        expect(() => parseActions([action, action])).toThrow(/duplicate id/);
+      });
+    },
+  );
+
+  it('keeps a declared settings page and rejects a path that leaves the addon', () => {
+    const settings = { path: 'settings', label: 'FLOps', roles: ['Admin'] };
+    expect(parseAddonDefinition({ id: 'flops', settings }, 'flops').settings).toEqual(settings);
+    for (const path of ['/settings', '../settings', 'a/../../b']) {
+      expect(() => parseAddonDefinition({ id: 'flops', settings: { path } }, 'flops')).toThrow(
+        AddonDefinitionError,
+      );
+    }
   });
 
   it('drops extension points this shell does not know', () => {

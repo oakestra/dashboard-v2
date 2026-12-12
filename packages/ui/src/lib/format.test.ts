@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  formatAge,
+  formatCount,
+  formatDuration,
   initials,
   formatBytes,
   formatLegacyDate,
@@ -136,5 +139,49 @@ describe('formatLegacyDate', () => {
     const date = new Date(2026, 0, 5, 7, 9);
     expect(formatLegacyDate(date)).toBe('05/01/2026 07:09');
     expect(parseLegacyDate(formatLegacyDate(date))).toEqual(date);
+  });
+});
+
+describe('formatCount', () => {
+  it.each([
+    [0, '0'],
+    [999, '999'],
+    [1234, '1.2K'],
+    [3_400_000, '3.4M'],
+    [null, '-'],
+    [Number.NaN, '-'],
+  ])('formats %s as %s', (input, expected) => {
+    expect(formatCount(input)).toBe(expected);
+  });
+});
+
+describe('formatDuration', () => {
+  it.each([
+    [850, '850 ms'],
+    [12_000, '12 s'],
+    [200_000, '3 min 20 s'],
+    [180_000, '3 min'],
+    [2 * 3_600_000 + 5 * 60_000 + 30_000, '2 h 5 min'],
+    [3 * 86_400_000 + 4 * 3_600_000 + 9 * 60_000, '3 d 4 h'],
+    [2 * 3_600_000, '2 h'],
+    [-1, '-'],
+    [null, '-'],
+  ])('formats %s as %s', (input, expected) => {
+    expect(formatDuration(input)).toBe(expected);
+  });
+});
+
+describe('formatAge', () => {
+  const now = new Date('2026-01-10T12:00:00Z');
+  it.each([
+    ['2026-01-10T11:59:40Z', '<1 min'],
+    ['2026-01-10T11:55:00Z', '5 min'],
+    ['2026-01-10T10:00:00Z', '2 h'],
+    ['2026-01-07T12:00:00Z', '3 d'],
+    ['2026-01-11T12:00:00Z', '<1 min'],
+    ['nope', '-'],
+    [null, '-'],
+  ])('formats %s as %s', (input, expected) => {
+    expect(formatAge(input, now)).toBe(expected);
   });
 });

@@ -1,12 +1,14 @@
 import { clustersQuery, useHostLinks, useOakestraApi } from '@oakestra/dashboard-sdk';
 import {
   Button,
-  PageHeader,
+  Page,
+  PageSection,
+  QueryState,
   SectionCard,
-  Skeleton,
+  Stack,
   StatCard,
   StatGroup,
-  QueryErrorAlert,
+  captionClassName,
   formatBytes,
 } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -31,43 +33,23 @@ export function InfrastructurePage() {
   const clusters = useQuery(clustersQuery(api));
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Infrastructure"
-        actions={
-          grafanaUrl ? (
-            <Button variant="outline" asChild>
-              <a href={grafanaUrl} target="_blank" rel="noreferrer">
-                Open Grafana
-                <ExternalLinkIcon />
-              </a>
-            </Button>
-          ) : null
-        }
-      />
-
-      {clusters.isPending ? (
-        <div className="space-y-6" data-testid="infrastructure-loading">
-          <StatGroup>
-            {['Clusters', 'Nodes', 'CPU cores', 'Memory available'].map((label) => (
-              <StatCard key={label} label={label} value="" hint="active" loading />
-            ))}
-          </StatGroup>
-          <ClusterList clusters={[]} isLoading />
-          <Skeleton className="h-72 w-full" />
-        </div>
-      ) : clusters.isError ? (
-        <QueryErrorAlert
-          title="Could not load clusters"
-          error={clusters.error}
-          onRetry={() => void clusters.refetch()}
-        />
-      ) : clusters.data.length === 0 ? (
-        <ClustersEmptyState />
-      ) : (
-        <Loaded clusters={clusters.data} />
-      )}
-    </div>
+    <Page
+      title="Infrastructure"
+      actions={
+        grafanaUrl ? (
+          <Button variant="outline" asChild>
+            <a href={grafanaUrl} target="_blank" rel="noreferrer">
+              Open Grafana
+              <ExternalLinkIcon aria-hidden />
+            </a>
+          </Button>
+        ) : null
+      }
+    >
+      <QueryState query={clusters} errorTitle="Could not load the clusters" skeleton="list">
+        {(list) => (list.length === 0 ? <ClustersEmptyState /> : <Loaded clusters={list} />)}
+      </QueryState>
+    </Page>
   );
 }
 
@@ -76,7 +58,7 @@ function Loaded({ clusters }: { clusters: Parameters<typeof clusterTotals>[0] })
   const showGpu = totals.gpuCores > 0;
   return (
     <>
-      <div className="space-y-1.5">
+      <Stack gap="xs">
         <StatGroup data-testid="summary">
           <StatCard
             label="Clusters"
@@ -95,15 +77,12 @@ function Loaded({ clusters }: { clusters: Parameters<typeof clusterTotals>[0] })
             <StatCard label="GPU cores" value={totals.gpuCores} icon={<GpuIcon />} />
           ) : null}
         </StatGroup>
-        <p className="text-muted-foreground text-xs">Capacity counts active clusters only.</p>
-      </div>
+        <p className={captionClassName}>Capacity counts active clusters only.</p>
+      </Stack>
       <InfrastructureTopology clusters={clusters} />
-      <section aria-labelledby="clusters-heading" className="space-y-3">
-        <h2 id="clusters-heading" className="text-sm font-semibold">
-          Clusters
-        </h2>
+      <PageSection title="Clusters">
         <ClusterList clusters={clusters} />
-      </section>
+      </PageSection>
       <SectionCard
         title="Locations"
         description="Where the clusters sit. Circles show their radius."

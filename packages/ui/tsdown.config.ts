@@ -12,6 +12,7 @@ export default defineConfig({
     'src/map.ts',
     'src/location-map.ts',
     'src/flow.ts',
+    'src/form.ts',
   ],
   format: 'esm',
   platform: 'neutral',
@@ -26,7 +27,9 @@ export default defineConfig({
     // location-map-impl imports the map subpath by its package name, so the host's shared module
     // (and its one MapLibre copy) serves it. Resolved through the package's own exports, tsdown
     // would turn it into a relative `./map.js` and a tarball-built host would load a second map.
-    neverBundle: ['@oakestra/ui/map'],
+    // The form subpath does the same with the root: its contexts (section registry, leave guard)
+    // must be the host's shared copy.
+    neverBundle: ['@oakestra/ui/map', '@oakestra/ui'],
   },
   // Kept at `dist/styles/` so the relative `@source '../components'` in styles.css points at the
   // built components, just as it points at the sources in the monorepo.

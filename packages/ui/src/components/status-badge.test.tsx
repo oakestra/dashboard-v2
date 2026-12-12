@@ -27,6 +27,28 @@ describe('StatusBadge', () => {
     expect(new Set(glyphs).size).toBe(tones.length);
   });
 
+  it('mutes healthy glyphs when quiet but keeps shapes and abnormal colors', () => {
+    const { container } = render(
+      <>
+        <StatusDot tone="success" quiet />
+        <StatusDot tone="success" />
+        <StatusDot tone="destructive" quiet />
+        <StatusDot tone="destructive" />
+      </>,
+    );
+    const glyph = (i: number) =>
+      container.querySelectorAll('[data-slot="status-dot"] > span')[i]?.className;
+    expect(glyph(0)).toContain('bg-muted-foreground');
+    expect(glyph(0)).toContain('rounded-full');
+    expect(glyph(0)).not.toBe(glyph(1));
+    expect(glyph(2)).toBe(glyph(3));
+  });
+
+  it('has a smaller size', () => {
+    const { container } = render(<StatusDot tone="success" size="sm" />);
+    expect(container.querySelector('[data-slot="status-dot"]')).toHaveClass('size-1.5');
+  });
+
   it('replaces the dot with an icon or drops it', () => {
     const { rerender } = render(
       <StatusBadge tone="info" icon={<svg data-testid="spinner" />}>

@@ -1,5 +1,6 @@
 import { Component, useEffect, useMemo, useRef, type ReactNode } from 'react';
 
+import { focusRingClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import {
   Map,
@@ -140,7 +141,7 @@ class MapErrorBoundary extends Component<{ children: ReactNode }, { failed: bool
 
   override render(): ReactNode {
     return this.state.failed ? (
-      <div className="bg-muted text-muted-foreground flex size-full items-center justify-center rounded-md p-4 text-center text-sm">
+      <div className="bg-muted text-muted-foreground flex size-full items-center justify-center rounded-[inherit] p-4 text-center text-sm">
         The map cannot be shown in this browser (WebGL is unavailable).
       </div>
     ) : (
@@ -168,7 +169,7 @@ function LocationMarker({
           renderLink({
             href,
             label,
-            className: cn(dot, 'focus-visible:ring-ring outline-none focus-visible:ring-[3px]'),
+            className: cn(dot, focusRingClassName),
           })
         ) : (
           <span role="img" aria-label={label} className={dot} />

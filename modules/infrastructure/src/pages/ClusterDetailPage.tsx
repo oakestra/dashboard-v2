@@ -1,25 +1,30 @@
 import { TimeSeriesChart } from '@oakestra/ui/chart';
 import { parseClusterLocation, type Cluster } from '@oakestra/api';
-import { Slot, useAddonPath, useOakestraApi } from '@oakestra/dashboard-sdk';
+import { Slot, useAddonPath, useContributedActions, useOakestraApi } from '@oakestra/dashboard-sdk';
 import {
   Alert,
+  AlertDescription,
   AlertTitle,
   Badge,
-  Button,
   Card,
+  CardGrid,
   CardAction,
   CardContent,
   CardHeader,
   CardTitle,
   EmptyState,
-  PageHeader,
+  NotFoundState,
+  Page,
+  QueryState,
   SectionCard,
-  Skeleton,
   SourceTag,
   StatCard,
   StatGroup,
   CopyButton,
-  QueryErrorAlert,
+  Fact,
+  FactList,
+  DropdownMenuItem,
+  RowMenu,
   formatBytes,
   formatMegabytes,
   formatPercent,
@@ -31,13 +36,12 @@ import {
   CpuIcon,
   MemoryStickIcon,
   NetworkIcon,
-  SearchXIcon,
   ThermometerIcon,
   TriangleAlertIcon,
   ZapIcon,
 } from 'lucide-react';
 import { useMemo } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
 import { clusterQuery } from '../queries';
 import { ClusterMap } from '../components/ClusterMap';
@@ -50,50 +54,70 @@ export function ClusterDetailPage() {
   const cluster = useQuery(clusterQuery(api, clusterId));
 
   const addonPath = useAddonPath();
+  const found = cluster.data ?? undefined;
+  const actionTarget = useMemo(() => ({ clusterId }), [clusterId]);
+  const contributedActions = useContributedActions('cluster.detail.actions', actionTarget);
 
-  if (cluster.isPending) {
-    return (
-      <div className="space-y-4" data-testid="cluster-loading">
-        <Skeleton className="h-10 w-64" />
-        <StatGroup>
-          {['CPU usage', 'Memory usage', 'Active nodes'].map((label) => (
-            <StatCard key={label} label={label} value="" hint="of 0" loading />
-          ))}
-        </StatGroup>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Skeleton className="h-72 w-full" />
-          <Skeleton className="h-72 w-full" />
-        </div>
-      </div>
-    );
-  }
-  if (cluster.isError) {
-    return (
-      <QueryErrorAlert
-        title="Could not load the cluster"
-        error={cluster.error}
-        onRetry={() => void cluster.refetch()}
-      />
-    );
-  }
-  if (!cluster.data) {
-    return (
-      <EmptyState
-        icon={<SearchXIcon />}
-        title="Cluster not found"
-        description="This cluster does not exist or is no longer registered."
-        action={
-          <Button variant="outline" asChild>
-            <Link to={addonPath()}>All clusters</Link>
-          </Button>
-        }
-      />
-    );
-  }
   return (
-    <div className="space-y-4">
-      <ClusterDetail cluster={cluster.data} />
-    </div>
+    <Page
+      title={found?.cluster_name}
+      fallbackTitle="Cluster"
+      pending={cluster.isPending}
+      meta={found ? clusterMeta(found) : null}
+      actions={
+        // The page has no actions of its own, so the menu only exists for contributed ones.
+        found && contributedActions.length > 0 ? (
+          <RowMenu label="More actions" size="icon">
+            {contributedActions.map(({ key, label, icon: Icon, destructive, source, select }) => (
+              <DropdownMenuItem
+                key={key}
+                variant={destructive ? 'destructive' : 'default'}
+                onSelect={select}
+              >
+                {Icon ? <Icon /> : null}
+                {label}
+                {source.remote ? (
+                  <SourceTag
+                    className="ml-auto"
+                    name={source.displayName ?? source.id}
+                    version={source.version}
+                  />
+                ) : null}
+              </DropdownMenuItem>
+            ))}
+          </RowMenu>
+        ) : null
+      }
+    >
+      <QueryState query={cluster} errorTitle="Could not load the cluster" skeleton="detail">
+        {(data) =>
+          data ? (
+            <ClusterDetail cluster={data} />
+          ) : (
+            <NotFoundState
+              title="Cluster not found"
+              back={{ href: addonPath(), label: 'All clusters' }}
+            >
+              This cluster does not exist or is no longer registered.
+            </NotFoundState>
+          )
+        }
+      </QueryState>
+    </Page>
+  );
+}
+
+function clusterMeta(cluster: Cluster) {
+  const { state } = clusterPresentation(cluster);
+  return (
+    <>
+      <ClusterStatusBadge cluster={cluster} />
+      <span className={state === 'reporting' ? undefined : 'text-muted-foreground'}>
+        {state === 'never-reported'
+          ? 'Never reported'
+          : `Last seen ${formatRelativeTime(cluster.last_modified_timestamp)}`}
+      </span>
+    </>
   );
 }
 
@@ -125,7 +149,7 @@ function ClusterDetail({ cluster }: { cluster: Cluster }) {
         : `${cores} cores`;
   const coordinates = location ? `${location.latitude}, ${location.longitude}` : null;
   const capabilities = [
-    { title: 'Virtualization', items: cluster.virtualization },
+    { title: 'Runtime', items: cluster.virtualization },
     { title: 'Supported addons', items: cluster.supported_addons },
     { title: 'CSI drivers', items: cluster.csi_drivers },
     { title: 'GPU drivers', items: cluster.gpu_drivers },
@@ -135,28 +159,21 @@ function ClusterDetail({ cluster }: { cluster: Cluster }) {
 
   return (
     <>
-      <PageHeader
-        title={cluster.cluster_name}
-        description={
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <ClusterStatusBadge cluster={cluster} />
-            <span className={reporting ? undefined : 'text-muted-foreground'}>
-              {state === 'never-reported' ? 'Never reported' : `Last seen ${lastReport}`}
-            </span>
-          </span>
-        }
-      />
-
       {reporting ? null : (
         <Alert variant="warning" data-testid="cluster-notice">
           <TriangleAlertIcon aria-hidden />
           <AlertTitle>
             {state === 'never-reported'
-              ? 'This cluster has not reported yet. There are no values to show.'
-              : hasUsage
-                ? `This cluster is not reporting. Last report ${lastReport}; the figures below are last known, not current.`
-                : `This cluster is not reporting. Last report ${lastReport}.`}
+              ? 'This cluster has not reported yet'
+              : 'This cluster is not reporting'}
           </AlertTitle>
+          <AlertDescription>
+            {state === 'never-reported'
+              ? 'There are no values to show.'
+              : hasUsage
+                ? `Last report ${lastReport}. The figures below are last known, not current.`
+                : `Last report ${lastReport}.`}
+          </AlertDescription>
         </Alert>
       )}
 
@@ -219,57 +236,53 @@ function ClusterDetail({ cluster }: { cluster: Cluster }) {
       ) : null}
 
       {showCharts ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <CardGrid>
           <HistoryCard title="CPU usage" data={cpuHistory} />
           <HistoryCard title="Memory usage" data={memoryHistory} color="var(--chart-2)" />
-        </div>
+        </CardGrid>
       ) : null}
 
-      <SectionCard title="Capabilities">
-        {reported.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            No virtualization, addons, CSI or GPU drivers reported.
-          </p>
-        ) : (
-          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
-            {reported.map((group) => (
-              <div key={group.title} className="contents">
-                <dt
-                  className="text-muted-foreground text-sm"
-                  id={`cap-${group.title.replaceAll(' ', '-')}`}
-                >
-                  {group.title}
-                </dt>
-                <dd className="flex flex-wrap gap-1">
-                  {group.items.map((item) => (
-                    <Badge key={item} variant="secondary">
-                      {item}
-                    </Badge>
-                  ))}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </SectionCard>
-
-      {location ? (
-        <SectionCard
-          title="Location"
-          description={
-            <span className="inline-flex items-center gap-1">
-              <span>
-                <span className="font-mono">{coordinates}</span>
-                {location.radius ? `, radius ${location.radius} km` : null}
-              </span>
-              <CopyButton value={coordinates ?? ''} label="Copy coordinates" size="icon-xs" />
-            </span>
-          }
-          flush
-        >
-          <ClusterMap clusters={[cluster]} className="h-56 w-full" ariaLabel="Cluster location" />
+      <CardGrid>
+        <SectionCard title="Capabilities">
+          {reported.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              No runtime, addons, CSI or GPU drivers reported.
+            </p>
+          ) : (
+            <FactList>
+              {reported.map((group) => (
+                <Fact key={group.title} label={group.title}>
+                  <span className="flex flex-wrap gap-1">
+                    {group.items.map((item) => (
+                      <Badge key={item} variant="secondary">
+                        {item}
+                      </Badge>
+                    ))}
+                  </span>
+                </Fact>
+              ))}
+            </FactList>
+          )}
         </SectionCard>
-      ) : null}
+
+        {location ? (
+          <SectionCard
+            title="Location"
+            description={
+              <span className="inline-flex items-center gap-1">
+                <span>
+                  <span className="font-mono">{coordinates}</span>
+                  {location.radius ? `, radius ${location.radius} km` : null}
+                </span>
+                <CopyButton value={coordinates ?? ''} label="Copy coordinates" size="icon-xs" />
+              </span>
+            }
+            flush
+          >
+            <ClusterMap clusters={[cluster]} className="h-56 w-full" ariaLabel="Cluster location" />
+          </SectionCard>
+        ) : null}
+      </CardGrid>
 
       <Slot
         point="cluster.widgets"
@@ -317,7 +330,7 @@ function HistoryCard({
     <SectionCard
       title={title}
       description={describeWindow(data)}
-      action={
+      actions={
         latest ? (
           // The tile above shows the cluster's current figure, the chart its sampled history; the
           // latest sample here keeps the two from visibly disagreeing without explanation.

@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 
-import { ApiError, messageFromErrorBody } from '../errors.ts';
+import { ApiError, INVALID_RESPONSE_CODE, apiErrorFromResponse } from '../errors.ts';
 
 /** Options every read accepts, so TanStack Query can cancel requests it no longer needs. */
 export interface RequestOptions {
@@ -44,12 +44,7 @@ export async function send(call: Call, run: () => Promise<RawResult>): Promise<u
   }
   const { response } = result;
   if (!response.ok) {
-    throw new ApiError(messageFromErrorBody(result.error, response.status), {
-      kind: 'http',
-      status: response.status,
-      ...call,
-      body: result.error,
-    });
+    throw apiErrorFromResponse({ status: response.status, ...call, body: result.error });
   }
   return result.data;
 }
@@ -62,6 +57,7 @@ export function parse<T extends z.ZodType>(schema: T, data: unknown, call: Call)
       status: 200,
       ...call,
       body: data,
+      code: INVALID_RESPONSE_CODE,
       cause: result.error,
     });
   }

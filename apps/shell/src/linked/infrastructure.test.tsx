@@ -244,8 +244,7 @@ describe('infrastructure (linked addon)', () => {
     renderInfrastructure();
     const card = cardOf(await clusterList(), 'edge-munich');
 
-    expect(within(card).getByText('Never reported')).toBeVisible();
-    expect(within(card).getByText('Never seen')).toBeVisible();
+    expect(within(card).getAllByText('Never reported')).toHaveLength(2);
   });
 
   it('labels the summary tile as available memory', async () => {
@@ -332,7 +331,7 @@ describe('infrastructure (linked addon)', () => {
     );
     renderInfrastructure();
 
-    expect(await screen.findByText('Could not load clusters')).toBeVisible();
+    expect(await screen.findByText('Could not load the clusters')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 });

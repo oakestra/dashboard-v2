@@ -4,7 +4,7 @@ import type { Plugin } from 'vite';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sharedDeps, withoutFallback } from './federation';
-import { oakestraAddon } from './vite';
+import { defaultAddonPort, oakestraAddon } from './vite';
 
 vi.mock('@module-federation/vite', () => ({
   federation: vi.fn(() => [{ name: 'module-federation-stub' }]),
@@ -31,6 +31,7 @@ describe('oakestraAddon', () => {
 
     expect(plugins.map((plugin) => plugin.name)).toEqual([
       'oakestra-addon',
+      'oakestra-addon:classes',
       'module-federation-stub',
     ]);
     expect(federation).toHaveBeenCalledWith({
@@ -58,6 +59,12 @@ describe('oakestraAddon', () => {
       build: { target: 'esnext' },
       server: { port: 5175, strictPort: true, origin: 'http://localhost:5175', cors: true },
       preview: { port: 5175, strictPort: true, cors: true },
+      test: {
+        environment: 'jsdom',
+        css: false,
+        setupFiles: ['@oakestra/dashboard-sdk/testing/setup'],
+        server: { deps: { inline: [/@oakestra\/ui/, /@xyflow\/react/] } },
+      },
     });
     expect(callHook(plugin, 'config', {}, {}, { command: 'serve', mode: 'development' })).toEqual(
       expect.objectContaining({
@@ -67,14 +74,19 @@ describe('oakestraAddon', () => {
     );
   });
 
-  it('defaults to port 5174 and lets the own config win', () => {
+  it('lets the own config win', () => {
     const plugin = addonPlugin({ name: 'example', prefix: 'ex' });
     expect(
       callHook(
         plugin,
         'config',
         {},
-        { base: '/x/', build: { target: 'es2024' }, server: { port: 6000, cors: false } },
+        {
+          base: '/x/',
+          build: { target: 'es2024' },
+          server: { port: 6000, cors: false },
+          test: { environment: 'happy-dom', css: true, setupFiles: ['./own-setup.ts'] },
+        },
         { command: 'build', mode: 'production' },
       ),
     ).toEqual({
@@ -82,7 +94,36 @@ describe('oakestraAddon', () => {
       build: { target: 'es2024' },
       server: { port: 6000, strictPort: true, origin: 'http://localhost:6000', cors: false },
       preview: { port: 6000, strictPort: true, cors: true },
+      // No setupFiles: Vite would append ours to the addon's list.
+      test: {
+        environment: 'happy-dom',
+        css: true,
+        server: { deps: { inline: [/@oakestra\/ui/, /@xyflow\/react/] } },
+      },
     });
+  });
+
+  it('derives the port from the name when none is set', () => {
+    const port = defaultAddonPort('insights');
+    const config = callHook(
+      addonPlugin({ name: 'insights', prefix: 'ins' }),
+      'config',
+      {},
+      {},
+      { command: 'serve', mode: 'development' },
+    );
+    expect(config).toMatchObject({ server: { port, origin: `http://localhost:${port}` } });
+  });
+
+  it('spreads derived ports stably over 5200 to 5999', () => {
+    // Pinned: a changed hash would move the override URL of every addon without a port.
+    // tools/create-addon repeats the function and pins the same values.
+    expect(defaultAddonPort('insights')).toBe(5880);
+    expect(defaultAddonPort('example')).toBe(5969);
+    const names = Array.from({ length: 200 }, (_, index) => `addon-${index}`);
+    const ports = names.map(defaultAddonPort);
+    expect(ports.every((port) => port >= 5200 && port <= 5999)).toBe(true);
+    expect(new Set(ports).size).toBeGreaterThan(150);
   });
 
   it('provides the addon name as ADDON_ID', () => {
@@ -175,5 +216,119 @@ describe('the prefix check', () => {
     const warn = vi.fn();
     callHook(plugin, 'transform', { warn }, '.hidden{display:none}', '/repo/src/addon.css');
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('the class checks', () => {
+  const css = String.raw`.ex\:flex{display:flex}.ex\:sm\:grid{display:grid}`;
+
+  function setup(options: { strict?: boolean; command?: 'build' | 'serve' } = {}) {
+    const plugins = oakestraAddon({ name: 'example', prefix: 'ex', strict: options.strict });
+    callHook(
+      plugins[0]!,
+      'configResolved',
+      {},
+      {
+        root: '/repo/addons/x',
+        command: options.command ?? 'build',
+      },
+    );
+    const classes = plugins[1]!;
+    const warn = vi.fn();
+    const context = {
+      warn,
+      error: (message: string) => {
+        throw new Error(message);
+      },
+    };
+    return {
+      warn,
+      transform: (code: string, id: string) => callHook(classes, 'transform', context, code, id),
+      generateBundle: (bundle: Record<string, object> = {}) =>
+        callHook(classes, 'generateBundle', context, {}, bundle),
+    };
+  }
+
+  const bundle = {
+    'assets/src.css': { type: 'asset', fileName: 'assets/src.css', source: css },
+    'assets/index.js': { type: 'chunk', fileName: 'assets/index.js', code: '.ex\\:nope{}' },
+  };
+  const page = 'export const P = () => <div className="ex:flex sm:ex:grid ex:sm:grid ex:flexx" />;';
+
+  it('runs before the JSX transform, so comments and lines are still there', () => {
+    const classes = oakestraAddon({ name: 'example', prefix: 'ex' })[1]!;
+    expect(classes.enforce).toBe('pre');
+    expect(classes.transform).toEqual(expect.objectContaining({ order: 'pre' }));
+  });
+
+  it('warns once at the end of the build, with the unused classes', () => {
+    const { warn, transform, generateBundle } = setup();
+    expect(transform(page, '/repo/addons/x/src/Page.tsx')).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+
+    generateBundle(bundle);
+    expect(warn).toHaveBeenCalledOnce();
+    const message = warn.mock.calls[0]![0] as string;
+    expect(message).toMatch(/^2 style issues in the addon's classes \(warnings for now;/);
+    expect(message).toContain('  src/Page.tsx:1  sm:ex:grid  [misplaced-prefix]\n');
+    expect(message).toContain('Try ex:sm:grid.');
+    expect(message).toContain('  src/Page.tsx:1  ex:flexx  [unused-class]\n');
+  });
+
+  it('fails the build when strict', () => {
+    const { warn, transform, generateBundle } = setup({ strict: true });
+    transform(page, '/repo/addons/x/src/Page.tsx');
+    expect(() => generateBundle(bundle)).toThrow(/^2 style issues in the addon's classes:\n/);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('passes a clean build, also when strict', () => {
+    const { warn, transform, generateBundle } = setup({ strict: true });
+    transform('const a = "ex:flex ex:sm:grid";', '/repo/addons/x/src/a.ts');
+    expect(() => generateBundle(bundle)).not.toThrow();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps the latest result of a file transformed again', () => {
+    const { warn, transform, generateBundle } = setup();
+    transform(page, '/repo/addons/x/src/Page.tsx');
+    transform('const a = "ex:flex";', '/repo/addons/x/src/Page.tsx');
+    generateBundle(bundle);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('scans only the addon own script files', () => {
+    const { warn, transform, generateBundle } = setup();
+    const bad = 'const a = "sm:ex:flex";';
+    transform(bad, '/repo/addons/x/node_modules/lib/index.js');
+    transform(bad, '/repo/addons/x/src/a.ts?raw');
+    transform(bad, '\0virtual:oakestra-addon');
+    transform(bad, '/repo/packages/shared/src/a.ts');
+    transform(bad, '/repo/addons/x/src/addon.css');
+    generateBundle(bundle);
+    expect(warn).not.toHaveBeenCalled();
+
+    for (const file of ['a.ts', 'b.tsx', 'c.js', 'd.jsx', 'e.mts']) {
+      transform(bad, `/repo/addons/x/src/${file}`);
+    }
+    generateBundle(bundle);
+    expect((warn.mock.calls[0]![0] as string).match(/misplaced-prefix/g)).toHaveLength(5);
+  });
+
+  it('warns per file in dev, once per version, and never fails', () => {
+    const { warn, transform } = setup({ command: 'serve', strict: true });
+    const id = '/repo/addons/x/src/Page.tsx';
+    transform(page, id);
+    transform(page, id);
+    expect(warn).toHaveBeenCalledOnce();
+    // Dev cannot rely on the CSS being up to date, so no unused classes there.
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/^1 style issue in the addon's classes \(warnings for now;/),
+    );
+    expect(warn.mock.calls[0]![0]).toContain('src/Page.tsx:1  sm:ex:grid');
+
+    transform('const a = "ex:flex";', id);
+    transform(page, id);
+    expect(warn).toHaveBeenCalledTimes(2);
   });
 });

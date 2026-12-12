@@ -1,26 +1,8 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  Alert,
-  AlertDescription,
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  Input,
-} from '@oakestra/ui';
+import { Button } from '@oakestra/ui';
+import { FormDialog, PasswordField, useSchemaForm } from '@oakestra/ui/form';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { describeError } from '../../../core/api/errors';
 import { useChangePassword } from '../api/mutations';
 
 const schema = z
@@ -44,71 +26,35 @@ const EMPTY: FormValues = { oldPassword: '', newPassword: '', confirm: '' };
 export function ChangePasswordDialog({ username }: { username: string }) {
   const [open, setOpen] = useState(false);
   const change = useChangePassword(username);
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: EMPTY });
-
-  const onOpenChange = (next: boolean) => {
-    setOpen(next);
-    if (!next) {
-      form.reset(EMPTY);
-      change.reset();
-    }
-  };
-
-  const fields = [
-    { name: 'oldPassword', label: 'Current password', autoComplete: 'current-password' },
-    { name: 'newPassword', label: 'New password', autoComplete: 'new-password' },
-    { name: 'confirm', label: 'Repeat the new password', autoComplete: 'new-password' },
-  ] as const;
+  const form = useSchemaForm({
+    schema,
+    defaultValues: EMPTY,
+    onSubmit: ({ oldPassword, newPassword }) => change.mutateAsync({ oldPassword, newPassword }),
+    onSaved: () => setOpen(false),
+  });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant="outline">Change password</Button>
-      </DialogTrigger>
-      <DialogContent>
-        <form
-          onSubmit={(event) =>
-            void form.handleSubmit(({ oldPassword, newPassword }) =>
-              change.mutate({ oldPassword, newPassword }, { onSuccess: () => onOpenChange(false) }),
-            )(event)
-          }
-          noValidate
-          className="grid gap-4"
-        >
-          <DialogHeader>
-            <DialogTitle>Change password</DialogTitle>
-            <DialogDescription>You stay logged in on this device.</DialogDescription>
-          </DialogHeader>
-          <FieldGroup>
-            {change.isError ? (
-              <Alert variant="destructive" data-testid="change-password-error">
-                <AlertDescription>{describeError(change.error)}</AlertDescription>
-              </Alert>
-            ) : null}
-            {fields.map(({ name, label, autoComplete }) => (
-              <Field key={name} data-invalid={!!form.formState.errors[name]}>
-                <FieldLabel htmlFor={name}>{label}</FieldLabel>
-                <Input
-                  id={name}
-                  type="password"
-                  autoComplete={autoComplete}
-                  aria-invalid={!!form.formState.errors[name]}
-                  {...form.register(name)}
-                />
-                <FieldError errors={[form.formState.errors[name]]} />
-              </Field>
-            ))}
-          </FieldGroup>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={change.isPending}>
-              {change.isPending ? 'Saving...' : 'Change password'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        Change password
+      </Button>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        form={form}
+        title="Change password"
+        description="You stay logged in on this device."
+        submitLabel="Change password"
+        errorTitle="Could not change the password"
+      >
+        <PasswordField
+          name="oldPassword"
+          label="Current password"
+          autoComplete="current-password"
+        />
+        <PasswordField name="newPassword" label="New password" autoComplete="new-password" />
+        <PasswordField name="confirm" label="Repeat the new password" autoComplete="new-password" />
+      </FormDialog>
+    </>
   );
 }

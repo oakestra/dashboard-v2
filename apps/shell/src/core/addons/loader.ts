@@ -2,6 +2,8 @@ import type {
   AddonDefinition,
   CommandAction,
   Contributions,
+  DetailActionPointId,
+  ExtensionPoints,
   NavItem,
 } from '@oakestra/dashboard-sdk';
 
@@ -162,7 +164,16 @@ function sameFailure(current: AddonEntry | undefined, next: FailedEntry): boolea
   );
 }
 
-/** Addon nav and command paths are written relative to the addon; the registry stores absolute. */
+const DETAIL_ACTION_POINTS = [
+  'application.detail.actions',
+  'service.detail.actions',
+  'cluster.detail.actions',
+] as const satisfies readonly DetailActionPointId[];
+
+/**
+ * Addon nav, command and detail action paths are written relative to the addon; the registry
+ * stores absolute ones.
+ */
 export function resolveAddonContributions(
   definition: AddonDefinition,
   basePath: string,
@@ -170,6 +181,13 @@ export function resolveAddonContributions(
   const contributions = definition.contributions ?? {};
   const navItems = contributions['nav.items'];
   const actions = contributions['command.actions'];
+  const resolveAction = <A extends { path?: string }>(action: A): A =>
+    action.path === undefined ? action : { ...action, path: joinPath(basePath, action.path) };
+  const detailActions: Contributions = {};
+  for (const point of DETAIL_ACTION_POINTS) {
+    const items = contributions[point] as readonly ExtensionPoints[typeof point][] | undefined;
+    if (items) Object.assign(detailActions, { [point]: items.map(resolveAction) });
+  }
   return {
     ...contributions,
     ...(navItems && {
@@ -184,10 +202,9 @@ export function resolveAddonContributions(
       })),
     }),
     ...(actions && {
-      'command.actions': actions.map((action): CommandAction =>
-        action.path === undefined ? action : { ...action, path: joinPath(basePath, action.path) },
-      ),
+      'command.actions': actions.map((action): CommandAction => resolveAction(action)),
     }),
+    ...detailActions,
   };
 }
 

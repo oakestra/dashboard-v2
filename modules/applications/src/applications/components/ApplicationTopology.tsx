@@ -6,10 +6,20 @@ import {
   useOakestraApi,
   useSearchParam,
 } from '@oakestra/dashboard-sdk';
-import { Button, EmptyState, QueryErrorAlert, Skeleton, StatusDot } from '@oakestra/ui';
+import {
+  Button,
+  captionClassName,
+  cn,
+  EmptyState,
+  focusRingClassName,
+  QueryErrorAlert,
+  Skeleton,
+  Stack,
+  StatusDot,
+} from '@oakestra/ui';
 import { FlowGraph } from '@oakestra/ui/flow';
 import { useQuery } from '@tanstack/react-query';
-import { NetworkIcon } from 'lucide-react';
+import { NetworkIcon, PlusIcon } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
 import { Link } from 'react-router';
 
@@ -36,7 +46,10 @@ function ProblemSummary({
           <button
             type="button"
             onClick={() => onSelect(problem.nodeId)}
-            className="inline-flex items-center gap-2 rounded-sm text-left outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className={cn(
+              'inline-flex items-center gap-2 rounded-sm text-left hover:underline',
+              focusRingClassName,
+            )}
           >
             <StatusDot tone={problem.tone} stale={problem.id === 'silent'} />
             {problem.text}
@@ -90,7 +103,13 @@ export function ApplicationTopology({ application }: { application: Application 
     );
   }
   if (!graph || !services.data || !clusters.data) {
-    return <Skeleton className="h-40 w-full" data-testid="topology-loading" />;
+    // The shape of the graph frame and its caption, so the tab does not jump when it arrives.
+    return (
+      <Stack gap="sm" data-testid="topology-loading">
+        <Skeleton className="h-40 w-full rounded-lg" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+      </Stack>
+    );
   }
   if (services.data.length === 0) {
     return (
@@ -98,9 +117,11 @@ export function ApplicationTopology({ application }: { application: Application 
         icon={<NetworkIcon />}
         title="No services yet"
         description="Add a service to see which clusters run it and what it calls."
-        action={
+        actions={
           <Button asChild>
-            <Link to={addonPath(application._id, 'services', 'new')}>New service</Link>
+            <Link to={addonPath(application._id, 'services', 'new')}>
+              <PlusIcon aria-hidden /> New service
+            </Link>
           </Button>
         }
       />
@@ -110,7 +131,7 @@ export function ApplicationTopology({ application }: { application: Application 
   const { data: clusterList } = clusters;
 
   return (
-    <div className="space-y-2">
+    <Stack gap="sm">
       <ProblemSummary problems={problems} onSelect={setNodeId} />
       <FlowGraph
         ariaLabel={`Topology of ${application.application_name}`}
@@ -137,11 +158,11 @@ export function ApplicationTopology({ application }: { application: Application 
         }
         className="w-full rounded-lg border"
       />
-      <p className="text-xs text-muted-foreground">
+      <p className={captionClassName}>
         Frames are clusters, and a service appears in every cluster that runs it. Arrows show
         declared connectivity: who calls whom. Hatched clusters have stopped reporting. Hover for a
         preview, click for details.
       </p>
-    </div>
+    </Stack>
   );
 }

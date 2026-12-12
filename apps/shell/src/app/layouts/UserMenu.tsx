@@ -69,10 +69,15 @@ export function UserMenu() {
                 </AvatarFallback>
               </Avatar>
               <span className="grid min-w-0 flex-1 text-left leading-tight">
-                <span className="text-sidebar-accent-foreground truncate text-sm font-medium">
+                <span
+                  className="text-sidebar-accent-foreground truncate text-sm font-medium"
+                  title={user.username}
+                >
                   {user.username}
                 </span>
-                <span className="truncate text-xs">{describeRoles(user.roles)}</span>
+                <span className="truncate text-xs" title={describeRoles(user.roles)}>
+                  {describeRoles(user.roles)}
+                </span>
               </span>
               <ChevronsUpDownIcon className="ml-auto size-4" aria-hidden />
             </SidebarMenuButton>
@@ -84,8 +89,15 @@ export function UserMenu() {
             className="w-60"
           >
             <DropdownMenuLabel className="font-normal">
-              <p className="text-sm font-medium">{user.username}</p>
-              <p className="text-muted-foreground truncate text-xs">{describeRoles(user.roles)}</p>
+              <p className="truncate text-sm font-medium" title={user.username}>
+                {user.username}
+              </p>
+              <p
+                className="text-muted-foreground truncate text-xs"
+                title={describeRoles(user.roles)}
+              >
+                {describeRoles(user.roles)}
+              </p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             {profileEnabled ? (
@@ -131,10 +143,11 @@ export function UserMenu() {
                           className={cn(
                             'text-muted-foreground justify-center px-1.5 py-1.5',
                             selected &&
-                              'bg-background text-foreground focus:bg-background focus:text-foreground shadow-sm',
+                              'bg-background text-foreground data-[highlighted]:bg-background data-[highlighted]:text-foreground shadow-xs',
                           )}
                         >
-                          <Icon aria-hidden />
+                          {/* text-current: the item would mute every icon, the selected one too. */}
+                          <Icon aria-hidden className="text-current" />
                         </DropdownMenuItem>
                       </TooltipTrigger>
                       <TooltipContent side="bottom">{label}</TooltipContent>

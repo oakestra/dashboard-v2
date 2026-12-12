@@ -44,6 +44,20 @@ export function resolveAddonApiUrl(base: string, path: string, origin: string): 
   return url;
 }
 
+/**
+ * For clients that build the URL themselves (useAddonClient): the same rule as
+ * `resolveAddonApiUrl`, applied to a finished URL.
+ */
+export function assertBelowAddonApi(base: string, url: URL): void {
+  const root = new URL(`${base}/`, url.origin).pathname;
+  if (url.origin !== globalThis.location.origin || !isBelow(url.pathname, root)) {
+    throw new Error(
+      `The addon client refuses ${url.pathname}: it is outside ${root}. Paths are relative to ` +
+        `${base}; ".." cannot leave it.`,
+    );
+  }
+}
+
 function isBelow(pathname: string, root: string): boolean {
   if (!pathname.startsWith(root)) return false;
   // Byte by byte rather than decodeURIComponent, which throws on escapes that are not UTF-8.

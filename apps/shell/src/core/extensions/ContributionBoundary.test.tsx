@@ -46,11 +46,11 @@ describe('<ContributionBoundary>', () => {
       </ContributionBoundary>,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Reload Widget' }));
+    await user.click(screen.getByRole('button', { name: 'Try again: Widget' }));
     expect(screen.getByTestId('contribution-error')).toBeInTheDocument();
 
     broken = false;
-    await user.click(screen.getByRole('button', { name: 'Reload Widget' }));
+    await user.click(screen.getByRole('button', { name: 'Try again: Widget' }));
     expect(screen.getByText('recovered')).toBeInTheDocument();
     expect(screen.queryByTestId('contribution-error')).not.toBeInTheDocument();
   });
@@ -98,7 +98,7 @@ describe('<ContributionBoundary>', () => {
     expect(await screen.findByTestId('contribution-error')).toHaveTextContent(
       'Page from module "demo" failed to render.',
     );
-    expect(screen.queryByRole('button', { name: 'Reload Page' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again: Page' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Reload page' }));
     expect(reload).toHaveBeenCalledOnce();
   });

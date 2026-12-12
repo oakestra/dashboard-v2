@@ -65,7 +65,7 @@ export function PlacementDiagram({
   const { nodes, edges } = useMemo(() => buildPlacementGraph(service, rows), [service, rows]);
   if (rows.length === 0) return null;
   return (
-    <div className="px-4 pb-3">
+    <div className="px-5 pb-3">
       <FlowGraph
         ariaLabel={`Which clusters could host ${service.microservice_name}`}
         nodes={nodes}
