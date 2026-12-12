@@ -569,8 +569,22 @@ directory outside the repository) keeps such a copy, installed from the packed t
 
 ### Working against unreleased packages
 
-An addon in its own repository can build against the packages of a dashboard checkout, before
-they are published or to try a change to the SDK. In the dashboard repository run:
+Every push to `main` that changes a package publishes a snapshot under the dist-tag `canary`,
+with a version like `0.1.2-canary.42`. To use a merged change before it is released, also in the
+addon's CI, install the snapshots in the addon:
+
+```sh
+pnpm add @oakestra/dashboard-sdk@canary @oakestra/ui@canary
+pnpm add -D @oakestra/eslint-config@canary
+```
+
+That pins the exact snapshot, like `0.1.2-canary.42`; run it again for a newer one. A plain
+range like `^0.1.1` never picks a snapshot, so the addon only gets one when it asks. Move back to
+a release before the addon ships. To publish a dashboard branch that isn't merged yet, run
+"Release npm packages" by hand with "snapshot" checked.
+
+For changes that only exist in your checkout, pack them locally. In the dashboard repository
+run:
 
 ```sh
 pnpm pack:local            # or: pnpm pack:local --dir <directory>

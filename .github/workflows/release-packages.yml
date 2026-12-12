@@ -5,8 +5,9 @@ name: Release npm packages
 #
 # Releases go through Changesets: pending changesets keep a "chore: version packages" PR open,
 # merging it publishes under "latest", or under the prerelease's tag ("beta" for 0.3.0-beta.1)
-# while Changesets is in pre mode. Snapshots are on demand: run the workflow by hand with
-# "snapshot" checked to publish the chosen branch as 0.1.1-canary.<run> under "canary".
+# while Changesets is in pre mode. Every push to main that doesn't release also publishes a
+# snapshot, 0.1.2-canary.<run> under "canary", so addon CI can try merged changes before they are
+# released. Run the workflow by hand with "snapshot" checked to publish another branch that way.
 # Versions don't follow the image's v* tags, addons are checked against the SDK and ui versions.
 
 on:
@@ -45,6 +46,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && !inputs.snapshot
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      released: ${{ steps.publish.outputs.released }}
     permissions:
       # Push the version PR branch and the release tags.
       contents: write
@@ -83,13 +86,20 @@ jobs:
       # With no changesets pending, package.json holds the versions to release. Those already
       # published are skipped, so this is a no-op on most pushes.
       - name: Publish releases
+        id: publish
         if: steps.changesets.outputs.has-changesets == 'false'
         run: |
           node tools/package-checks/src/publish.ts
           git push origin --tags
 
+  # A push to main gets a canary unless the release job just published that commit. The release
+  # job is skipped for a manual snapshot, hence always().
   snapshot:
-    if: inputs.snapshot
+    needs: release
+    if: >-
+      always() && (inputs.snapshot ||
+      (github.event_name == 'push' && needs.release.result == 'success' &&
+      needs.release.outputs.released != 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

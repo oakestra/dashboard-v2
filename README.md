@@ -247,8 +247,9 @@ public packages:
 - Prereleases use Changesets pre mode (`pnpm changeset pre enter beta`, see
   [`.changeset/README.md`](.changeset/README.md)) and publish under that dist-tag
   (`pnpm add @oakestra/dashboard-sdk@beta`).
-- To publish a snapshot of a branch, run the workflow by hand with "snapshot" checked. It gets a
-  version like `0.1.1-canary.42` under the dist-tag `canary`.
+- Every push to `main` that changes a package and doesn't release publishes a snapshot with a
+  version like `0.1.2-canary.42` under the dist-tag `canary`. To publish another branch that
+  way, run the workflow by hand with "snapshot" checked.
 
 Package versions don't follow the image's `v*` tags. Addons are checked against the SDK and ui
 versions, so those only move when the packages change.

@@ -10,10 +10,11 @@
  *
  * A version already in a registry is skipped there, so a rerun after a partial failure picks up
  * where the last run stopped. Releases also get a local git tag `<name>@<version>`; the
- * workflow pushes them.
+ * workflow pushes them. In CI, `released=true` goes to GITHUB_OUTPUT when a release was
+ * uploaded, so the workflow skips the canary for a commit that just became a release.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -60,6 +61,7 @@ if (snapshotId !== undefined) {
 }
 
 const tarballDir = mkdtempSync(join(tmpdir(), 'oakestra-publish-'));
+let released = false;
 
 // publishedPackageDirs lists every package after the ones it depends on.
 for (const { dir, pkg } of packages) {
@@ -102,12 +104,17 @@ for (const { dir, pkg } of packages) {
       { stdio: 'inherit' },
     );
     console.log(`published ${id} to ${registry} (${distTag})`);
+    if (snapshotId === undefined) released = true;
   }
 
   // Tagged even when every registry already had it, so a rerun after a failed push still tags.
   if (snapshotId === undefined && !hasRemoteTag(id)) {
     execFileSync('git', ['tag', id], { stdio: 'inherit' });
   }
+}
+
+if (released && process.env.GITHUB_OUTPUT) {
+  appendFileSync(process.env.GITHUB_OUTPUT, 'released=true\n');
 }
 
 /**

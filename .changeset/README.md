@@ -11,4 +11,4 @@ For prereleases (say, before an SDK minor or major that affects addons), run
 `pnpm changeset pre enter beta` (or `rc`) and commit `.changeset/pre.json`. Version PRs then
 produce `0.3.0-beta.0`, `-beta.1`, ..., published under the `beta` dist-tag. `pnpm changeset pre
 exit` makes the next version PR the stable release under `latest`. Don't name it `canary`, that
-tag belongs to the on-demand snapshots.
+tag belongs to the snapshots published from `main`.
