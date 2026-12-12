@@ -10,8 +10,8 @@
  *
  * A version already in a registry is skipped there, so a rerun after a partial failure picks up
  * where the last run stopped. Releases also get a local git tag `<name>@<version>`; the
- * workflow pushes them. In CI, `released=true` goes to GITHUB_OUTPUT when a release was
- * uploaded, so the workflow skips the canary for a commit that just became a release.
+ * workflow pushes them. When it uploads a release in CI it writes `released=true` to
+ * GITHUB_OUTPUT, so the workflow doesn't also publish a canary of that commit.
  */
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

@@ -5,9 +5,10 @@ name: Release npm packages
 #
 # Releases go through Changesets: pending changesets keep a "chore: version packages" PR open,
 # merging it publishes under "latest", or under the prerelease's tag ("beta" for 0.3.0-beta.1)
-# while Changesets is in pre mode. Every push to main that doesn't release also publishes a
-# snapshot, 0.1.2-canary.<run> under "canary", so addon CI can try merged changes before they are
-# released. Run the workflow by hand with "snapshot" checked to publish another branch that way.
+# while Changesets is in pre mode. A push to main that touches the packages and doesn't release
+# publishes a snapshot instead, 0.1.2-canary.<run> under "canary", so addon CI can try merged
+# changes before they are released. Run the workflow by hand with "snapshot" checked to do the
+# same for another branch.
 # Versions don't follow the image's v* tags, addons are checked against the SDK and ui versions.
 
 on:
