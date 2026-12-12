@@ -23,7 +23,7 @@ export interface SharedDependencyConfig {
 export const sharedDeps: SharedDependencies;
 
 // @public
-export const UI_VERSION_FALLBACK = "0.1.0";
+export const UI_VERSION_FALLBACK = "0.1.1";
 
 // @public
 export function withoutFallback(shared: SharedDependencies): SharedDependencies;

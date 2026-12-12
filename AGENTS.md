@@ -123,9 +123,10 @@ and provenance. `.github/scripts/npm-auth.sh` logs in to both. Releases go throu
 pending changesets keep a `chore: version packages` PR open, and merging it publishes under
 `latest` and tags `<name>@<version>`. The four packages are a Changesets `fixed` group and
 always share one version. In pre mode (`pnpm changeset pre enter beta`) versions are
-`0.3.0-beta.N`, and `publish.ts` uses the prerelease name (`beta`) as the dist-tag. Snapshots are
-on demand only (workflow_dispatch with `snapshot`, any branch): `<next patch>-canary.<run>` under
-`canary`. `publish.ts` won't publish a non-`latest` version of a package that has nothing on the
+`0.3.0-beta.N`, and `publish.ts` uses the prerelease name (`beta`) as the dist-tag. Every push to
+`main` that changes a package and doesn't release publishes a snapshot, `<next patch>-canary.<run>`
+under `canary`, so addon CI can use merged changes before a release; workflow_dispatch with
+`snapshot` does the same for any branch. `publish.ts` won't publish a non-`latest` version of a package that has nothing on the
 registry yet, because the registry would make it `latest`. Package versions don't follow the
 image's `v*` tags, addons are checked against them. `publish.ts` refuses a package without `license` or
 `repository`. The repo and the four packages are Apache-2.0 (`LICENSE`, copied into each package
