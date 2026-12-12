@@ -227,8 +227,8 @@ mutations, tests, styling, import boundaries).
 
 ## Releasing
 
-`@oakestra/dashboard-sdk`, `@oakestra/ui` and `@oakestra/api` are prepared for npm so that addons
-can live in their own repositories. [`release-packages.yml`](.github/workflows/release-packages.yml)
+`@oakestra/dashboard-sdk`, `@oakestra/ui`, `@oakestra/api` and the lint preset
+`@oakestra/eslint-config` are prepared for npm so that addons can live in their own repositories. [`release-packages.yml`](.github/workflows/release-packages.yml)
 publishes them to GitHub Packages for now, and to npmjs.com as well once we own the `@oakestra`
 scope there. Installing from GitHub Packages needs a GitHub token with `read:packages`, even for
 public packages:
@@ -242,7 +242,7 @@ public packages:
 - Releases use [Changesets](https://github.com/changesets/changesets). Run `pnpm changeset` in a
   PR that changes a package and describe the change. The workflow keeps a
   `chore: version packages` PR open that bumps versions and writes changelogs. Merging it
-  publishes under `latest` and tags `<name>@<version>`. The three packages always share one
+  publishes under `latest` and tags `<name>@<version>`. The four packages always share one
   version.
 - Prereleases use Changesets pre mode (`pnpm changeset pre enter beta`, see
   [`.changeset/README.md`](.changeset/README.md)) and publish under that dist-tag
@@ -255,7 +255,7 @@ Package versions don't follow the image's `v*` tags. Addons are checked against 
 versions, so those only move when the packages change.
 
 Inside this repository every package exports its TypeScript sources, which the shell, Vite and
-Module Federation use directly. `pnpm build` also builds each of the three into `dist/` with
+Module Federation use directly. `pnpm build` also builds the SDK, ui and api into `dist/` with
 [tsdown](https://tsdown.dev) (ES modules and type declarations), and `publishConfig` in its
 `package.json` points `exports` at `dist/` when the package is packed. `pnpm pack` and
 `pnpm publish` rebuild `dist/` first (`prepack`).

@@ -578,6 +578,9 @@ pnpm add @oakestra/dashboard-sdk@canary @oakestra/ui@canary
 pnpm add -D @oakestra/eslint-config@canary
 ```
 
+The version only says which release the snapshot comes after, not what the next release will
+be: with a minor change pending, `0.1.2-canary.42` is followed by `0.2.0`.
+
 That pins the snapshot you got; run it again to pick up a newer one. A range like `^0.1.1` never
 matches a snapshot, so an addon only gets one by asking for it. Go back to a release before the
 addon ships. For a dashboard branch that isn't merged yet, run "Release npm packages" by hand
