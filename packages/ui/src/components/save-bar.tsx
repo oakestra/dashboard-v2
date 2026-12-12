@@ -1,4 +1,4 @@
-import type * as React from 'react';
+import * as React from 'react';
 import { plural } from '../lib/format';
 import { cn } from '../lib/utils';
 import { Alert, AlertDescription, AlertTitle } from './alert';
@@ -51,7 +51,7 @@ interface SaveBarProps extends React.ComponentProps<'div'> {
 
 /**
  * The bar a settings page or long form saves with. It stays at the bottom of the viewport, so the
- * state of the draft and the way to save or drop it are in view however long the form is.
+ * state of the draft and the way to save or drop it are in view however long or short the form is.
  */
 function SaveBar({
   dirtyCount,
@@ -65,8 +65,20 @@ function SaveBar({
   extraActions,
   status,
   className,
+  style,
+  ref: forwardedRef,
   ...props
 }: SaveBarProps) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const offset = useBottomOffset(ref);
+  const setRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      ref.current = node;
+      if (typeof forwardedRef === 'function') forwardedRef(node);
+      else if (forwardedRef) forwardedRef.current = node;
+    },
+    [forwardedRef],
+  );
   const clean = dirtyCount === 0;
   const message = pending
     ? pendingLabel
@@ -77,7 +89,9 @@ function SaveBar({
         : `${plural(dirtyCount, 'unsaved change')}`;
   return (
     <div
+      ref={setRef}
       data-slot="save-bar"
+      style={offset > 0 ? { marginTop: offset, ...style } : style}
       className={cn(
         'sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 py-3 backdrop-blur',
         className,
@@ -115,6 +129,76 @@ function SaveBar({
       </div>
     </div>
   );
+}
+
+function scrollParent(element: HTMLElement): HTMLElement | null {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY === 'auto' || overflowY === 'scroll') return node;
+  }
+  return null;
+}
+
+/**
+ * Sticky never moves the bar below its normal spot, so on a short form it sits right under the
+ * last section, halfway up a tall window. The returned top margin pushes it down to the bottom
+ * of the panel. We measure the parent because sticky shifts the bar's own rect, which only
+ * works while the bar is the parent's last child (true for both form layouts).
+ */
+function useBottomOffset(ref: React.RefObject<HTMLDivElement | null>) {
+  const [offset, setOffset] = React.useState(0);
+  React.useLayoutEffect(() => {
+    const bar = ref.current;
+    const parent = bar?.parentElement;
+    if (!bar || !parent || typeof ResizeObserver === 'undefined') return;
+    // Below md the window scrolls instead of the panel.
+    const scroller = scrollParent(bar);
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      // Hidden tab, or jsdom without layout.
+      if (bar.offsetParent === null || parent.getBoundingClientRect().height === 0) return;
+      const current = parseFloat(bar.style.marginTop) || 0;
+      const viewTop = scroller ? scroller.getBoundingClientRect().top : 0;
+      const viewHeight = scroller ? scroller.clientHeight : window.innerHeight;
+      const style = getComputedStyle(parent);
+      const naturalBottom =
+        parent.getBoundingClientRect().bottom -
+        parseFloat(style.paddingBottom) -
+        parseFloat(style.borderBottomWidth);
+      // Padding below the form, in the shell that's the page gutter.
+      let below = 0;
+      for (
+        let node: HTMLElement | null = parent;
+        node && node !== scroller;
+        node = node.parentElement
+      ) {
+        if (node === parent) continue;
+        const nodeStyle = getComputedStyle(node);
+        below += parseFloat(nodeStyle.paddingBottom) + parseFloat(nodeStyle.borderBottomWidth);
+      }
+      if (scroller) below += parseFloat(getComputedStyle(scroller).paddingBottom);
+      const scrolled = scroller ? 0 : window.scrollY;
+      const target = viewTop + viewHeight - below - scrolled;
+      const next = Math.max(0, Math.floor(current + target - naturalBottom));
+      setOffset((previous) => (Math.abs(previous - next) < 1 ? previous : next));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    const observer = new ResizeObserver(schedule);
+    // Watch the page too: an alert above the form moves it without resizing it.
+    observer.observe(parent.closest('[data-slot=page]') ?? parent);
+    observer.observe(scroller ?? document.documentElement);
+    window.addEventListener('resize', schedule);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [ref]);
+  return offset;
 }
 
 function messageOf(error: unknown): string {
