@@ -228,16 +228,25 @@ mutations, tests, styling, import boundaries).
 ## Releasing
 
 `@oakestra/dashboard-sdk`, `@oakestra/ui`, `@oakestra/api` and the lint preset
-`@oakestra/eslint-config` are prepared for npm so that addons can live in their own repositories. [`release-packages.yml`](.github/workflows/release-packages.yml)
-publishes them to GitHub Packages for now, and to npmjs.com as well once we own the `@oakestra`
-scope there. Installing from GitHub Packages needs a GitHub token with `read:packages`, even for
-public packages:
+`@oakestra/eslint-config` are prepared for npm so that addons can live in their own
+repositories. [`release-packages.yml`](.github/workflows/release-packages.yml) publishes them to
+GitHub Packages for now, and to npmjs.com as well once we own the `@oakestra` scope there.
+Installing from GitHub Packages needs a GitHub token with `read:packages`, even for public
+packages:
 
 ```ini
 # .npmrc
 @oakestra:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
 ```
+
+Every published version goes under one of three dist-tags:
+
+| Dist-tag         | What it is             | How it's published                                                                      | Example           |
+| ---------------- | ---------------------- | --------------------------------------------------------------------------------------- | ----------------- |
+| `latest`         | A release              | Merging the `chore: version packages` PR outside pre mode                               | `0.2.0`           |
+| `beta` (or `rc`) | A prerelease           | Merging the version PR while Changesets is in pre mode                                  | `0.3.0-beta.1`    |
+| `canary`         | A snapshot of a commit | A push to `main` that changes a package and doesn't release, or a manual "snapshot" run | `0.2.1-canary.57` |
 
 - Releases use [Changesets](https://github.com/changesets/changesets). Run `pnpm changeset` in a
   PR that changes a package and describe the change. The workflow keeps a
