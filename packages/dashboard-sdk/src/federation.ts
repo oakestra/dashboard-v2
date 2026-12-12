@@ -32,7 +32,7 @@ function caretRange(version: string): string {
  * Version of `@oakestra/ui` used when it cannot be resolved. A unit test keeps it equal to
  * packages/ui/package.json, so it only matters for setups where resolution fails.
  */
-export const UI_VERSION_FALLBACK = '0.1.0';
+export const UI_VERSION_FALLBACK = '0.1.1';
 
 /**
  * Version of the `@oakestra/ui` that `fromDir` builds against.
