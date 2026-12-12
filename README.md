@@ -244,13 +244,13 @@ Every published version goes under one of three dist-tags:
 
 | Dist-tag         | What it is             | How it's published                                                                      | Example           |
 | ---------------- | ---------------------- | --------------------------------------------------------------------------------------- | ----------------- |
-| `latest`         | A release              | Merging the `chore: version packages` PR outside pre mode                               | `0.2.0`           |
-| `beta` (or `rc`) | A prerelease           | Merging the version PR while Changesets is in pre mode                                  | `0.3.0-beta.1`    |
+| `latest`         | A release              | Merging a PR that ran `pnpm version-packages`, outside pre mode                         | `0.2.0`           |
+| `beta` (or `rc`) | A prerelease           | The same while Changesets is in pre mode                                                | `0.3.0-beta.1`    |
 | `canary`         | A snapshot of a commit | A push to `main` that changes a package and doesn't release, or a manual "snapshot" run | `0.2.1-canary.57` |
 
 - Releases use [Changesets](https://github.com/changesets/changesets). Run `pnpm changeset` in a
-  PR that changes a package and describe the change. The workflow keeps a
-  `chore: version packages` PR open that bumps versions and writes changelogs. Merging it
+  PR that changes a package and describe the change. To release, open a PR that runs
+  `pnpm version-packages`, which bumps the versions and writes the changelogs. Merging it
   publishes under `latest` and tags `<name>@<version>`. The four packages always share one
   version.
 - Prereleases use Changesets pre mode (`pnpm changeset pre enter beta`, see

@@ -24,7 +24,7 @@
     "pack:check": "node tools/package-checks/src/pack-check.ts",
     "pack:local": "node tools/package-checks/src/pack-local.ts",
     "changeset": "changeset",
-    "version-packages": "changeset version"
+    "version-packages": "changeset version && node tools/package-checks/src/sync-versions.ts"
   },
   "devDependencies": {
     "@changesets/cli": "^3.1.0",

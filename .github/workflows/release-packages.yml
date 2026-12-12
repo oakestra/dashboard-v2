@@ -3,12 +3,12 @@ name: Release npm packages
 # Publishes @oakestra/api, @oakestra/dashboard-sdk, @oakestra/ui and @oakestra/eslint-config to
 # GitHub Packages, and to npmjs.com as well once the repo variable PUBLISH_TO_NPMJS is "true".
 #
-# Releases go through Changesets: pending changesets keep a "chore: version packages" PR open,
-# merging it publishes under "latest", or under the prerelease's tag ("beta" for 0.3.0-beta.1)
-# while Changesets is in pre mode. A push to main that touches the packages and doesn't release
-# publishes a snapshot instead, 0.1.2-canary.<run> under "canary", so addon CI can try merged
-# changes before they are released. Run the workflow by hand with "snapshot" checked to do the
-# same for another branch.
+# A release is a PR that ran `pnpm version-packages`, which turns the pending changesets into new
+# versions and changelogs. Merging it publishes under "latest", or under the prerelease's tag
+# ("beta" for 0.3.0-beta.1) while Changesets is in pre mode. A push to main that touches the
+# packages and doesn't release publishes a snapshot instead, 0.1.2-canary.<run> under "canary",
+# so addon CI can try merged changes before they are released. Run the workflow by hand with
+# "snapshot" checked to do the same for another branch.
 # Versions don't follow the image's v* tags, addons are checked against the SDK and ui versions.
 
 on:
@@ -43,16 +43,15 @@ env:
 
 jobs:
   release:
-    # Changesets on another branch would open a version PR against that branch.
+    # Only main releases; other branches get snapshots by hand.
     if: github.ref == 'refs/heads/main' && !inputs.snapshot
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
       released: ${{ steps.publish.outputs.released }}
     permissions:
-      # Push the version PR branch and the release tags.
+      # Push the release tags.
       contents: write
-      pull-requests: write
       packages: write
       # npmjs trusted publishing and provenance.
       id-token: write
@@ -76,19 +75,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      - name: Open or update the version PR
-        id: changesets
-        uses: changesets/action@v2
-        with:
-          version-script: pnpm version-packages
-          commit-message: 'chore: version packages'
-          pr-title: 'chore: version packages'
-
-      # With no changesets pending, package.json holds the versions to release. Those already
-      # published are skipped, so this is a no-op on most pushes.
+      # package.json holds the versions to release. Those already published are skipped, so this
+      # is a no-op on every push but the one that merges a version bump.
       - name: Publish releases
         id: publish
-        if: steps.changesets.outputs.has-changesets == 'false'
         run: |
           node tools/package-checks/src/publish.ts
           git push origin --tags

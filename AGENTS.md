@@ -119,8 +119,10 @@ for a `-` version) unless one exists.
 `release-packages.yml` publishes `@oakestra/dashboard-sdk`, `@oakestra/ui`, `@oakestra/api` and
 `@oakestra/eslint-config` to GitHub Packages (`npm.pkg.github.com`). Someone else holds the `@oakestra` scope on npmjs.com; once
 we own it, the repo variable `PUBLISH_TO_NPMJS=true` publishes there too, with trusted publishing
-and provenance. `.github/scripts/npm-auth.sh` logs in to both. Releases go through Changesets:
-pending changesets keep a `chore: version packages` PR open, and merging it publishes under
+and provenance. `.github/scripts/npm-auth.sh` logs in to both. Releases go through Changesets,
+without a bot PR: a release is a normal PR that runs `pnpm version-packages` (`changeset version`
+plus `tools/package-checks/src/sync-versions.ts`, which copies the new versions into
+`SDK_VERSION`, `UI_VERSION_FALLBACK` and their API report lines), and merging it publishes under
 `latest` and tags `<name>@<version>`. The four packages are a Changesets `fixed` group and
 always share one version. In pre mode (`pnpm changeset pre enter beta`) versions are
 `0.3.0-beta.N`, and `publish.ts` uses the prerelease name (`beta`) as the dist-tag. Every push to
