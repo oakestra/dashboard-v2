@@ -340,6 +340,10 @@ interface Notify {
 
 // @public (undocumented)
 interface NotifyOptions {
+    action?: {
+        label: string;
+        onClick: () => void;
+    };
     // (undocumented)
     description?: string;
     id?: string;

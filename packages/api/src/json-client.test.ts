@@ -211,7 +211,7 @@ describe('createJsonClient errors', () => {
     expect(error).toMatchObject({ message: 'Job not found', fieldErrors: undefined });
   });
 
-  it.each([502, 503, 504])('says the backend is not reachable for %i', async (status) => {
+  it.each([502, 503])('says the backend is not reachable for %i', async (status) => {
     const { client } = setup(() => new Response('<html>Bad Gateway</html>', { status }));
     const error = await failure(client.get('/a'));
     expect(error).toMatchObject({

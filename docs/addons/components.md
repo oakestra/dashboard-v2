@@ -226,7 +226,7 @@ Layout parts, from `@oakestra/ui`:
 Bound parts, from `@oakestra/ui/form`:
 
 - `useSchemaForm`: React Hook Form set up the dashboard's way: validation by schema, saved values
-  as the starting point, server errors on their fields.
+  as the starting point, a question before saving where one is needed, server errors on their fields.
 - `Form`: the form element of a `useSchemaForm` form.
 - `SettingsForm`: a settings page body with its sections, outline, failure alert and save bar.
 - `FormDialog`: a create or edit form in a dialog.
@@ -241,7 +241,8 @@ Bound parts, from `@oakestra/ui/form`:
 - `SliderField`: a number in a range, or with `steps` one of a fixed list of values.
 - `PresetField`: a number with a few usual values as segments and "Custom" for any other.
 - `ListField`: a list of strings with one input each.
-- `SecretField`, `PasswordField`: secrets and the user's own password.
+- `SecretField`, `PasswordField`: secrets and the user's own password. `secretChangeSchema` is the
+  schema of a `SecretField` with `stored`.
 - `countDirty`, `countErrors`, `focusFirstInvalid`: the helpers behind the save bar, for a form
   you assemble from the parts.
 
@@ -277,7 +278,7 @@ See [Errors](wording.md#errors) and [Buttons](wording.md#buttons) for the words.
   for a confirmation with a layout of its own.
 - `Popover`, `PopoverTrigger`, `PopoverContent`, `PopoverAnchor`: a small floating panel.
 - `Tooltip`, `TooltipTrigger`, `TooltipContent`, `TooltipProvider`: a short hint on hover and
-  focus. The dashboard already provides `TooltipProvider`.
+  focus. It needs no `TooltipProvider`, the dashboard has one and in tests `Tooltip` brings its own.
 - `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`,
   `DropdownMenuCheckboxItem`, `DropdownMenuRadioGroup`, `DropdownMenuRadioItem`,
   `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuShortcut`, `DropdownMenuGroup`,
@@ -363,6 +364,6 @@ page.
   `useSidebar`: the sidebar. Your navigation entries come from `nav.items`, not from these.
 - `Toaster`: draws the toasts. The dashboard has one, a second would show every toast twice.
 - `PageChromeProvider`: gives the components the host's router, tab title and "leave without saving"
-  prompt. You need it only in a custom test setup or Storybook.
+  prompt. In tests `renderInHost` and `renderAddon` provide it.
 - `setMapWorkerUrl`, `setMapStyles`, `DEFAULT_MAP_STYLES`: map configuration, set once by the
   dashboard at startup.

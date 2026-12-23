@@ -24,16 +24,16 @@ shell is the **host**.
 The example addon in [`addons/example`](../addons/example) adds something to every place where
 addons can contribute (an **extension point**):
 
-| Extension point           | Where it shows up                                                                                                        |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `nav.items`               | "Example" entry in the sidebar, under Addons, with the sub-items "Overview", "Settings" (Admins only) and "About"        |
-| routes                    | Its own pages at `/addons/example`, `/addons/example/about`, `/addons/example/settings` and `/addons/example/details/42` |
-| `home.widgets`            | "Example addon" and "Crash test" cards on the Overview page                                                              |
-| `application.detail.tabs` | "Example" tab on an application's detail page                                                                            |
-| `service.detail.tabs`     | "Example" tab on a service's detail page                                                                                 |
-| `cluster.widgets`         | "Example" card on a cluster's detail page                                                                                |
-| `command.actions`         | "Say hello from the example addon" in the palette (Ctrl or Cmd K)                                                        |
-| `command.sources`         | "Example items" group in the palette: type `sample` to find Alpha, Beta and Gamma                                        |
+| Extension point           | Where it shows up                                                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nav.items`               | "Example" entry in the sidebar, under Addons, with the sub-items "Overview", "Settings" (Admins only), "About" and "Full height"                        |
+| routes                    | Its own pages at `/addons/example`, `/addons/example/about`, `/addons/example/settings`, `/addons/example/full-height` and `/addons/example/details/42` |
+| `home.widgets`            | "Example addon" and "Crash test" cards on the Overview page                                                                                             |
+| `application.detail.tabs` | "Example" tab on an application's detail page                                                                                                           |
+| `service.detail.tabs`     | "Example" tab on a service's detail page                                                                                                                |
+| `cluster.widgets`         | "Example" card on a cluster's detail page                                                                                                               |
+| `command.actions`         | "Say hello from the example addon" in the palette (Ctrl or Cmd K)                                                                                       |
+| `command.sources`         | "Example items" group in the palette: type `sample` to find Alpha, Beta and Gamma                                                                       |
 
 ## 1. Run the Docker stack
 

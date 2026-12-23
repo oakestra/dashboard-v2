@@ -115,7 +115,7 @@ export const hostOnlyPaths = [
     name: '@oakestra/ui',
     importNames: ['PageChromeProvider', 'PageChrome'],
     message:
-      'The dashboard provides the page chrome. Set the title with <Page title>, guard edits with UnsavedChangesGuard or a form of @oakestra/ui/form.',
+      'The dashboard provides the page chrome. Set the title with <Page title>, guard edits with UnsavedChangesGuard or a form of @oakestra/ui/form. In tests renderInHost() and renderAddon() provide it.',
   },
   {
     name: '@oakestra/ui',

@@ -278,6 +278,14 @@ describe('<AppLayout>', () => {
     expect(await page('Notes')).toHaveAttribute('data-page-width', 'readable');
   });
 
+  it('lets the column shrink to the panel around a fill page', async () => {
+    renderApp({ modules, route: '/infra' });
+    // Classes only, the e2e suite measures the layout.
+    expect(await screen.findByTestId('page-content')).toHaveClass(
+      'md:has-data-[page-fill]:min-h-0',
+    );
+  });
+
   describe('nested nav items', () => {
     it('expands the parent on one of its pages and marks only the sub-item as current', async () => {
       renderApp({ modules: nestedModules, route: '/tools/logs', user: { username: 'alice' } });

@@ -2,6 +2,7 @@ import {
   Alert,
   AlertDescription,
   Button,
+  ConfirmDialog,
   Dialog,
   DialogBody,
   DialogContent,
@@ -18,12 +19,19 @@ import {
   type DialogSize,
   type SaveBarProps,
 } from '@oakestra/ui';
-import { createContext, useContext, useEffect, useId, useMemo, useRef } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type * as React from 'react';
 import { FormProvider, useFormState, type FieldValues } from 'react-hook-form';
 
 import { useLastWhileOpen } from '../lib/use-last-while-open';
-import { countDirty, countErrors, focusFirstInvalid, type SchemaForm } from './schema-form';
+import {
+  connectConfirm,
+  countDirty,
+  countErrors,
+  focusFirstInvalid,
+  type ConfirmContent,
+  type SchemaForm,
+} from './schema-form';
 
 /** How a bound field lays itself out when it is not told. */
 type FieldLayout = 'row' | 'stack';
@@ -61,7 +69,7 @@ interface FormProps extends Omit<React.ComponentProps<'form'>, 'onSubmit'> {
 /**
  * The form element for a `useSchemaForm` form. After a failed submit it opens the sections with an
  * invalid field and moves focus to the first one. It is inert while a save runs, because an edit
- * made then would look saved without having been sent.
+ * made then would look saved without having been sent. It also renders the `confirm` dialog.
  */
 function Form({
   form,
@@ -87,16 +95,33 @@ function Form({
     return () => cancelAnimationFrame(frame);
   }, [submitCount, errorCount]);
 
-  // An inert form loses the focus. Give it back, unless a failure has already moved it.
+  const [question, setQuestion] = useState<{
+    content: ConfirmContent;
+    answer: (confirmed: boolean) => void;
+  } | null>(null);
+  const { control } = form as SchemaForm;
+  useEffect(
+    () => connectConfirm(control, (content, answer) => setQuestion({ content, answer })),
+    [control],
+  );
+  const answer = (confirmed: boolean) => {
+    setQuestion(null);
+    question?.answer(confirmed);
+  };
+
+  // An inert form loses the focus. Give it back, unless a failure has already moved it. A question
+  // in between keeps it for the save that may follow.
   const focusedAtSubmit = useRef<Element | null>(null);
+  const asking = question !== null;
   useEffect(() => {
-    if (isSubmitting) return;
+    if (isSubmitting || asking) return;
     const element = focusedAtSubmit.current;
     focusedAtSubmit.current = null;
-    if (element instanceof HTMLElement && document.activeElement === document.body) {
+    // The closing question cannot focus the inert form and falls back to an element around it.
+    if (element instanceof HTMLElement && document.activeElement?.contains(element)) {
       element.focus({ preventScroll: true });
     }
-  }, [isSubmitting]);
+  }, [isSubmitting, asking]);
 
   const ui = useMemo<FormUi>(
     () => ({ form: form as SchemaForm, formId, layout, readOnly, root }),
@@ -131,6 +156,15 @@ function Form({
         >
           {children}
         </form>
+        <ConfirmDialog
+          open={asking}
+          onOpenChange={(open) => !open && answer(false)}
+          title={question?.content.title}
+          description={question?.content.description}
+          confirmLabel={question?.content.confirmLabel}
+          destructive={question?.content.destructive}
+          onConfirm={() => answer(true)}
+        />
         <UnsavedChangesGuard when={guard && !readOnly && isDirty && !isSubmitting} />
       </FormUiContext.Provider>
     </FormProvider>
@@ -142,7 +176,12 @@ interface FormServerAlertProps {
   title: React.ReactNode;
 }
 
-/** The save failure that belongs to no field. Takes focus when it appears. */
+const MAX_PROBLEMS = 5;
+
+/**
+ * The save failure that belongs to no field, with the server's field errors that no control shows.
+ * Takes focus when it appears.
+ */
 function FormServerAlert({ title }: FormServerAlertProps) {
   const { form } = useFormUi();
   const alert = useRef<HTMLDivElement>(null);
@@ -153,7 +192,25 @@ function FormServerAlert({ title }: FormServerAlertProps) {
     alert.current?.focus({ preventScroll: true });
   }, [error]);
   if (error === undefined) return null;
-  return <FormAlert ref={alert} title={title} error={error} />;
+  // `services.0.image` reads `services[0].image`, as in the message of an `ApiError`.
+  const problems = form.serverProblems.map(({ path, message }) =>
+    path ? `${path.replace(/\.(\d+)(?=\.|$)/g, '[$1]')}: ${message}` : (message ?? ''),
+  );
+  if (problems.length === 0) return <FormAlert ref={alert} title={title} error={error} />;
+  const message = error instanceof Error ? error.message : '';
+  const more = problems.length - MAX_PROBLEMS;
+  return (
+    <FormAlert ref={alert} title={title}>
+      {/* `ApiError` puts the field errors into its message when the body has none of its own. */}
+      {message && !problems.some((problem) => message.includes(problem)) ? <p>{message}</p> : null}
+      <ul className="list-disc space-y-1 pl-4 break-words">
+        {problems.slice(0, MAX_PROBLEMS).map((problem) => (
+          <li key={problem}>{problem}</li>
+        ))}
+        {more > 0 ? <li>and {more} more</li> : null}
+      </ul>
+    </FormAlert>
+  );
 }
 
 interface FormSaveBarProps extends Omit<

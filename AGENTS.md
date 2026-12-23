@@ -335,7 +335,8 @@ features/<name>/
   shows the double toast in `notify.calls`. Addons and packages that do not write the hook by hand
   use the SDK's `useAddonMutation({ mutationFn, errorMessage, success, invalidate, sensitive })`,
   which passes the addon client as the second argument of `mutationFn`, sets the meta
-  (`errorMessage: false` is `silent`), awaits the invalidations and toasts success; `sensitive: true`
+  (`errorMessage: false` is `silent`), awaits the invalidations and toasts `success` (a text, or
+  `{ message, description, action }`); `sensitive: true`
   for anything that sends or returns a password or token. In `onSuccess`, `await queryClient.invalidateQueries(...)` with
   the narrowest key that covers what changed, and `notify.success(...)`. After a delete, use
   `invalidateAfterDelete` (SDK): the deleted entity's queries
@@ -356,7 +357,9 @@ features/<name>/
   asks. Exceptions are only an immediate switch on one record, a personal preference
   (`usePreference`) and an action button; never mix two save models on one page. `onSubmit` returns
   the save's promise; `ApiError.fieldErrors` of a rejected save land on the fields (`mapServerField`
-  renames paths), anything else in the form alert. Reuse `@oakestra/api` schemas where they exist
+  renames paths), those no control shows are listed in the form alert, like any other failure. A save
+  that needs a question first asks through `confirm`, never from `onSubmit`: when that returns, the
+  form counts as saved. Reuse `@oakestra/api` schemas where they exist
   (`slaV2Schema`). The leave guard is the shell's single `useBlocker` (`ShellPageChrome`); never add
   another. The service (SLA) form is on it too. A create page replaces its history entry after saving,
   Cancel goes to the page the form belongs to, with `replace` (never `navigate(-1)`: after a login on
@@ -423,10 +426,11 @@ also goes into `hostOnlyPaths` (`packages/eslint-config/restrictions.js`).
   below).
 - `@oakestra/ui/command`: the cmdk-based `Command*` components.
 - `@oakestra/ui/form`: the React Hook Form layer, kept out of the root so addons without forms
-  load no form library (`react-hook-form` and `@hookform/resolvers` are optional peers of
-  `@oakestra/ui`; an addon that uses it lists both and `zod` itself, see "Module Federation
+  load no form library (`react-hook-form`, `@hookform/resolvers` and `zod` are optional peers of
+  `@oakestra/ui`; an addon that uses it lists all three itself, see "Module Federation
   rules"). `useSchemaForm` (schema via Standard Schema, `values` or `defaultValues`, `onSubmit`
-  returning the save's promise, `onSaved`, `mapServerField`), `Form`, `SettingsForm` (sections,
+  returning the save's promise, `confirm` (`Form` renders its dialog), `onSaved`, `mapServerField`),
+  `Form`, `SettingsForm` (sections,
   outline, failure alert, save bar; `readOnly`), `FormDialog`, `FormSaveBar`, `FormServerAlert`
   and the bound fields (`TextField`, `TextareaField`, `NumberField`, `SelectField`,
   `SwitchField`, `CheckboxField`, `ChoiceField`, `SegmentedField`, `SliderField` (a range, or with
@@ -435,7 +439,9 @@ also goes into `hostOnlyPaths` (`packages/eslint-config/restrictions.js`).
   `null`, and an empty Custom is `NaN` so the schema rejects it), `ComboboxField`, `SecretField`,
   `PasswordField`, `ListField`, `CheckboxGroupField`; `layout` `row` in settings, `stack` in dialogs; `resetTo`, `hideLabel`: the label is read out but not shown, for a field in a repeated row whose
   neighbours name it). The form is inert while it saves; afterwards the baseline is what was sent, or
-  the refetched values if they arrived first. Closed sections open through one DOM event
+  the refetched values if they arrived first. A
+  `SecretField` with `stored` (`false` included) holds a `SecretChange` (`secretChangeSchema`) and
+  registers its name with the form, so that a save puts it back to `keep`. Closed sections open through one DOM event
   (`components/form-section-reveal.ts`), shared by `Form`, the outline and `focusFirstInvalid`.
   `ListField` holds plain strings; a repeating group of objects is a
   `useFieldArray` with bound fields inside `Form` (`modules/applications/src/sla/components/rows.tsx`
@@ -497,7 +503,10 @@ defaultSort })` keeps search, filters, sort and page in search params and return
   (`title`, `description`, `meta`, `actions`, `tabs`), the one vertical rhythm and the width:
   `full` (the default, the whole panel), `readable` (48rem, long prose only) and `form` (42rem, a
   single create or edit form), both left-aligned so the left edge never moves; `fill` makes the
-  last child take the remaining viewport height. `title={undefined}` with `loading` shows a
+  last child take the remaining viewport height, for which `#page-content` drops its automatic
+  min-height (`data-page-fill`). A min-height class on that child wins (the `:where()` in `page.tsx`)
+  and the panel then scrolls. jsdom has no layout: the e2e test on `/addons/example/full-height`
+  covers it. `title={undefined}` with `loading` shows a
   placeholder, `fallbackTitle` names a title that is markup or missing. `Page` also names the
   browser tab (`useDocumentTitle`). The shell's `AppLayout` therefore sets no width: its
   `#page-content` column spans the panel, and a `Page` with `readable` or `form` narrows itself.
@@ -871,7 +880,8 @@ modules/<name>/
   when `ui.sdk` in `marketplace-definition.json` belongs to another breaking version than the SDK.
   The plugin also fills the Vitest defaults (`test.environment: 'jsdom'`, `test.css: false`,
   `test.testTimeout: 30000`, `test.setupFiles: ['@oakestra/dashboard-sdk/testing/setup']` when the
-  addon lists none; the addon's own values win), so an addon has no `vitest.config.ts`: Vitest reads
+  addon lists none; the addon's own values win; `test.server.deps.inline` has `@oakestra/ui` and the
+  SDK and `resolve.dedupe` has `@oakestra/ui`, so that the installed test host finds the addon's copy), so an addon has no `vitest.config.ts`: Vitest reads
   `vite.config.ts` (Module Federation switches itself off under Vitest). Its dev and
   preview port defaults to `defaultAddonPort(name)` (FNV-1a hash into 5200 to 5999, `strictPort`);
   `tools/create-addon/src/options.ts` keeps a tested copy, because tools may not import the SDK.
@@ -897,7 +907,9 @@ modules/<name>/
   tests can tell: its `QueryClient` is built from `createQueryCaches` (`./host`, the same toast
   policy as the shell: mutations toast once unless `meta.silent`, queries only when a refetch fails
   over shown data, never a session error) and reports to `notify`, so a component that also
-  toasts in `onError` shows two entries in `notify.calls`. The addon is `test-addon` unless a test
+  toasts in `onError` shows two entries in `notify.calls`. `TestPageChrome` gives `@oakestra/ui` a
+  router link (the same as `RouterLink` in `ShellPageChrome.tsx`) and records the leave guard in
+  `leaveGuard.active` without blocking. The addon is `test-addon` unless a test
   names it. A contribution that crashes fails the test; `onCrash: 'isolate'` isolates it like the
   shell and records it in `crashes`. `backend` takes a `createFakeBackend`
   (routes `'GET /pools'`, `:params`, `calls`, `use()` overrides, an unmatched request is a 404 plus
@@ -948,8 +960,8 @@ solid `ring-ring`, and `--control` is the border or track that alone identifies 
 colours. Motion:
 colours 150 ms, overlays and expanding parts 200 ms ease-out (a sheet opens in 300 ms). Reduced
 motion is one global rule in `styles.css` (spinners exempt), so components carry no
-`motion-reduce` classes. Tooltips wait 300 ms (`TooltipProvider` in `app/providers.tsx` and the
-one inside `SidebarProvider`).
+`motion-reduce` classes. Tooltips wait 300 ms, the default of `TooltipProvider`; a
+`Tooltip` without one above it brings its own.
 
 Page conventions (wording in `docs/addons/wording.md`): the create action
 sits in the `Page` header and repeats with the same label and icon in the empty state; destructive
@@ -1078,7 +1090,11 @@ monorepo config and the `modules/*` blocks all share, so they cannot drift:
   the shell's `src/app` (and the tests in `src/linked`) import them.
 - `features/*` use `core`, the shared `src/components` and `src/lib`, the packages and their own files; another feature only via its
   `index.ts`. `core` never imports features.
-- `packages/ui` never imports the SDK, and the SDK never imports the shell or `ui` sources. The
+- `packages/ui` never imports the SDK, and the SDK never imports the shell or `ui` sources. Its
+  one import of `@oakestra/ui` is the optional `await import()` in `test-page-chrome.tsx` (part of
+  `./testing`); the root and `./host` must not reach it. Never list it under `dependencies` or
+  `peerDependencies` of the SDK: the federation plugin follows those and would load every
+  `@oakestra/ui` entry, Recharts included, before the first page (`host-imports.test.ts`). The
   SDK may use `@oakestra/api`, at runtime too (`createJsonClient` behind `useAddonClient`,
   `isApiError`, `describeError`; addons get that copy because `@oakestra/api` is in `sharedDeps`);
   `@oakestra/api` imports nothing internal. `@oakestra/ui/form` and the other subpaths import the
@@ -1117,7 +1133,9 @@ monorepo config and the `modules/*` blocks all share, so they cannot drift:
   from the runtime `config.json` and the `/addon-assets` remotes, which nginx cannot know.
   `/addon-assets/<name>/api/` hides the backend's own `Content-Disposition` first, because `add_header`
   appends and two different values make Chromium fail the response; the `$addon_api_disposition` map
-  keeps a backend's `attachment; filename=...`, and `dev-proxy.ts` follows the same rule.
+  keeps a backend's `attachment; filename=...`, and `dev-proxy.ts` follows the same rule. Its
+  `proxy_read_timeout` of 360s is longer than the one in addon containers (300 to 330s), so that their
+  proxy gives up first.
 
   | env                      | default                     | meaning                                  |
   | ------------------------ | --------------------------- | ---------------------------------------- |

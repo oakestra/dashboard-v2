@@ -226,6 +226,9 @@ export function oakestraAddon(options: OakestraAddonOptions): Plugin[] {
         // Relative asset URLs in production, where the addon is served below
         // /addon-assets/<name>/; absolute ones from the dev server.
         base: userConfig.base ?? (command === 'build' ? './' : '/'),
+        // The SDK's test host imports @oakestra/ui without declaring it, so it has to be looked up
+        // from the addon (see test-page-chrome.tsx).
+        resolve: { dedupe: ['@oakestra/ui'] },
         // The federation runtime uses top-level await.
         build: { target: build.target ?? 'esnext' },
         server: {
@@ -264,8 +267,12 @@ export function oakestraAddon(options: OakestraAddonOptions): Plugin[] {
           testTimeout: test.testTimeout ?? TEST_TIMEOUT_MS,
           ...(test.setupFiles === undefined ? { setupFiles: [TEST_SETUP] } : {}),
           // Installed from the registry, these are externalized and loaded by Node, which cannot
-          // import the stylesheets their heavy components pull in (React Flow, MapLibre).
-          server: { deps: { inline: [/@oakestra\/ui/, /@xyflow\/react/] } },
+          // import the stylesheets their heavy components pull in (React Flow, MapLibre). The SDK
+          // is here because its test host imports @oakestra/ui: loaded by Node it would get a
+          // second copy, whose contexts the addon's components do not read.
+          server: {
+            deps: { inline: [/@oakestra\/ui/, /@oakestra\/dashboard-sdk/, /@xyflow\/react/] },
+          },
         },
       };
     },

@@ -132,6 +132,9 @@ export function AppLayout() {
               // The gutters are variables so page parts can reach the panel edge or stick below the
               // header (`--oak-gutter-x`, `--oak-header-height`) without repeating numbers.
               'isolate flex w-full min-w-0 flex-1 flex-col px-(--oak-gutter-x) py-(--oak-gutter-y) outline-none',
+              // A flex item is at least as tall as its content, so a `fill` page would never have to
+              // scroll inside. Other pages need that height, it is what the panel scrolls.
+              'md:has-data-[page-fill]:min-h-0',
             )}
           >
             <AddonIssuesNotice />

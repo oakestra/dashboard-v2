@@ -9,6 +9,7 @@ import { useRef } from 'react';
 
 import { useAddonClient, type AddonClient } from './addon-client';
 import { useNotify } from './hooks';
+import type { NotifyOptions } from './types';
 
 /** What the shell's error policy reads from a query's `meta`. */
 export interface OakestraQueryMeta extends Record<string, unknown> {
@@ -52,8 +53,16 @@ export interface AddonMutationOptions<TData, TVariables, TContext> extends Omit<
    * failed" and none is toasted twice by a second `notify.error` in `onError`.
    */
   errorMessage: string | false;
-  /** Toast after success: a text, or a function of the result. Leave it out for none. */
-  success?: string | ((data: TData, variables: TVariables) => string);
+  /**
+   * Toast after success: a text, or a function of the result that returns a text or the parts of
+   * the toast. Leave it out for none.
+   */
+  success?:
+    | string
+    | ((
+        data: TData,
+        variables: TVariables,
+      ) => string | ({ message: string } & Pick<NotifyOptions, 'description' | 'action'>));
   /**
    * Query keys to invalidate after success, each the narrowest prefix covering what changed.
    * The mutation stays pending until those refetches are done, so a dialog that closes on
@@ -115,8 +124,13 @@ export function useAddonMutation<TData = unknown, TVariables = void, TContext = 
       if (keys?.length) {
         await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
       }
-      if (success)
-        notify.success(typeof success === 'function' ? success(data, variables) : success);
+      const toast = typeof success === 'function' ? success(data, variables) : success;
+      if (typeof toast === 'object') {
+        const { message, ...parts } = toast;
+        notify.success(message, parts);
+      } else if (toast) {
+        notify.success(toast);
+      }
       await onSuccess?.(data, variables, ...more);
     },
     onSettled: async (...args) => {

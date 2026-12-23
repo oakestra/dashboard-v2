@@ -103,7 +103,13 @@ describe('messageFromErrorBody with a service', () => {
       '<html>Gateway Timeout</html>',
       504,
       { serviceLabel: 'x backend' },
-      'The x backend is not reachable (504). It may not be deployed or is currently down.',
+      'The x backend took too long to answer. The request may still be running.',
+    ],
+    [
+      undefined,
+      504,
+      {},
+      'The Oakestra backend took too long to answer. The request may still be running.',
     ],
     [undefined, 500, { serviceLabel: 'x backend' }, 'The x backend ran into an error.'],
     [undefined, 401, { service: 'x' }, 'The x backend did not accept your credentials.'],
@@ -241,6 +247,57 @@ describe('the nested error envelope of addon backends', () => {
       error: { message: 'no', details: [{ path: 'nodes.0.name', message: 'Taken.' }] },
     };
     expect(fieldErrorsFromBody(body)).toEqual({ 'nodes.0.name': ['Taken.'] });
+  });
+
+  const problems = [
+    { path: 'nodes.0.name', message: 'Taken.' },
+    { field: 'url', msg: 'Not a URL.' },
+    { loc: ['body', 'size'], msg: 'Too big.' },
+    { path: ['ports', 1], message: 'In use.' },
+    { message: 'No quota left.' },
+    { path: 'ignored' },
+    null,
+  ];
+  const read = {
+    'nodes.0.name': ['Taken.'],
+    url: ['Not a URL.'],
+    size: ['Too big.'],
+    'ports.1': ['In use.'],
+    '': ['No quota left.'],
+  };
+
+  it.each([
+    ['details of the envelope', { error: { message: 'no', details: problems } }],
+    [
+      'a key of the details, next to other facts',
+      { error: { details: { problems, hint: 'Look.' } } },
+    ],
+    ['details without an envelope', { message: 'no', details: { problems, traceId: 'a1' } }],
+    ['errors', { errors: problems }],
+    ['a key of errors', { errors: { problems } }],
+    ['fieldErrors', { fieldErrors: problems }],
+    ['errors inside the envelope', { error: { errors: problems } }],
+  ])('reads a list of problems in %s', (_where, body) => {
+    expect(fieldErrorsFromBody(body)).toEqual(read);
+  });
+
+  it('gives problems without a field to the field the list is under', () => {
+    const body = { errors: { name: [{ message: 'Taken.', code: 'unique' }] } };
+    expect(fieldErrorsFromBody(body)).toEqual({ name: ['Taken.'] });
+  });
+
+  it('never takes the keys of a listed record for fields', () => {
+    const body = { error: { details: { nodes: [{ id: 'n-1', state: 'down' }] } } };
+    expect(fieldErrorsFromBody(body)).toBeUndefined();
+  });
+
+  it('takes no map outside the envelope for field errors', () => {
+    expect(fieldErrorsFromBody({ message: 'no', details: { traceId: 'a1' } })).toBeUndefined();
+  });
+
+  it('words a body that has only a list of problems', () => {
+    const errors = { problems: [{ path: 'name', message: 'Taken.' }] };
+    expect(messageFromErrorBody({ errors }, 422)).toBe('name: Taken.');
   });
 
   it('prefers field errors next to the envelope', () => {

@@ -63,10 +63,12 @@ import { buildAddonPath } from './hooks';
 import { hasAnyRole } from './permissions';
 import { createMemoryPreferenceStore, type PreferenceStore } from './preferences';
 import type { SlotProps, SlotSource } from './slot';
+import { createLeaveGuard, TestPageChrome, type LeaveGuardRecorder } from './test-page-chrome';
 import type { CurrentUser, Notify, NotifyOptions, OakestraApi } from './types';
 import { SDK_VERSION } from './version';
 
 export { checkAddon } from './check-addon';
+export type { LeaveGuardRecorder } from './test-page-chrome';
 // For the `preferences` option: a store that starts with values, and the key a value is kept under.
 export { createMemoryPreferenceStore, preferenceKey, type PreferenceStore } from './preferences';
 
@@ -269,6 +271,8 @@ export interface TestHost {
   readonly sources: Readonly<Record<string, RegisteredContributions<TestSource>>>;
   readonly onCrash: 'throw' | 'isolate';
   readonly crashes: TestCrash[];
+  /** Whether leaving the page would ask about unsaved changes. */
+  readonly leaveGuard: LeaveGuardRecorder;
 }
 
 function registerSource(
@@ -324,6 +328,7 @@ export function createTestHost(options: TestHostOptions = {}): TestHost {
       : {},
     onCrash: options.onCrash ?? 'throw',
     crashes: [],
+    leaveGuard: createLeaveGuard(),
   };
 }
 
@@ -545,7 +550,9 @@ export function TestHostProvider({ testHost, queryClient, children }: TestHostPr
           <SlotRendererContext.Provider value={slotRenderer}>
             <ContributionHostContext.Provider value={contributionHost}>
               <TestChildrenContext.Provider value={children}>
-                <RouterProvider router={router} />
+                <TestPageChrome leaveGuard={testHost.leaveGuard}>
+                  <RouterProvider router={router} />
+                </TestPageChrome>
               </TestChildrenContext.Provider>
             </ContributionHostContext.Provider>
           </SlotRendererContext.Provider>
@@ -614,6 +621,11 @@ export type RenderInHostResult = RenderResult &
     queryClient: QueryClient;
     /** What crashed with `onCrash: 'isolate'`, oldest first. */
     crashes: readonly TestCrash[];
+    /**
+     * `active` while a form on the page has unsaved changes (or an `UnsavedChangesGuard` is on),
+     * when the dashboard would ask before leaving. The test host does not ask: links still work.
+     */
+    leaveGuard: { readonly active: boolean };
   };
 
 /**
@@ -650,6 +662,7 @@ function renderInTestHost(
     api: testHost.api,
     notify: testHost.notify,
     crashes: testHost.crashes,
+    leaveGuard: testHost.leaveGuard,
   };
 }
 

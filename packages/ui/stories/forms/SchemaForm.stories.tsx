@@ -24,6 +24,7 @@ import {
   SwitchField,
   TextField,
   TextareaField,
+  secretChangeSchema,
   useSchemaForm,
 } from '../../src/form';
 
@@ -37,7 +38,7 @@ const settingsSchema = z.object({
   cluster: z.string(),
   owner: z.string(),
   auth: z.enum(['app', 'token']),
-  token: z.object({ action: z.enum(['keep', 'replace', 'clear']), value: z.string().optional() }),
+  token: secretChangeSchema,
   image: z.string().min(1, 'An image is required.'),
   platforms: z.array(z.string()).min(1, 'Pick at least one platform.'),
   args: z.array(z.string()),
@@ -63,14 +64,28 @@ const savedSettings: z.infer<typeof settingsSchema> = {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function SettingsPage({ readOnly = false, fail = false }: { readOnly?: boolean; fail?: boolean }) {
+interface SettingsPageProps {
+  readOnly?: boolean;
+  /** The save is refused with this error. */
+  error?: Error;
+}
+
+function SettingsPage({ readOnly = false, error }: SettingsPageProps) {
   const [saved, setSaved] = useState(savedSettings);
   const form = useSchemaForm({
     schema: settingsSchema,
     values: saved,
+    confirm: (values) =>
+      values.triage === 'apply' && saved.triage !== 'apply'
+        ? {
+            title: 'Let the runner set labels?',
+            description: 'It then changes issues without asking, starting with the next poll.',
+            confirmLabel: 'Allow labels',
+          }
+        : null,
     onSubmit: async (values) => {
       await wait(600);
-      if (fail) throw new Error('The backend did not answer (504).');
+      if (error) throw error;
       setSaved(values);
     },
   });
@@ -196,14 +211,28 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * `useSchemaForm` + `SettingsForm` + bound fields: the whole settings page of an addon. Clear
- * "Image" and save to see a closed section stay reachable, or set jobs to 0.
+ * "Image" and save to see a closed section stay reachable, or set jobs to 0. Setting "Triage new
+ * issues" to Apply asks before it saves.
  */
 export const Default: Story = {};
 
 export const ReadOnly: Story = { args: { readOnly: true } };
 
 /** A failure that belongs to no field is shown above the sections; the draft stays. */
-export const SaveFails: Story = { args: { fail: true } };
+export const SaveFails: Story = { args: { error: new Error('The backend did not answer (504).') } };
+
+/** Field errors of the server that match no field are listed in the alert, the others sit on theirs. */
+export const SaveRefused: Story = {
+  args: {
+    error: Object.assign(new Error('The settings are not valid.'), {
+      fieldErrors: {
+        jobs: ['The cluster has room for one job.'],
+        'quota.memory': ['Exceeds the quota of the organization.'],
+        region: ['Is required for this cluster.'],
+      },
+    }),
+  },
+};
 
 const poolSchema = z.object({
   name: z.string().min(1, 'Give the pool a name.'),

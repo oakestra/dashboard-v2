@@ -8,9 +8,12 @@ export {
   countErrors,
   focusFirstInvalid,
   useSchemaForm,
+  type ConfirmContent,
+  type FieldProblem,
   type SchemaForm,
   type SchemaFormOptions,
 } from './form/schema-form';
+export { secretChangeSchema } from './form/secret-change';
 export {
   Form,
   FormDialog,

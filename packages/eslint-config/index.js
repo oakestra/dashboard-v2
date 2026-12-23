@@ -127,6 +127,14 @@ const policies = [
   // The SDK is the public contract and the UI library is below it; neither may reach upwards.
   // The SDK types its API facade with @oakestra/api, which itself depends on nothing internal.
   allow('sdk', 'sdk', 'api'),
+  // Only the test host may use the components, when they are installed: the root and ./host are loaded by
+  // the shell and by addons that may not have them.
+  {
+    from: {
+      element: { type: 'sdk', fileInternalPath: 'src/test-page-chrome{,.test}.tsx' },
+    },
+    allow: { to: { element: { type: 'ui' } } },
+  },
   allow('ui', 'ui'),
   allow('api', 'api'),
   allow('mocks', 'mocks', 'api'),

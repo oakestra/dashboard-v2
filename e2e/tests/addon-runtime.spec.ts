@@ -183,6 +183,36 @@ test.describe('addon runtime', () => {
     await expect(page.getByTestId('example-settings')).toBeVisible();
   });
 
+  test('a fill page scrolls inside itself, and the panel only when the window is too short', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/addons/example/full-height');
+    const frame = page.getByTestId('example-fill');
+    const list = frame.getByRole('region', { name: 'Lines' });
+    const panel = page.getByRole('main');
+    const hiddenHeight = (element: HTMLElement) => element.scrollHeight - element.clientHeight;
+
+    await expect(frame).toBeInViewport({ ratio: 1 });
+    expect(await list.evaluate(hiddenHeight)).toBeGreaterThan(1000);
+    expect(await panel.evaluate(hiddenHeight)).toBe(0);
+    await list.hover();
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+    await page.setViewportSize({ width: 1280, height: 320 });
+    // The min-height the page gives the frame (ex:min-h-64).
+    await expect(frame).toHaveCSS('height', '256px');
+    expect(await panel.evaluate(hiddenHeight)).toBeGreaterThan(0);
+    await panel.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await expect(frame.getByText('200 lines')).toBeInViewport({ ratio: 1 });
+
+    // On a phone the window scrolls instead of the panel, the page still fits it.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(frame).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
+  });
+
   test('breadcrumbs show the addon label and the crumbs of its routes', async ({ page }) => {
     await page.goto('/addons/example/about');
     await expect(page.getByTestId('example-about')).toBeVisible();

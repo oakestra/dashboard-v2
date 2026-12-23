@@ -37,7 +37,9 @@ defaults an addon needs, and Vitest reads that file when there is no config of i
 
 Anything you set yourself in `vite.config.ts` under `test` wins over these defaults. If you list
 your own `setupFiles`, add `@oakestra/dashboard-sdk/testing/setup` to the list, or you lose the
-matchers and the cleanup. To change the 10 seconds, call `configure({ asyncUtilTimeout })` of
+matchers and the cleanup. The plugin also has Vitest process `@oakestra/ui` and the SDK
+(`test.server.deps.inline`) and resolve `@oakestra/ui` from the addon (`resolve.dedupe`). A setup
+without `oakestraAddon()` needs both settings, or links and `leaveGuard` do not work in tests. To change the 10 seconds, call `configure({ asyncUtilTimeout })` of
 `@testing-library/react`.
 
 Run the tests with `pnpm --filter @oakestra/addon-<name> test`, or `pnpm test` for the whole
@@ -185,7 +187,9 @@ Three things to notice:
 - `renderInHost(ui, options)` renders `ui` with everything the shell gives an addon: the router,
   a query client, the signed-in user, the addon's identity and the toast recorder. The addon is
   called `test-addon` and lives at `/addons/test-addon`. Do not rely on that name in your code, an addon
-  can be installed under any; `addon: { addonId }` sets another one.
+  can be installed under any; `addon: { addonId }` sets another one. The components of `@oakestra/ui`
+  need no provider around them: `PageLink` and `TabNavLink` go through the test's router, and a
+  `Tooltip` opens as in the dashboard.
 - `createFakeBackend(routes)` is your addon's backend. Each key is an HTTP method and a path
   below the addon's API root, such as `'GET /pools'` or `'DELETE /pools/:id'`, and each value is a
   function that answers. `json(data, init?)` builds a JSON response.
@@ -334,6 +338,33 @@ it('toasts a failed delete exactly once', async () => {
 For a form that shows its own errors, assert the opposite: `expect(notify.calls).toEqual([])`, as
 the settings test of the template does. `notify.clear()` empties the list between steps of one
 test.
+
+A toast with a button carries it in `options.action`. The recorder shows nothing on the screen, so
+run the action itself and check where it leads:
+
+```tsx
+await waitFor(() => expect(notify.calls).toHaveLength(1));
+act(() => notify.calls[0]?.options?.action?.onClick());
+expect(await screen.findByRole('heading', { name: 'Run 7' })).toBeVisible();
+```
+
+## Unsaved changes: `leaveGuard`
+
+The dashboard asks before a user leaves a page with unsaved changes. The test host does not ask, so
+links keep working, but `renderInHost` and `renderAddon` return `leaveGuard`, whose `active` says
+whether the dashboard would:
+
+```tsx
+it('asks before unsaved settings are lost', async () => {
+  const user = userEvent.setup();
+  const { leaveGuard } = renderAddon(addon, { route: 'settings', backend });
+  await user.type(await screen.findByLabelText('Name'), 'edge');
+  expect(leaveGuard.active).toBe(true);
+
+  await user.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(leaveGuard.active).toBe(false);
+});
+```
 
 ## Who is signed in, and where
 
@@ -512,8 +543,8 @@ rendering anything. It is described, with a sample, in the
 [reference](reference.md#testing).
 
 If you must assemble the providers yourself, `createTestHost(options)` returns the context values,
-`TestHostProvider` renders them, and `createTestQueryClient(notify?)` builds a query client with
-retries off. With `notify` it applies the shell's toast rules.
+`TestHostProvider` renders them (with the router, links and `leaveGuard`), and
+`createTestQueryClient(notify?)` builds a query client with retries off. With `notify` it applies the shell's toast rules.
 
 ## Charts, maps and graphs
 

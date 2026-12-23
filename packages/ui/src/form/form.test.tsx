@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { useFieldArray } from 'react-hook-form';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -21,7 +22,8 @@ import {
   TextField,
 } from './fields';
 import { Form, FormDialog, SettingsForm } from './form';
-import { useSchemaForm } from './schema-form';
+import { useSchemaForm, type ConfirmContent } from './schema-form';
+import { secretChangeSchema } from './secret-change';
 
 const schema = z.object({
   name: z.string().min(1, 'Give it a name.'),
@@ -951,5 +953,277 @@ describe('SliderField with steps', () => {
     thumb.focus();
     await user.keyboard('{ArrowRight}');
     expect(thumb).toHaveAttribute('aria-valuetext', '2048 MB');
+  });
+});
+
+describe('confirm', () => {
+  const writesSchema = z.object({ writes: z.boolean(), note: z.string() });
+  type Writes = z.infer<typeof writesSchema>;
+  const off: Writes = { writes: false, note: '' };
+  const question: ConfirmContent = {
+    title: 'Let agents change the deployment?',
+    description: 'They can then deploy and delete.',
+    confirmLabel: 'Allow changes',
+    destructive: true,
+  };
+  const confirm = (values: Writes) => (values.writes ? question : null);
+
+  function WritesForm({ onSubmit }: { onSubmit: (values: Writes) => unknown }) {
+    const form = useSchemaForm({ schema: writesSchema, values: off, onSubmit, confirm });
+    return (
+      <SettingsForm form={form}>
+        <SwitchField name="writes" label="Writes" />
+        <TextField name="note" label="Note" />
+      </SettingsForm>
+    );
+  }
+
+  it('sends nothing and keeps the draft when declined', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<WritesForm onSubmit={onSubmit} />);
+    await user.click(screen.getByRole('switch', { name: 'Writes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const dialog = await screen.findByRole('alertdialog', { name: question.title as string });
+    expect(dialog).toHaveAccessibleDescription(question.description as string);
+    // Nothing is being saved while the question is open.
+    expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole('switch', { name: 'Writes' })).toBeChecked();
+    expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toHaveFocus());
+
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(screen.getByRole('switch', { name: 'Writes' })).not.toBeChecked();
+  });
+
+  it('saves once confirmed, pending as usual, and gives the focus back', async () => {
+    const user = userEvent.setup();
+    let finish = () => {};
+    const onSubmit = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const { container } = render(<WritesForm onSubmit={onSubmit} />);
+    await user.click(screen.getByRole('switch', { name: 'Writes' }));
+    const note = screen.getByLabelText('Note');
+    await user.type(note, 'x{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Allow changes' }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ writes: true, note: 'x' }),
+    );
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(container.querySelector('form')).toHaveAttribute('inert');
+    expect(screen.getByRole('status')).toHaveTextContent('Saving...');
+
+    // The closing question cannot focus the inert form, so a browser focuses the page around it.
+    container.tabIndex = -1;
+    act(() => container.focus());
+    await act(async () => {
+      finish();
+      await Promise.resolve();
+    });
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    expect(note).toHaveFocus();
+  });
+
+  it('does not ask about other changes', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<WritesForm onSubmit={onSubmit} />);
+    await user.type(screen.getByLabelText('Note'), 'x');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ writes: false, note: 'x' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('asks on top of a FormDialog, which stays open when declined', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    function WritesDialog() {
+      const [open, setOpen] = useState(true);
+      const form = useSchemaForm({
+        schema: writesSchema,
+        defaultValues: { writes: true, note: '' },
+        onSubmit,
+        onSaved: () => setOpen(false),
+        confirm,
+      });
+      return (
+        <FormDialog open={open} onOpenChange={setOpen} form={form} title="Edit agent">
+          <SwitchField name="writes" label="Writes" />
+        </FormDialog>
+      );
+    }
+    render(<WritesDialog />);
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    await user.click(save);
+    await screen.findByRole('alertdialog');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Edit agent' })).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.click(save);
+    await user.click(await screen.findByRole('button', { name: 'Allow changes' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+});
+
+describe('stored secrets', () => {
+  const secretsSchema = z.object({
+    name: z.string(),
+    router: z.object({ token: secretChangeSchema }),
+    hooks: z.array(z.object({ url: z.string(), key: secretChangeSchema })),
+  });
+  type Secrets = z.infer<typeof secretsSchema>;
+  const load = (): Secrets => ({
+    name: 'main',
+    router: { token: { action: 'keep' } },
+    hooks: [
+      { url: 'a', key: { action: 'keep' } },
+      { url: 'b', key: { action: 'keep' } },
+    ],
+  });
+
+  function SecretSettings({
+    onSubmit,
+    values,
+    stored = true,
+  }: {
+    onSubmit: (values: Secrets) => unknown;
+    values: Secrets;
+    stored?: boolean;
+  }) {
+    const form = useSchemaForm({ schema: secretsSchema, values, onSubmit });
+    const hooks = useFieldArray({ control: form.control, name: 'hooks' });
+    return (
+      <SettingsForm form={form}>
+        <TextField name="name" label="Name" />
+        <SecretField name="router.token" label="Token" stored={stored} clearable />
+        {hooks.fields.map((hook, index) => (
+          <SecretField
+            key={hook.id}
+            name={`hooks.${index}.key`}
+            label={`Key ${index + 1}`}
+            stored
+            clearable
+          />
+        ))}
+      </SettingsForm>
+    );
+  }
+
+  it.each([
+    ['no refetch', undefined, 'main2'],
+    ['a refetch with equal values', load(), 'main2'],
+    ['a refetch with another value', { ...load(), name: 'edge' }, 'edge2'],
+  ])('sends a change once, with %s', async (_, refetched, name) => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const { rerender } = render(<SecretSettings onSubmit={onSubmit} values={load()} />);
+    if (refetched) {
+      onSubmit.mockImplementation(() =>
+        rerender(<SecretSettings onSubmit={onSubmit} values={refetched} />),
+      );
+    }
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    await user.click(screen.getByRole('button', { name: 'Replace Token' }));
+    await user.type(screen.getByLabelText('Token', { selector: 'input' }), 'new');
+    await user.click(screen.getByRole('button', { name: 'Remove Key 2' }));
+    await user.click(save);
+    await waitFor(() => expect(screen.getByText('No unsaved changes')).toBeInTheDocument());
+    const sent = load();
+    sent.router.token = { action: 'replace', value: 'new' };
+    sent.hooks[1]!.key = { action: 'clear' };
+    expect(onSubmit).toHaveBeenLastCalledWith(sent);
+    expect(screen.getAllByText('Stored')).toHaveLength(3);
+
+    await user.type(screen.getByLabelText('Name'), '2');
+    await user.click(save);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    expect(onSubmit).toHaveBeenLastCalledWith({ ...load(), name });
+  });
+
+  it('needs a value to replace the stored one', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<SecretSettings onSubmit={onSubmit} values={load()} />);
+    await user.click(screen.getByRole('button', { name: 'Replace Token' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Enter a value.')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('counts an emptied input as unchanged while nothing is stored', async () => {
+    const user = userEvent.setup();
+    render(<SecretSettings onSubmit={vi.fn()} values={load()} stored={false} />);
+    const input = screen.getByLabelText('Token', { selector: 'input' });
+    await user.type(input, 'x');
+    expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+    await user.clear(input);
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+  });
+});
+
+describe('server errors without a control', () => {
+  const poolSchema = z.object({ id: z.string(), name: z.string() });
+
+  function Pool({ error }: { error: Error }) {
+    const form = useSchemaForm({
+      schema: poolSchema,
+      values: { id: 'p1', name: 'main' },
+      onSubmit: () => Promise.reject(error),
+    });
+    return (
+      <SettingsForm form={form} errorTitle="Could not save the pool">
+        <TextField name="name" label="Name" />
+      </SettingsForm>
+    );
+  }
+
+  async function alertFor(message: string, fieldErrors: Record<string, string[]>) {
+    const user = userEvent.setup();
+    render(<Pool error={Object.assign(new Error(message), { fieldErrors })} />);
+    await user.type(screen.getByLabelText('Name'), '2');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const title = await screen.findByText('Could not save the pool');
+    return title.closest<HTMLElement>('[data-slot=form-alert]')!;
+  }
+  const items = (alert: HTMLElement) =>
+    within(alert)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+
+  it('lists them below the message, a value that has no control included', async () => {
+    const alert = await alertFor('The pool is not valid.', {
+      name: ['Already taken.'],
+      id: ['Is read-only.'],
+      'limits.cpu': ['Too high.'],
+      '': ['Pick another region.'],
+    });
+    expect(alert).toHaveTextContent('The pool is not valid.');
+    expect(items(alert)).toEqual([
+      'id: Is read-only.',
+      'limits.cpu: Too high.',
+      'Pick another region.',
+    ]);
+    expect(screen.getByText('Already taken.')).toBeInTheDocument();
+  });
+
+  it('stops after five and says how many are left', async () => {
+    const alert = await alertFor(
+      'Not valid.',
+      Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => [`rule${n}`, ['Wrong.']])),
+    );
+    expect(items(alert)).toHaveLength(6);
+    expect(items(alert).at(-2)).toBe('rule5: Wrong.');
+    expect(items(alert).at(-1)).toBe('and 2 more');
+  });
+
+  it('does not repeat a message made of the same errors', async () => {
+    const alert = await alertFor('nodes[0].cpu: Too high.', { 'nodes.0.cpu': ['Too high.'] });
+    expect(alert).toHaveTextContent(/^Could not save the poolnodes\[0\]\.cpu: Too high\.$/);
   });
 });

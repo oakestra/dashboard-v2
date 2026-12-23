@@ -86,6 +86,35 @@ describe('useAddonMutation', () => {
     );
   });
 
+  it('toasts a description and an action made from the result', async () => {
+    const { wrapper, testHost } = setup(() => Promise.resolve(json({ id: 'r-1' })));
+    const open = vi.fn<(id: string) => void>();
+    const { result } = renderHook(
+      () =>
+        useAddonMutation({
+          mutationFn: (_: void, client) => client.post<{ id: string }>('/runs'),
+          errorMessage: 'Could not start the run',
+          success: ({ id }) => ({
+            message: 'Run started',
+            description: 'It takes a minute.',
+            action: { label: 'Open run', onClick: () => open(id) },
+          }),
+        }),
+      { wrapper },
+    );
+    await act(() => result.current.mutateAsync());
+
+    const [call] = testHost.notify.calls;
+    expect(testHost.notify.calls).toHaveLength(1);
+    expect(call).toMatchObject({
+      level: 'success',
+      message: 'Run started',
+      options: { description: 'It takes a minute.', action: { label: 'Open run' } },
+    });
+    call?.options?.action?.onClick();
+    expect(open).toHaveBeenCalledWith('r-1');
+  });
+
   it.each([
     ['success', () => Promise.resolve({ token: 'hunter2' })],
     ['failure', () => Promise.reject(new Error('nope'))],

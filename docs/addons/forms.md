@@ -167,6 +167,35 @@ How it behaves:
 - `NumberField` stores a number, or `null` while its input is empty, so a schema with
   `z.number({ error: 'Enter a number.' })` can say "required".
 
+### Ask before saving
+
+Some changes deserve a question first, such as letting agents change the deployment. Return it from
+`confirm`, or `null` when the change needs none:
+
+```tsx
+const form = useSchemaForm({
+  schema,
+  values: saved,
+  confirm: (values) =>
+    values.writes && !saved.writes
+      ? {
+          title: 'Let agents change the deployment?',
+          description: 'They can then deploy, scale and delete, starting with the next request.',
+          confirmLabel: 'Allow changes',
+        }
+      : null,
+  onSubmit: (values) => save.mutateAsync(values),
+});
+```
+
+`confirm` gets the validated values. `SettingsForm`, `Form` and `FormDialog` render the dialog, also on
+top of a dialog the form is in. Add `destructive: true` when the change deletes or stops something.
+Confirming saves as usual. Declining sends nothing and keeps the edits, so the user can change them
+or press **Discard**.
+
+Do not ask from `onSubmit`. When it returns without an error the form counts as saved, so a declined
+change would show as the saved value although nothing was sent.
+
 ### Which field to use
 
 | Field                | Use it for                                                                        | Value                      |
@@ -481,11 +510,12 @@ The backend may refuse a save. The form handles both kinds of refusal, so you on
   message or messages), each message is shown on its field and the form scrolls to it. The SDK's
   client (`useAddonClient()`) fills `fieldErrors` on its `ApiError` from the backend's validation
   answer, so a rejected `put` already arrives this way. A path to an entry of a list (`args.1`) lands
-  on that entry. If the server names a field differently
-  than the form, `mapServerField` on `useSchemaForm` renames it, or returns `undefined` to drop it.
-- **Any other failure.** An error without field errors, or with a path that matches no field,
-  is shown as an alert above the form, titled by `errorTitle` (say what failed: "Could not save the
-  settings"). It takes focus, and the draft stays.
+  on that entry. If the server names a field differently than the form, `mapServerField` on
+  `useSchemaForm` renames it. It returns `undefined` for a path that no field stands for.
+- **Any other failure.** An error without field errors is shown as an alert above the form, titled by
+  `errorTitle` (say what failed: "Could not save the settings"). Field errors that no field on the
+  page shows are listed there too, as "quota.memory: Exceeds the quota", five at most and then how
+  many are left. The alert takes focus, and the draft stays.
 
 To make that work, the mutation must not toast as well. Give it `errorMessage: false`, as in the
 settings sample above, and call it from `onSubmit` with `mutateAsync` so the error reaches the
@@ -499,6 +529,32 @@ const form = useSchemaForm({
 });
 ```
 
+If the backend says which field is wrong in some other way, a status or a code for example, throw an
+error with `fieldErrors` yourself. Any `Error` with that property works:
+
+```tsx
+import { isApiError } from '@oakestra/dashboard-sdk';
+
+const form = useSchemaForm({
+  schema,
+  defaultValues: { name: '' },
+  onSubmit: async (values) => {
+    try {
+      return await create.mutateAsync(values);
+    } catch (error) {
+      if (isApiError(error) && error.status === 409) {
+        throw Object.assign(new Error('The name is taken.'), {
+          fieldErrors: { name: ['Another pool has this name.'] },
+        });
+      }
+      throw error;
+    }
+  },
+});
+```
+
+Do not guess the field from the text of a message. If the backend is yours, let it send the field.
+
 ## Secrets
 
 Never render a stored secret: the backend should not send it back, and the page should not
@@ -506,25 +562,36 @@ pretend to know it. `SecretField` has two modes.
 
 - **Without `stored`** it is a plain write-only input (masked, with a reveal toggle) for a new
   secret. The form value is a string.
-- **With `stored`** the backend already holds a value. The field says "Stored" and offers
-  **Replace** and, with `clearable`, **Remove**, instead of an empty box that leaves open whether
-  empty means "keep" or "delete". The form value is a `SecretChange`: `{ action: 'keep' }`,
-  `{ action: 'replace', value }` or `{ action: 'clear' }`. Start it at `keep` and translate it
-  when you save:
+- **With `stored`** the field can say what happens to a value the backend already holds. With
+  `stored={true}` it shows "Stored" and offers **Replace** and, with `clearable`, **Remove**, instead
+  of an empty box that leaves open whether empty means "keep" or "delete". With `stored={false}` it
+  is an input. Either way the form value is a `SecretChange`: `{ action: 'keep' }`,
+  `{ action: 'replace', value }` or `{ action: 'clear' }`. Only a field without the `stored` prop has a
+  string. Start the value at `keep` and use `secretChangeSchema` in the schema:
 
 ```tsx
-const schema = z.object({
-  token: z.object({
-    action: z.enum(['keep', 'replace', 'clear']),
-    value: z.string().optional(),
-  }),
+import { SecretField, secretChangeSchema } from '@oakestra/ui/form';
+
+const schema = z.object({ url: z.string(), token: secretChangeSchema });
+
+const form = useSchemaForm({
+  schema,
+  values: { url: saved.url, token: { action: 'keep' } },
+  onSubmit: ({ url, token }) =>
+    save.mutateAsync({
+      url,
+      // Left out, the backend keeps the token it has.
+      ...(token.action === 'replace' ? { token: token.value } : {}),
+      ...(token.action === 'clear' ? { token: null } : {}),
+    }),
 });
 
-<SecretField name="token" label="Registry token" stored={hasToken} clearable />;
+<SecretField name="token" label="Registry token" stored={saved.hasToken} clearable />;
 ```
 
-In `onSubmit`, send the token only when `action` is `replace` (with `value`) or `clear`, and leave
-it out for `keep`. The read-only text of a secret is "Stored" or "Not set", never the value.
+How "keep" and "clear" look in the request is up to your backend. `secretChangeSchema` refuses an
+empty replacement. After a successful save the value goes back to `keep`, so the next save does not
+send the secret again. The read-only text of a secret is "Stored" or "Not set", never the value.
 
 For a value the user must see once, such as a freshly created API key, use `OneTimeSecret` (from
 `@oakestra/ui`) in the dialog or page that follows the creation. It shows the value with a copy

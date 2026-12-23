@@ -60,7 +60,8 @@ server {
 
     # Server-sent events: without these nginx buffers the stream until it ends. The shell's own
     # nginx honours X-Accel-Buffering too. The read timeout only has to exceed the backend's
-    # keep-alive ping interval (15s is typical); the shell's proxy allows 60s of silence.
+    # keep-alive ping interval (15s is typical). The shell's proxy waits 360s, so this limit is the
+    # one that counts.
     proxy_buffering off;
     add_header X-Accel-Buffering no always;
     proxy_read_timeout 300s;

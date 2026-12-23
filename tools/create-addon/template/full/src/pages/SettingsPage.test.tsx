@@ -25,9 +25,11 @@ describe('SettingsPage', () => {
       'GET /settings': () => json(saved),
       'PUT /settings': ({ body }) => json(body),
     });
-    const { events, notify } = setup(backend);
+    const { events, notify, leaveGuard } = setup(backend);
 
     await events.click(await screen.findByRole('radio', { name: '1 min' }));
+    // The dashboard would now ask before leaving the page.
+    expect(leaveGuard.active).toBe(true);
     await events.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
@@ -38,6 +40,7 @@ describe('SettingsPage', () => {
       path: '/settings',
       body: { ...saved, refreshSeconds: 60 },
     });
+    expect(leaveGuard.active).toBe(false);
   });
 
   it('checks the values before anything is sent', async () => {

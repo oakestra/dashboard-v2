@@ -82,6 +82,21 @@ describe('Page', () => {
     expect(setTitle).toHaveBeenLastCalledWith(expect.any(String), 'frontend', { loading: false });
   });
 
+  // jsdom computes no layout, the e2e suite measures it on the example addon's full-height page.
+  it('fills the height without overriding the min-height of its last child', () => {
+    const { container } = render(
+      <Page title="Chat" fill>
+        <div>messages</div>
+      </Page>,
+    );
+    const page = container.querySelector('[data-slot=page]')!;
+    expect(page).toHaveAttribute('data-page-fill');
+    // The computed height below md only counts without a flex basis.
+    expect(page).not.toHaveClass('flex-1');
+    expect(page).toHaveClass('md:flex-1');
+    expect(page.firstElementChild).toHaveClass('[:where(&>*:last-child)]:min-h-0');
+  });
+
   it('numbers headings from the page down', () => {
     render(
       <Page title="Cluster">

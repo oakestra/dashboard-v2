@@ -71,6 +71,11 @@ describe('import boundaries', () => {
     ['packages/mocks/src/x.ts', "import { slaV2Schema } from '@oakestra/api';"],
     ['packages/dashboard-sdk/src/x.ts', "import type { OakestraEndpoints } from '@oakestra/api';"],
     ['tools/mock-system-manager/src/x.ts', "import { createHandlers } from '@oakestra/mocks';"],
+    ['packages/dashboard-sdk/src/test-page-chrome.tsx', "void import('@oakestra/ui');"],
+    [
+      'packages/dashboard-sdk/src/test-page-chrome.test.tsx',
+      "import { PageLink } from '@oakestra/ui';",
+    ],
     ['modules/help/src/x.ts', "import { defineAddon } from '@oakestra/dashboard-sdk';"],
     ['modules/help/src/x.ts', "import { Button } from '@oakestra/ui';"],
     ['modules/help/src/x.ts', "import { DataTable } from '@oakestra/ui/data-table';"],
@@ -259,6 +264,11 @@ describe('import boundaries', () => {
     [
       'packages/ui/src/x.ts',
       "import { SDK_VERSION } from '../../dashboard-sdk/src/version';",
+      'boundaries/dependencies',
+    ],
+    [
+      'packages/dashboard-sdk/src/x.ts',
+      "import { Button } from '@oakestra/ui';",
       'boundaries/dependencies',
     ],
     [

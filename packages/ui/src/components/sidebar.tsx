@@ -117,9 +117,7 @@ function SidebarProvider({
 
   return (
     <SidebarContext.Provider value={contextValue}>
-      {/* The provider wraps the whole app inside it, so it decides every tooltip's delay: a short
-          wait keeps tooltips from flashing while the pointer crosses the page. */}
-      <TooltipProvider delayDuration={300} skipDelayDuration={150}>
+      <TooltipProvider>
         <div
           data-slot="sidebar-wrapper"
           style={

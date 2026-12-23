@@ -63,6 +63,12 @@ describe('nginx proxy locations that serve backend bodies', () => {
     );
   });
 
+  it('waits longer for an addon backend than the proxy in the addon container', () => {
+    const body = locationBody('~ ^/addon-assets/([a-z0-9-]+)/api/');
+    const seconds = Number(/^ *proxy_read_timeout (\d+)s;$/m.exec(body)?.[1]);
+    expect(seconds).toBeGreaterThan(330);
+  });
+
   it('forwards WebSocket handshakes to addon backends', () => {
     const body = locationBody('~ ^/addon-assets/([a-z0-9-]+)/api/');
     expect(body).toContain('proxy_set_header Upgrade $http_upgrade;');

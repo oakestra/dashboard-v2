@@ -196,7 +196,14 @@ function StoredSecretInput({
           ref={setMain}
           disabled={disabled}
           value={value.action === 'replace' ? value.value : ''}
-          onChange={(event) => onValueChange({ action: 'replace', value: event.target.value })}
+          onChange={({ target }) =>
+            onValueChange(
+              // Without a stored value there is no "Keep current", so emptying the input undoes it.
+              !stored && target.value === ''
+                ? { action: 'keep' }
+                : { action: 'replace', value: target.value },
+            )
+          }
           {...props}
           id={groupId}
         />

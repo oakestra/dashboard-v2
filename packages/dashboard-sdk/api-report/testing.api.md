@@ -340,6 +340,13 @@ export function json(data: unknown, init?: ResponseInit): Response;
 type KnownRole = 'Admin' | 'Organization_Admin' | 'Application_Provider' | 'Infrastructure_Provider';
 
 // @public
+export interface LeaveGuardRecorder {
+    // (undocumented)
+    readonly active: boolean;
+    register(): () => void;
+}
+
+// @public
 export type MockApiImplementation = { [Group in keyof OakestraEndpoints]?: Partial<OakestraEndpoints[Group]>; } & {
     baseUrl?: string;
     fetch?: OakestraApi['fetch'];
@@ -399,6 +406,10 @@ export type NotifyLevel = 'success' | 'info' | 'warning' | 'error';
 
 // @public (undocumented)
 interface NotifyOptions {
+    action?: {
+        label: string;
+        onClick: () => void;
+    };
     // (undocumented)
     description?: string;
     id?: string;
@@ -469,6 +480,9 @@ export interface RenderInHostOptions extends TestHostOptions {
 export type RenderInHostResult = RenderResult & Pick<TestHost, 'user' | 'api' | 'notify' | 'host' | 'addon'> & {
     queryClient: QueryClient;
     crashes: readonly TestCrash[];
+    leaveGuard: {
+        readonly active: boolean;
+    };
 };
 
 // @public (undocumented)
@@ -525,6 +539,7 @@ export interface TestHost {
     readonly crashes: TestCrash[];
     // (undocumented)
     readonly host: HostContextValue;
+    readonly leaveGuard: LeaveGuardRecorder;
     // (undocumented)
     readonly notify: NotifyRecorder;
     // (undocumented)

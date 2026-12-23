@@ -55,7 +55,8 @@ What each prop is for:
 - `width` is `full` (the default, the whole panel), `readable` (long prose) or `form` (one create
   or edit form). The narrower two stay left-aligned, so the left edge does not move between pages.
 - `fill` makes the page take the height left in the viewport and gives its last child that
-  height, for chat or canvas pages that scroll inside themselves.
+  height, for chat or canvas pages that scroll inside themselves (see
+  [below](#pages-that-fill-the-window)).
 - `loading` and `fallbackTitle` are for detail pages, see
   [the next section](#loading-errors-and-missing-things).
 
@@ -125,6 +126,27 @@ export function PoliciesPage() {
 ```
 
 The link of the page on screen marks itself with `aria-current`.
+
+### Pages that fill the window
+
+With `fill`, the last child of the page gets the height that is left below the header, whatever
+else sits above it (an `Alert`, a notice of the dashboard). It does not grow with its content, so
+put `overflow-y-auto` on the part that should scroll. When that part is nested, every flex element
+between it and the page needs `min-h-0`:
+
+```tsx
+<Page title="Chat" fill>
+  <div className="ex:flex ex:min-h-80 ex:flex-col ex:rounded-lg ex:border">
+    <div className="ex:min-h-0 ex:flex-1 ex:overflow-y-auto">{messages}</div>
+    <Composer />
+  </div>
+</Page>
+```
+
+`min-h-80` is for very short windows: the child stops shrinking there and the page scrolls. Set it on
+the last child itself. You do not need a `max-h` calculated from the viewport or `contain-size`.
+On a phone the page is at least 32rem tall. The example addon has such a page at
+`/addons/example/full-height`.
 
 ## Loading, errors and missing things
 

@@ -79,6 +79,7 @@ describe('oakestraAddon', () => {
     const plugin = addonPlugin({ name: 'example', prefix: 'ex', port: 5175 });
     expect(callHook(plugin, 'config', {}, {}, { command: 'build', mode: 'production' })).toEqual({
       base: './',
+      resolve: { dedupe: ['@oakestra/ui'] },
       build: { target: 'esnext' },
       server: { port: 5175, strictPort: true, origin: 'http://localhost:5175', cors: true },
       preview: { port: 5175, strictPort: true, cors: true },
@@ -87,7 +88,9 @@ describe('oakestraAddon', () => {
         css: false,
         testTimeout: 30_000,
         setupFiles: ['@oakestra/dashboard-sdk/testing/setup'],
-        server: { deps: { inline: [/@oakestra\/ui/, /@xyflow\/react/] } },
+        server: {
+          deps: { inline: [/@oakestra\/ui/, /@oakestra\/dashboard-sdk/, /@xyflow\/react/] },
+        },
       },
     });
     expect(callHook(plugin, 'config', {}, {}, { command: 'serve', mode: 'development' })).toEqual(
@@ -120,6 +123,7 @@ describe('oakestraAddon', () => {
       ),
     ).toEqual({
       base: '/x/',
+      resolve: { dedupe: ['@oakestra/ui'] },
       build: { target: 'es2024' },
       server: { port: 6000, strictPort: true, origin: 'http://localhost:6000', cors: false },
       preview: { port: 6000, strictPort: true, cors: true },
@@ -128,7 +132,9 @@ describe('oakestraAddon', () => {
         environment: 'happy-dom',
         css: true,
         testTimeout: 1_000,
-        server: { deps: { inline: [/@oakestra\/ui/, /@xyflow\/react/] } },
+        server: {
+          deps: { inline: [/@oakestra\/ui/, /@oakestra\/dashboard-sdk/, /@xyflow\/react/] },
+        },
       },
     });
   });

@@ -18,6 +18,7 @@ import { SettingRowProps } from '@oakestra/ui';
 import { StandardSchemaV1 } from '@standard-schema/spec';
 import { Textarea } from '@oakestra/ui';
 import { UseFormReturn } from 'react-hook-form';
+import { z } from 'zod';
 
 // @public (undocumented)
 type AnySchemaForm = SchemaForm<any, any>;
@@ -73,6 +74,17 @@ export type ComboboxFieldProps = BoundFieldProps & ComboboxSource & {
 };
 
 // @public
+export interface ConfirmContent {
+    // (undocumented)
+    confirmLabel: string;
+    // (undocumented)
+    description: React_2.ReactNode;
+    destructive?: boolean;
+    // (undocumented)
+    title: React_2.ReactNode;
+}
+
+// @public
 export function countDirty(dirty: unknown): number;
 
 // @public
@@ -80,6 +92,13 @@ export function countErrors(errors: unknown): number;
 
 // @public
 export type FieldLayout = 'row' | 'stack';
+
+// @public (undocumented)
+export interface FieldProblem {
+    // (undocumented)
+    message?: string;
+    path: string;
+}
 
 // @public
 export function focusFirstInvalid(root: ParentNode | null): boolean;
@@ -197,11 +216,13 @@ export interface PresetOption {
 export interface SchemaForm<TInput extends FieldValues = FieldValues, TOutput = TInput> extends UseFormReturn<TInput, unknown, TOutput> {
     discard: () => void;
     serverError: unknown;
+    serverProblems: readonly FieldProblem[];
     submit: (event?: React_2.BaseSyntheticEvent) => Promise<void>;
 }
 
 // @public (undocumented)
 export interface SchemaFormOptions<TInput extends FieldValues, TOutput, TResult = unknown> {
+    confirm?: (values: TOutput) => ConfirmContent | null;
     // (undocumented)
     defaultValues?: DefaultValues<TInput>;
     mapServerField?: (path: string) => string | undefined;
@@ -210,6 +231,16 @@ export interface SchemaFormOptions<TInput extends FieldValues, TOutput, TResult 
     schema: StandardSchemaV1<TInput, TOutput>;
     values?: TInput;
 }
+
+// @public
+export const secretChangeSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    action: z.ZodLiteral<"keep">;
+}, z.core.$strip>, z.ZodObject<{
+    action: z.ZodLiteral<"replace">;
+    value: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+    action: z.ZodLiteral<"clear">;
+}, z.core.$strip>], "action">;
 
 // @public
 export function SecretField(input: SecretFieldProps): React_2.JSX.Element;

@@ -82,7 +82,11 @@ The plugin also does this for you:
 - **Test defaults.** Vitest reads `vite.config.ts` when there is no `vitest.config.ts`, and the
   plugin fills in `test.environment: 'jsdom'`, `test.css: false` (the Tailwind entry is not
   processed), `test.testTimeout: 30000` and `test.setupFiles: ['@oakestra/dashboard-sdk/testing/setup']` (jest-dom matchers,
-  cleanup after each test, 10 s for async queries, the jsdom gaps). Module Federation switches itself off under Vitest. A
+  cleanup after each test, 10 s for async queries, the jsdom gaps). It also has Vitest process
+  `@oakestra/ui`, `@oakestra/dashboard-sdk` and `@xyflow/react` (`test.server.deps.inline`) and
+  resolves `@oakestra/ui` from the addon (`resolve.dedupe`), so that the test host and your components
+  share one copy of it. Module Federation switches
+  itself off under Vitest. A
   `test` block in your own config wins key by key; a `setupFiles` of your own replaces the SDK's, so
   list `'@oakestra/dashboard-sdk/testing/setup'` there as well to keep it. The setup needs
   `jsdom` and `@testing-library/jest-dom` as dev dependencies.

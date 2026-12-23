@@ -747,7 +747,7 @@ All hooks read React context that the shell provides. They only work inside the 
 | `useOakestraApi()`                     | `OakestraApi`                        | anywhere in the shell               | API client with the user's token. See [The API client](#the-api-client).                                                |
 | `useCurrentUser()`                     | `CurrentUser \| null`                | anywhere in the shell               | The logged-in user, `null` when logged out.                                                                             |
 | `usePermissions()`                     | `Permissions`                        | anywhere in the shell               | `{ roles, hasRole(role), hasAnyRole(roles) }` for the current user.                                                     |
-| `useNotify()`                          | `Notify`                             | anywhere in the shell               | Toasts: `success`, `info`, `warning`, `error`.                                                                          |
+| `useNotify()`                          | `Notify`                             | anywhere in the shell               | Toasts: `success`, `info`, `warning`, `error`, see [Toasts](#toasts).                                                   |
 | `useAddonContext()`                    | `AddonContextValue`                  | addon pages and addon contributions | `{ addonId, version, basePath }` of the addon the component belongs to. `addonId` is the name it is installed under.    |
 | `useAddonPath()`                       | `(...segments, options?) => string`  | addon pages and addon contributions | Builds links to the addon's own pages, see below.                                                                       |
 | `useAddonBasePath()`                   | `string`                             | addon pages and addon contributions | `basePath` from `useAddonContext()`, for example `/addons/insights`.                                                    |
@@ -1019,9 +1019,8 @@ function useRun(id: string) {
 - **`query`** takes an object; `undefined`, `null` and `''` are left out, an array repeats the key.
 - **`schema`** is any Standard Schema, such as a `zod` schema. The result has its output type.
 - **Errors.** `error.message` is readable, `error.status` the HTTP status (`0` when no response
-  arrived), `error.code` and `error.fieldErrors` come from the backend's answer. An
-  answer that does not match the schema is an error too. Error bodies the client understands are, for
-  example, `{ "message": "...", "code": "...", "fieldErrors": { "name": "Already taken." } }`.
+  arrived), `error.code` and `error.fieldErrors` come from the backend's answer, see
+  [Error bodies](#error-bodies). An answer that does not match the schema is an error too.
 - **A 401 of your backend** is an ordinary error. It is not refreshed or retried, and it does not end
   the user's session.
 
@@ -1082,10 +1081,11 @@ for await (const { data } of reply) {
 }
 ```
 
-The dashboard's nginx closes a connection that is silent for 60 seconds, so have the backend send a
-comment or ping every 15 to 30 seconds.
+Have the backend send a comment or ping every 15 to 30 seconds. A connection that stays silent is
+closed, by your container's nginx after 5 minutes (`proxy_read_timeout` in the `create-addon` template)
+and by the dashboard's after 6, and a proxy in front of the dashboard may be less patient.
 
-WebSocket connections to `/addon-assets/<name>/api/...` are forwarded too, with the same 60 seconds.
+WebSocket connections to `/addon-assets/<name>/api/...` are forwarded too, with the same limits.
 The SDK has no helper for them, and a browser cannot send the user's token with one, so the backend
 has to authenticate it another way.
 
@@ -1099,6 +1099,9 @@ has to authenticate it another way.
   asks the system-manager: `GET <API_URL>/user/<sub>` with the same `Authorization: Bearer <token>`
   header (`sub` is the username claim; that endpoint only answers for the caller). 200 confirms the
   user, 401 means the token is invalid or expired.
+- **Time.** The same limits apply to an ordinary request: without an answer after 5 minutes it fails
+  with a 504 ("The pools backend took too long to answer."). For work that can take longer, stream the
+  answer, or answer 202 with an id at once and let the page poll for the result.
 - **Sizes.** The dashboard's nginx accepts request bodies up to 32 MiB on this path and answers 413
   above that. Your container sets the effective limit below it (`client_max_body_size`, 1 MiB in the
   `create-addon` template).
@@ -1106,6 +1109,38 @@ has to authenticate it another way.
 default-src 'none'; sandbox`, `Content-Disposition: attachment` and `nosniff`, because they come
   from the dashboard's origin. The client ignores these; they only stop a response opened in a tab
   from running as a page. An `attachment; filename="report.csv"` of your backend is kept.
+
+#### Error bodies
+
+Answer a failed request with a 4xx or 5xx status and this JSON:
+
+```json
+{
+  "message": "The pool could not be saved.",
+  "code": "invalid_pool",
+  "fieldErrors": {
+    "name": "Already taken.",
+    "nodes.0.address": ["Not an IP address."]
+  }
+}
+```
+
+- `message` is a sentence for the user. It becomes `error.message`, which toasts and error states show.
+- `code` is for your own code, to tell failures apart. It becomes `error.code`.
+- `fieldErrors` maps a field to a message or a list of messages. Write nested fields with dots and list
+  entries with their index. A form of `@oakestra/ui/form` shows each message on its field, see
+  [Server errors](forms.md#server-errors).
+
+`message` is enough when no field is to blame. The client reads some other formats too, for backends
+that have one already:
+
+- the same fields inside `error`, with the field errors in `error.details`,
+- a list of `{ path, message }` instead of the map, in `fieldErrors`, `errors` or `details`, directly or
+  under a key (`{ "details": { "problems": [...] } }`). `field` or `loc` work for `path` and `msg` for
+  `message`. An entry without a path is an error of the whole request, under `''`,
+- the validation errors of FastAPI (`detail`) and flask-smorest (`errors`).
+
+#### The nginx of your container
 
 The nginx config of your UI container passes `/api/` on to the backend. These are the parts the
 `create-addon` template ships for it (`docker/default.conf.template`); they are inactive until
@@ -1254,6 +1289,8 @@ const remove = useAddonMutation({
 - `mutationFn` gets the variables and the client of `useAddonClient()`.
 - `invalidate` lists the key prefixes that changed. The mutation stays pending until they are fetched
   again.
+- `success` is a text or a function of the result. The function may also return
+  `{ message, description, action }`, see [Toasts](#toasts).
 - `sensitive: true` is for a password, a token or a one-time secret in the variables or the result.
   Both leave the shared cache as soon as the mutation has settled, and `data`, `error` and `variables`
   are cleared too, so take the result from `onSuccess` or `mutateAsync`. It does not
@@ -1321,6 +1358,32 @@ Two helpers for the cache:
 - `invalidateAfterDelete(queryClient, { id, deleted, refresh })`: after deleting something, takes it
   out of the cached lists and refreshes them, without fetching the deleted thing again while its page
   is still open.
+
+### Toasts
+
+`useNotify()` returns `success`, `info`, `warning` and `error`, each `(message, options?)`:
+
+- `description` is a second line.
+- `id` names the toast. The next one with the same id takes its place.
+- `action: { label, onClick }` adds a button, and the toast stays for 10 seconds instead of 4. Use it
+  for the obvious next step, and keep that step reachable on the page, because the toast goes away.
+
+`success` of `useAddonMutation()` takes the same parts, so a toast about a new record can link to it:
+
+```tsx
+const navigate = useNavigate();
+const addonPath = useAddonPath();
+const start = useAddonMutation({
+  mutationFn: (workflow: string, client) =>
+    client.post(['workflows', workflow, 'runs'], { schema: runSchema }),
+  errorMessage: 'Could not start the run',
+  success: (run) => ({
+    message: 'Run started',
+    description: 'The first results take about a minute.',
+    action: { label: 'Open run', onClick: () => void navigate(addonPath('runs', run.id)) },
+  }),
+});
+```
 
 ## `@oakestra/ui`
 
@@ -1449,7 +1512,11 @@ it('shows the cluster names', async () => {
 `renderInHost` wraps the element in a fresh `QueryClient` (retries off, and the shell's toast
 policy reporting to `notify`), a memory data router (so `useMatches`, `useBlocker` and friends work
 like in the shell), `HostContext` and `AddonContext`, and returns the Testing Library result plus
-`user`, `api`, `notify`, `queryClient`, `host`, `addon` and `crashes`.
+`user`, `api`, `notify`, `queryClient`, `host`, `addon`, `crashes` and `leaveGuard`.
+
+The components of `@oakestra/ui` need no provider of your own: links (`PageLink`, `TabNavLink`) go
+through the test's router and a `Tooltip` works as it is. An addon without `@oakestra/ui` can use the
+same helpers.
 
 Because the toast policy is the shell's, `notify.calls` shows what a user would see: a failed
 mutation toasts once with its `errorMessage` (none with `errorMessage: false` or `meta.silent`), a
@@ -1469,7 +1536,9 @@ failed query only when a refetch fails while data is shown. A component that als
   passes the error on to the test, `'isolate'` shows an alert like the dashboard and adds
   `{ label, error }` to `crashes`.
 - `notify` records its calls (`notify.calls`, `{ level, message, options? }`; `notify.clear()`),
-  independent of the test runner.
+  independent of the test runner. `options.action.onClick()` presses the button of a toast.
+- `leaveGuard.active` is `true` while the page has unsaved changes, when the dashboard would ask before
+  leaving. The test host does not ask.
 - `contributionSource` is `{ remote, displayName, version }`, what the `source` argument of a
   `<Slot render>` receives for the addon under test. Use it to test how a page marks a
   runtime-loaded addon; by default none of them are set, like a package built into the dashboard.
@@ -1531,7 +1600,7 @@ expect(results[0]?.path).toBe('/addons/jobs/details/job-1');
 
 For your own render function there are smaller pieces: `createTestHost(options)` returns the
 context values (`host`, `addon`, `user`, `api`, `notify`, `route`, `path`, `sources`, `onCrash`,
-`crashes`), `TestHostProvider` renders them
+`crashes`, `leaveGuard`), `TestHostProvider` renders them
 (`<TestHostProvider testHost={...} queryClient={...}>`), and `createMockApi(partial)`,
 `createNotifyRecorder()` and `createTestQueryClient(notify?)` build the parts (with `notify` the
 client applies the shell's toast policy).

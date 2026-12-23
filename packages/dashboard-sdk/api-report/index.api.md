@@ -91,7 +91,9 @@ export interface AddonMutationOptions<TData, TVariables, TContext> extends Omit<
     invalidate?: readonly QueryKey[] | ((data: TData, variables: TVariables) => readonly QueryKey[]);
     mutationFn: (variables: TVariables, client: AddonClient) => Promise<TData>;
     sensitive?: boolean;
-    success?: string | ((data: TData, variables: TVariables) => string);
+    success?: string | ((data: TData, variables: TVariables) => string | ({
+        message: string;
+    } & Pick<NotifyOptions, 'description' | 'action'>));
 }
 
 // @public
@@ -1140,6 +1142,10 @@ export interface Notify {
 
 // @public (undocumented)
 export interface NotifyOptions {
+    action?: {
+        label: string;
+        onClick: () => void;
+    };
     // (undocumented)
     description?: string;
     id?: string;

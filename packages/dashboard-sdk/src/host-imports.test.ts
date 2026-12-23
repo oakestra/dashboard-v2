@@ -28,3 +28,19 @@ it('keeps React contexts out of ./host', () => {
   expect(files).not.toContain('hooks');
   expect(runtimeFiles('index')).toContain('context');
 });
+
+it('does not declare @oakestra/ui, which would load all its entries with the first page', () => {
+  const manifest = JSON.parse(readFileSync(join(src, '../package.json'), 'utf8')) as {
+    dependencies: object;
+    peerDependencies: object;
+  };
+  expect(Object.keys({ ...manifest.dependencies, ...manifest.peerDependencies })).not.toContain(
+    '@oakestra/ui',
+  );
+});
+
+it('loads the optional @oakestra/ui from ./testing only', () => {
+  expect(runtimeFiles('testing')).toContain('test-page-chrome');
+  expect(runtimeFiles('index')).not.toContain('test-page-chrome');
+  expect(runtimeFiles('host')).not.toContain('test-page-chrome');
+});

@@ -930,6 +930,9 @@ importers:
       '@oakestra/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
+      '@oakestra/ui':
+        specifier: workspace:^
+        version: link:../ui
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)

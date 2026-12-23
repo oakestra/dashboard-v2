@@ -1918,13 +1918,13 @@ export const toggleVariants: (props?: ({
     size?: "default" | "lg" | "sm" | null | undefined;
 } & ClassProp) | undefined) => string;
 
-// @public (undocumented)
+// @public
 export function Tooltip(input: React_2.ComponentProps<typeof Tooltip_2.Root>): React_2.JSX.Element;
 
 // @public (undocumented)
 export function TooltipContent(input: React_2.ComponentProps<typeof Tooltip_2.Content>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function TooltipProvider(input: React_2.ComponentProps<typeof Tooltip_2.Provider>): React_2.JSX.Element;
 
 // @public (undocumented)

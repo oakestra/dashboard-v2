@@ -112,7 +112,7 @@ const STATUS_MESSAGES: Readonly<Record<number, string>> = {
   501: 'The backend does not support this yet.',
 };
 
-const GATEWAY_STATUSES = new Set([502, 503, 504]);
+const GATEWAY_STATUSES = new Set([502, 503]);
 
 export interface ErrorMessageOptions {
   /** The `service` of the error. A 401 only mentions the session for `'oakestra'` (the default). */
@@ -142,6 +142,10 @@ export function networkErrorMessage(serviceLabel: string): string {
 
 function fallbackMessage(status: number, options: ErrorMessageOptions = {}): string {
   const label = options.serviceLabel;
+  if (status === 504) {
+    // The proxy gave up waiting, the backend may well finish the work.
+    return `The ${label ?? defaultServiceLabel(options.service ?? OAKESTRA_SERVICE)} took too long to answer. The request may still be running.`;
+  }
   // A gateway status comes from a proxy in front of the backend, so the backend itself is down
   // or not deployed; "ran into an error" would blame code that never ran.
   if (label && GATEWAY_STATUSES.has(status)) {
@@ -205,7 +209,8 @@ function collectFieldErrors(node: unknown, path: string, out: string[]): void {
  * typed, so it is left out of the text; other locations keep their name.
  */
 function messageFromFieldErrors(errors: unknown): string | undefined {
-  if (!isRecord(errors)) return undefined;
+  // A list of problems names its fields itself, so it is read by fieldErrorsFromBody instead.
+  if (!isRecord(errors) || Object.values(errors).some(namesFields)) return undefined;
   const entries: string[] = [];
   for (const [location, tree] of Object.entries(errors)) {
     collectFieldErrors(tree, location === 'json' ? '' : location, entries);
@@ -286,12 +291,62 @@ function addFieldError(out: Record<string, string[]>, path: string, message: str
   (out[path] ??= []).push(text);
 }
 
+function isSmorestErrors(errors: Record<string, unknown>): boolean {
+  const entries = Object.entries(errors);
+  return (
+    entries.length > 0 &&
+    entries.every(([key, value]) => SMOREST_LOCATIONS.has(key) && isRecord(value))
+  );
+}
+
+interface Problem {
+  /** `undefined` when the entry names no field. */
+  path: string | undefined;
+  message: string;
+}
+
+/** One entry of a list of problems: `{ path | field | loc, message | msg }`. */
+function readProblem(entry: unknown): Problem | undefined {
+  if (!isRecord(entry)) return undefined;
+  const message = entry.message ?? entry.msg;
+  if (typeof message !== 'string') return undefined;
+  const named = entry.path ?? entry.field;
+  if (typeof named === 'string') return { path: named, message };
+  if (Array.isArray(named)) return { path: named.map(String).join('.'), message };
+  if (!Array.isArray(entry.loc)) return { path: undefined, message };
+  const loc = entry.loc.map(String);
+  if (FASTAPI_LOCATIONS.has(loc[0]!)) loc.shift();
+  return { path: loc.join('.'), message };
+}
+
+function readProblems(value: unknown): Problem[] {
+  return Array.isArray(value) ? value.flatMap((entry) => readProblem(entry) ?? []) : [];
+}
+
+/** Whether `value` is a list of problems of which at least one says where it is. */
+function namesFields(value: unknown): boolean {
+  return readProblems(value).some(({ path }) => path !== undefined);
+}
+
+/**
+ * Entries without a field belong to `path`, where the list was found, unless others in the list
+ * name theirs: then the key above the list is only its title ("problems").
+ */
+function addProblems(list: unknown[], path: string, out: Record<string, string[]>): void {
+  const fallback = namesFields(list) ? '' : path;
+  for (const problem of readProblems(list)) {
+    addFieldError(out, problem.path ?? fallback, problem.message);
+  }
+}
+
 /** Flattens `{field: "msg" | ["msg"], nested: {"0": {...}}}` into dotted paths. */
 function walkFieldTree(node: unknown, path: string, out: Record<string, string[]>): void {
   if (typeof node === 'string') {
     addFieldError(out, path, node);
   } else if (Array.isArray(node)) {
-    for (const item of node) walkFieldTree(item, path, out);
+    for (const item of node) if (typeof item === 'string') addFieldError(out, path, item);
+    // Never as a tree: the keys of a record are `path` and `message`, not names of fields.
+    addProblems(node, path, out);
   } else if (isRecord(node)) {
     for (const [key, child] of Object.entries(node)) {
       // Errors of the whole object belong to the object's own path; the body's are under ''.
@@ -301,21 +356,30 @@ function walkFieldTree(node: unknown, path: string, out: Record<string, string[]
   }
 }
 
-function isSmorestErrors(errors: Record<string, unknown>): boolean {
-  const entries = Object.entries(errors);
-  return (
-    entries.length > 0 &&
-    entries.every(([key, value]) => SMOREST_LOCATIONS.has(key) && isRecord(value))
-  );
+/** Reads a list of problems, or one under a key of `value`. */
+function readProblemLists(value: unknown): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  if (Array.isArray(value)) {
+    addProblems(value, '', out);
+  } else if (isRecord(value)) {
+    for (const child of Object.values(value)) {
+      if (Array.isArray(child) && namesFields(child)) addProblems(child, '', out);
+    }
+  }
+  return out;
 }
 
-function fastApiFieldErrors(detail: unknown[]): Record<string, string[]> {
+const isEmpty = (errors: Record<string, string[]>) => Object.keys(errors).length === 0;
+
+function readFieldErrors(value: unknown): Record<string, string[]> {
+  // With a list of problems, its siblings (`count`, `hint`) are no field errors.
+  const listed = readProblemLists(value);
+  if (!isEmpty(listed) || !isRecord(value)) return listed;
   const out: Record<string, string[]> = {};
-  for (const item of detail) {
-    if (!isRecord(item) || typeof item.msg !== 'string') continue;
-    const loc = Array.isArray(item.loc) ? item.loc.map(String) : [];
-    if (loc.length > 0 && FASTAPI_LOCATIONS.has(loc[0]!)) loc.shift();
-    addFieldError(out, loc.join('.'), item.msg);
+  if (isSmorestErrors(value)) {
+    for (const locationTree of Object.values(value)) walkFieldTree(locationTree, '', out);
+  } else {
+    walkFieldTree(value, '', out);
   }
   return out;
 }
@@ -323,42 +387,26 @@ function fastApiFieldErrors(detail: unknown[]): Record<string, string[]> {
 /**
  * Validation errors of an error body as field path to messages, for showing them next to form
  * fields. Understands flask-smorest 422s (`{errors: {json: {...}}}`), FastAPI/pydantic
- * (`{detail: [{loc, msg}]}`) and plain `{fieldErrors | field_errors | errors: {field: msg}}`.
- * Nested paths are dotted (`services.0.image`); errors about the whole body sit under `''`.
- * Anything else gives `undefined`.
+ * (`{detail: [{loc, msg}]}`), plain `{fieldErrors | field_errors | errors: {field: msg}}`, the
+ * envelope `{error: {details}}`, and lists of `{path | field | loc, message | msg}` in `errors` and
+ * `details`, directly or under a key. Nested paths are dotted (`services.0.image`); errors about
+ * the whole body sit under `''`. Anything else gives `undefined`.
  */
 export function fieldErrorsFromBody(body: unknown): Record<string, string[]> | undefined {
   if (!isRecord(body)) return undefined;
-  let out: Record<string, string[]> = {};
-  if (Array.isArray(body.detail)) {
-    out = fastApiFieldErrors(body.detail);
-  } else {
-    const tree = body.fieldErrors ?? body.field_errors ?? body.errors;
-    if (isRecord(tree)) {
-      if (isSmorestErrors(tree)) {
-        for (const locationTree of Object.values(tree)) walkFieldTree(locationTree, '', out);
-      } else {
-        walkFieldTree(tree, '', out);
-      }
-    } else if (isRecord(body.error)) {
-      // `{ error: { details } }`: a map of field to message, or a list of `{ path, message }`.
-      // Only when the body has no field errors of its own next to the envelope.
-      const { details } = body.error;
-      if (Array.isArray(details)) {
-        for (const entry of details) {
-          if (!isRecord(entry)) continue;
-          const path = entry.path ?? entry.field;
-          if (typeof path !== 'string' || typeof entry.message !== 'string') continue;
-          addFieldError(out, path, entry.message);
-        }
-      } else if (isRecord(details)) {
-        walkFieldTree(details, '', out);
-      } else {
-        return fieldErrorsFromBody(body.error);
-      }
-    }
+  const { detail, details, error } = body;
+  const candidates = [
+    () => (Array.isArray(detail) ? readProblemLists(detail) : {}),
+    () => readFieldErrors(body.fieldErrors ?? body.field_errors ?? body.errors),
+    // Outside the envelope only lists: a map there is as likely to be a trace id or a hint.
+    () => readProblemLists(details),
+    () => (isRecord(error) ? readFieldErrors(error.details) : {}),
+  ];
+  for (const read of candidates) {
+    const found = read();
+    if (!isEmpty(found)) return found;
   }
-  return Object.keys(out).length > 0 ? out : undefined;
+  return isRecord(error) ? fieldErrorsFromBody(error) : undefined;
 }
 
 export interface HttpErrorInput {

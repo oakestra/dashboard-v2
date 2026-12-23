@@ -403,7 +403,11 @@ describe('<MarketplacePage>', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
 
     const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('ui: Unknown field. services[0].restart: Unknown field.');
+    expect(
+      within(alert)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['ui: Unknown field.', 'services[0].restart: Unknown field.']);
   });
 
   it('deletes a definition after a warning that it is installed', async () => {

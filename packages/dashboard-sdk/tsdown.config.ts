@@ -22,7 +22,8 @@ export default defineConfig({
   // Declarations come from tsc with this package's tsconfig.json, which sets stableTypeOrdering.
   dts: true,
   fixedExtension: false,
-  deps: { neverBundle: [/^node:/], onlyBundle: [] },
+  // @oakestra/ui: see test-page-chrome.tsx for why it is not a peer dependency.
+  deps: { neverBundle: [/^node:/, '@oakestra/ui'], onlyBundle: [] },
   failOnWarn: true,
   // One line per emitted file would bury the rest of the root `pnpm build` output.
   report: false,

@@ -31,12 +31,12 @@ import {
 } from '@oakestra/ui';
 import { Combobox, type ComboboxSource } from '@oakestra/ui/combobox';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type * as React from 'react';
 import { useController, type ControllerRenderProps } from 'react-hook-form';
 
 import { useFormUi, type FieldLayout } from './form';
-import { collectErrors, type FieldProblem } from './schema-form';
+import { collectErrors, registerStoredSecret, type FieldProblem } from './schema-form';
 
 interface BoundFieldProps {
   /** Path of the value in the form, dots for nesting: `router.timeout`. */
@@ -848,9 +848,9 @@ interface SecretFieldProps
     BoundFieldProps,
     Omit<React.ComponentProps<typeof SecretInput>, 'name' | 'value' | 'onChange'> {
   /**
-   * The backend already holds a value it never sends back. The form value is then a
-   * `SecretChange` (`keep`, `replace` or `clear`) instead of a string; start it at
-   * `{ action: 'keep' }`.
+   * Whether the backend already holds a value, which it never sends back. Given, `false` included,
+   * the form value is a `SecretChange` (`keep`, `replace` or `clear`, see `secretChangeSchema`)
+   * instead of a string. Start it at `{ action: 'keep' }`; a save puts it back there.
    */
   stored?: boolean;
   /** With `stored`: offers to remove the value. */
@@ -861,7 +861,11 @@ interface SecretFieldProps
 /** A secret for a workload or integration. Never shown as text, not even read-only. */
 function SecretField({ stored, clearable, controlWidth = 'lg', ...props }: SecretFieldProps) {
   const { shell, rest } = split(props);
+  const { control: formControl } = useFormUi().form;
   const writeOnly = stored !== undefined;
+  useEffect(() => {
+    if (writeOnly) registerStoredSecret(formControl, props.name);
+  }, [writeOnly, formControl, props.name]);
   return (
     <FieldShell
       {...shell}
