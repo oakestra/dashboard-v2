@@ -59,3 +59,6 @@ export {
   type TextFieldProps,
   type TextareaFieldProps,
 } from './form/fields';
+export { FileField, type FileFieldProps } from './form/file-field';
+export { JsonField, type JsonFieldProps } from './form/json-field';
+export { parseJson, type JsonParseError, type JsonParseResult } from './form/parse-json';

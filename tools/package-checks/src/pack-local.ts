@@ -1,12 +1,10 @@
 /**
- * Packs the published packages into a directory and prints the overrides an addon repository
- * pastes into its pnpm-workspace.yaml to build against them, for working on an addon together
- * with unreleased changes to the SDK, the UI library or the lint preset.
+ * Packs the published packages into a directory, for working on an addon together with unreleased
+ * changes to the SDK, the UI library or the lint preset. An addon made with `pnpm create:addon --dir`
+ * installs them with its `deps:local` script; for any other the overrides are printed.
  *
  * Usage: `pnpm pack:local [--dir <directory>]`, default `.local-packages/` in the repository
- * (git-ignored). Run it again after every change; the tarball names stay the same, so the addon
- * only needs `pnpm update "@oakestra/*"`. A plain `pnpm install` keeps the copy its lockfile
- * pinned by integrity and reports "already up to date".
+ * (git-ignored). Run it, and `deps:local`, again after every change.
  *
  * Tarballs instead of `link:`: a link resolves the package's own dependencies from this
  * repository's node_modules, so the addon would bundle a second React and a second router next
@@ -24,26 +22,28 @@ const destination = resolve(args.dir ?? resolve(repoRoot, '.local-packages'));
 
 const packed = packPublishedPackages(destination, { quiet: true });
 
-const specs = Object.fromEntries(packed.map(({ name, tarball }) => [name, `file:${tarball}`]));
+// `deps:local` reads .local-packages of a checkout, so it can't find tarballs written elsewhere.
+const withScript =
+  args.dir === undefined
+    ? `
+In an addon made with pnpm create:addon --dir run this, after every pack:local again:
+
+  DASHBOARD_DIR=${repoRoot} pnpm deps:local
+
+pnpm deps:published goes back to the published versions. For any other addon:
+`
+    : '';
 
 // pnpm 12 reads overrides from pnpm-workspace.yaml only; a `pnpm.overrides` field in
 // package.json is ignored and the install then asks the registry for the unpublished packages.
 console.log(`
 Packed into ${destination}:
 ${packed.map(({ name, version }) => `  ${name}@${version}`).join('\n')}
-
-Add this to pnpm-workspace.yaml in the addon's repository (create the file if it has none). The
-overrides apply to the addon's own dependencies and to the packages' dependencies on each other
-(the SDK on @oakestra/api, the lint preset on the SDK), so package.json can keep its ranges:
+${withScript}
+Add these overrides to the pnpm-workspace.yaml of the addon and run pnpm install. After every later
+pack:local run pnpm update "@oakestra/*", a plain install keeps the old tarball. Remove them before
+committing: the paths only exist on this machine.
 
 overrides:
 ${packed.map(({ name, tarball }) => `  '${name}': 'file:${tarball}'`).join('\n')}
-
-The same as package.json specifiers, for a dependency the addon does not have yet:
-
-${JSON.stringify(specs, null, 2)}
-
-Then run pnpm install in the addon. After every later pnpm pack:local run
-pnpm update "@oakestra/*" there instead: a plain install keeps the old tarball. Remove the overrides
-before committing: the paths only exist on this machine.
 `);

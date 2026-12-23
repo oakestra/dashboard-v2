@@ -2,15 +2,7 @@
 // `@oakestra/ui` by its bare specifier, so deep imports like `@oakestra/ui/components/button`
 // would give every addon its own private copy of the component and its React context.
 export { Alert, AlertDescription, AlertTitle, type AlertProps } from './components/alert';
-export {
-  Avatar,
-  AvatarBadge,
-  AvatarFallback,
-  AvatarGroup,
-  AvatarGroupCount,
-  AvatarImage,
-  type AvatarProps,
-} from './components/avatar';
+export { Avatar, AvatarFallback, AvatarImage, type AvatarProps } from './components/avatar';
 export { Badge, badgeVariants, type BadgeProps } from './components/badge';
 export {
   Breadcrumb,
@@ -76,12 +68,10 @@ export {
   FieldGroup,
   FieldLabel,
   FieldLegend,
-  FieldSeparator,
   FieldSet,
   FieldTitle,
   type FieldLegendProps,
   type FieldProps,
-  type FieldSeparatorProps,
   type FieldErrorProps,
 } from './components/field';
 export { Input } from './components/input';
@@ -189,6 +179,7 @@ export {
   overlayTitleClassName,
   rowHoverClassName,
   sectionTitleClassName,
+  textLinkClassName,
 } from './lib/recipes';
 export { PageHeader, type PageHeaderProps } from './components/page-header';
 export { MetaList, type MetaListProps } from './components/meta-list';
@@ -281,6 +272,10 @@ export {
   type SecretInputProps,
   type StoredSecretInputProps,
 } from './components/secret-input';
+export {
+  OneTimeSecretDialog,
+  type OneTimeSecretDialogProps,
+} from './components/one-time-secret-dialog';
 export { TabNav, TabNavLink, type TabNavLinkProps, type TabNavProps } from './components/tab-nav';
 export { TabCount, type TabCountProps } from './components/tab-count';
 export { SectionCard, type SectionCardProps } from './components/section-card';
@@ -293,18 +288,16 @@ export {
   type StatusDotProps,
   type StatusTone,
 } from './components/status-badge';
-export {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-  type PaginationLinkProps,
-} from './components/pagination';
 export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './components/popover';
-export { Progress } from './components/progress';
+export { Meter, type MeterProps } from './components/meter';
+export { Progress, type ProgressProps } from './components/progress';
+export {
+  Step,
+  StepList,
+  type StepListProps,
+  type StepProps,
+  type StepStatus,
+} from './components/step-list';
 export { Kbd } from './components/kbd';
 export { Slider, StepSlider, type SliderProps, type StepSliderProps } from './components/slider';
 export { PointerGauge, type PointerGaugeProps } from './components/pointer-gauge';
@@ -341,10 +334,13 @@ export {
   type ToggleGroupProps,
   type ToggleGroupItemProps,
 } from './components/toggle-group';
+export { useDebouncedValue } from './hooks/use-debounced-value';
 export { useIsMobile } from './hooks/use-mobile';
+export { useNow } from './hooks/use-now';
 export { cn } from './lib/utils';
 export { copyText } from './lib/clipboard';
 export { CopyButton, type CopyButtonProps } from './components/copy-button';
+export { CopyableValue, type CopyableValueProps } from './components/copyable-value';
 export { JsonViewer, type JsonViewerProps } from './components/json-viewer';
 export { LogViewer, type LogViewerProps } from './components/log-viewer';
 export { CodeBlock, InlineCode, type CodeBlockProps } from './components/code-block';
@@ -388,11 +384,9 @@ export {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarInput,
   SidebarInset,
   SidebarMenu,
   SidebarMenuAction,
@@ -413,7 +407,6 @@ export {
   type SidebarProviderProps,
   type SidebarProps,
   type SidebarGroupLabelProps,
-  type SidebarGroupActionProps,
   type SidebarMenuButtonProps,
   type SidebarMenuActionProps,
   type SidebarMenuSkeletonProps,

@@ -1,6 +1,6 @@
 import type { Service } from '@oakestra/api';
 import { useAddonPath } from '@oakestra/dashboard-sdk';
-import { Alert, Button, cn, focusRingClassName, plural } from '@oakestra/ui';
+import { Alert, Button, cn, plural, textLinkClassName } from '@oakestra/ui';
 import { InfoIcon, PlayIcon, TriangleAlertIcon } from 'lucide-react';
 import { Fragment } from 'react';
 import { Link } from 'react-router';
@@ -56,10 +56,7 @@ export function DeploymentNotice({
                   <Link
                     to={`${addonPath(applicationId, 'services', service._id)}#placement`}
                     aria-label={`Why ${service.microservice_name} could not be scheduled`}
-                    className={cn(
-                      'rounded-sm font-medium text-primary hover:underline',
-                      focusRingClassName,
-                    )}
+                    className={cn(textLinkClassName, 'font-medium')}
                   >
                     {service.microservice_name}
                   </Link>

@@ -13,8 +13,10 @@ import {
   CollectionEmpty,
   CollectionFooter,
   dataTableFeatures,
+  pagingState,
   useCollectionPaging,
   useControllable,
+  type CollectionMore,
 } from './data-table';
 import type { Option } from '../lib/option';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
@@ -52,8 +54,20 @@ interface DataListProps<TData extends object> {
   loadingItems?: number;
   /** Shown when `data` is empty. */
   emptyState?: React.ReactNode;
-  /** Shown when the search matches nothing. */
+  /** Shown when the search or the filters match nothing. */
   noResultsState?: React.ReactNode;
+  /**
+   * For a backend that pages. Shows how many rows are loaded and a button for the next batch
+   * instead of the pager. Search and sorting only see the loaded rows.
+   */
+  more?: CollectionMore;
+  /**
+   * `data` is already narrowed by a filter or a search of your own, so an empty one shows "No
+   * results" instead of `emptyState`.
+   */
+  filtered?: boolean;
+  /** Offers "Clear filters" in that state. `useListParams` of the SDK passes both. */
+  onClearFilters?: () => void;
   /** Extra controls right of the search box. */
   toolbar?: React.ReactNode;
   hideSearch?: boolean;
@@ -97,6 +111,9 @@ function DataList<TData extends object>({
   loadingItems,
   emptyState,
   noResultsState,
+  more,
+  filtered = false,
+  onClearFilters,
   toolbar,
   hideSearch = false,
   searchPlaceholder = 'Search...',
@@ -151,7 +168,7 @@ function DataList<TData extends object>({
     columns,
     data: data ?? emptyRows,
     getRowId,
-    state: { globalFilter, sorting, pagination },
+    state: { globalFilter, sorting, pagination: pagingState(pagination, more) },
     autoResetPageIndex: false,
     onGlobalFilterChange: setGlobalFilter,
     onPaginationChange: setPagination,
@@ -168,6 +185,7 @@ function DataList<TData extends object>({
     setGlobalFilter,
     pagination,
     setPagination,
+    more,
   });
 
   const grid = layout === 'grid';
@@ -201,6 +219,9 @@ function DataList<TData extends object>({
           noResultsState={noResultsState}
           searchText={searchText}
           onClearSearch={() => onSearchTextChange('')}
+          filtered={filtered}
+          onClearFilters={onClearFilters}
+          hasMore={more?.hasMore ?? false}
         />
       </div>
     );
@@ -217,7 +238,7 @@ function DataList<TData extends object>({
   }
 
   // Nothing to search or sort yet. While loading the controls stay, so the page does not jump.
-  const nothingYet = !loading && total === 0;
+  const nothingYet = !loading && total === 0 && !filtered;
   const showSearch = !hideSearch && !nothingYet;
   const showSort = sortOptions.length > 1 && !nothingYet;
   return (
@@ -263,6 +284,7 @@ function DataList<TData extends object>({
           pagination={pagination}
           pageSizeOptions={pageSizeOptions}
           onPaginationChange={setPagination}
+          more={more}
         />
       )}
     </div>

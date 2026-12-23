@@ -39,6 +39,8 @@ export interface ListDataProps {
   readonly onSortChange: (value: string) => void;
   readonly pagination: ListPagination;
   readonly onPaginationChange: (value: ListPagination) => void;
+  readonly filtered: boolean;
+  readonly onClearFilters: () => void;
 }
 
 export interface ListParams<F extends string> {
@@ -46,6 +48,10 @@ export interface ListParams<F extends string> {
   readonly search: string;
   readonly setSearch: (value: string) => void;
   readonly filters: { readonly [K in F]: ListFilterParam };
+  /** Whether a filter or the search is set. The list then says "No results" when it is empty. */
+  readonly filtered: boolean;
+  /** Clears the filters and the search together and goes back to the first page. */
+  readonly clearFilters: () => void;
   readonly dataList: ListDataProps;
 }
 
@@ -108,6 +114,18 @@ export function useListParams<const F extends string = never>(
   }, [filterNames, current, update, pageKey]);
 
   const search = current.get(searchKey) ?? '';
+  const filtered =
+    search !== '' ||
+    (filterNames !== '' && filterNames.split('&').some((name) => current.has(name)));
+  const clearFilters = useCallback(
+    () =>
+      update((next) => {
+        for (const name of filterNames ? filterNames.split('&') : []) next.delete(name);
+        next.delete(searchKey);
+        next.delete(pageKey);
+      }),
+    [update, filterNames, searchKey, pageKey],
+  );
   const sort = current.get(sortKey) ?? defaultSort;
   const pageIndex = positiveInt(current.get(pageKey), 1) - 1;
   const pageSize = positiveInt(current.get(sizeKey), defaultPageSize);
@@ -128,6 +146,8 @@ export function useListParams<const F extends string = never>(
           setOrDelete(next, pageKey, String(value.pageIndex + 1), '1');
           setOrDelete(next, sizeKey, String(value.pageSize), String(defaultPageSize));
         }),
+      filtered,
+      onClearFilters: clearFilters,
     }),
     [
       search,
@@ -141,8 +161,10 @@ export function useListParams<const F extends string = never>(
       pageKey,
       sizeKey,
       defaultPageSize,
+      filtered,
+      clearFilters,
     ],
   );
 
-  return { search, setSearch, filters: filterParams, dataList };
+  return { search, setSearch, filters: filterParams, filtered, clearFilters, dataList };
 }

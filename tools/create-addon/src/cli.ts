@@ -47,7 +47,7 @@ function nextSteps(
   const override = `http://localhost:5173/?addon-override=${name}=http://localhost:${port}/mf-manifest.json`;
   const lines = ['', 'Next steps:'];
   if (standalone) {
-    lines.push(`  cd ${dir}`, '  pnpm install   # needs @oakestra/* from npm, see README.md');
+    lines.push(`  cd ${dir}`, '  pnpm install   # needs a GitHub token, see README.md');
   } else if (!installed) {
     lines.push('  pnpm install   # links the new package and updates pnpm-lock.yaml');
   }
@@ -59,7 +59,7 @@ function nextSteps(
     `  open ${override}`,
     `  ${run('test')} && ${run('typecheck')} && ${run('build')}`,
     standalone
-      ? `  docker build -t addon-${name}-ui .`
+      ? `  NODE_AUTH_TOKEN=$(gh auth token) docker build --secret id=NODE_AUTH_TOKEN -t addon-${name}-ui .`
       : `  docker build -f addons/${name}/Dockerfile -t addon-${name}-ui .   # from the repository root`,
     '',
     'To install it in a dashboard: push the image, then register marketplace-definition.json',

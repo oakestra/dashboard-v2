@@ -2,7 +2,7 @@ import { useAddonPath } from '@oakestra/dashboard-sdk';
 import { Button, Page } from '@oakestra/ui';
 import { Link, useParams } from 'react-router';
 
-export function DetailsPage() {
+export default function DetailsPage() {
   const { itemId } = useParams();
   const addonPath = useAddonPath();
   return (

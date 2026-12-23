@@ -2,13 +2,16 @@ import './addon.css';
 
 import { defineAddon } from '@oakestra/dashboard-sdk';
 import { BrainCircuitIcon } from 'lucide-react';
+import { lazy } from 'react';
 
-import { ProjectCrumb, ProjectDetailPage } from './pages/ProjectDetailPage';
-import { ProjectsPage } from './pages/ProjectsPage';
-import { SettingsPage } from './pages/SettingsPage';
+import { ProjectCrumb } from './ProjectCrumb';
 import { searchProjects } from './search';
 import { ApplicationTab } from './widgets/ApplicationTab';
 import { TrainingWidget } from './widgets/TrainingWidget';
+
+const ProjectsPage = lazy(() => import('./pages/ProjectsPage'));
+const ProjectDetailPage = lazy(() => import('./pages/ProjectDetailPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 export default defineAddon({
   // First breadcrumb of the addon's pages.

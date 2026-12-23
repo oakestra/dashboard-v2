@@ -19,6 +19,7 @@
     "./data-table": "./src/data-table.ts",
     "./command": "./src/command.ts",
     "./combobox": "./src/combobox.ts",
+    "./chat": "./src/chat.ts",
     "./map": "./src/map.ts",
     "./location-map": "./src/location-map.ts",
     "./flow": "./src/flow.ts",
@@ -56,6 +57,10 @@
       "./combobox": {
         "types": "./dist/combobox.d.ts",
         "default": "./dist/combobox.js"
+      },
+      "./chat": {
+        "types": "./dist/chat.d.ts",
+        "default": "./dist/chat.js"
       },
       "./map": {
         "types": "./dist/map.d.ts",

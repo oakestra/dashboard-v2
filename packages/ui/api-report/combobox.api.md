@@ -17,6 +17,7 @@ interface ComboboxBaseProps<Value extends string> {
     'aria-invalid'?: boolean;
     // (undocumented)
     'aria-labelledby'?: string;
+    allowCustom?: true | ((text: string) => string | undefined);
     // (undocumented)
     className?: string;
     // (undocumented)
@@ -32,7 +33,7 @@ interface ComboboxBaseProps<Value extends string> {
     placeholder?: string;
     // (undocumented)
     ref?: React_2.Ref<HTMLButtonElement>;
-    renderOption?: (option: Option_2<Value>) => React_2.ReactNode;
+    renderOption?: (option: ComboboxOption<Value>) => React_2.ReactNode;
     // (undocumented)
     searchPlaceholder?: string;
     value: Value | null;
@@ -40,11 +41,17 @@ interface ComboboxBaseProps<Value extends string> {
 }
 
 // @public (undocumented)
+export interface ComboboxOption<Value extends string = string> extends Option_2<Value> {
+    group?: string;
+    keywords?: readonly string[];
+}
+
+// @public (undocumented)
 export type ComboboxProps<Value extends string = string> = ComboboxBaseProps<Value> & ComboboxSource<Value>;
 
 // @public
 export type ComboboxSource<Value extends string = string> = {
-    options: readonly Option_2<Value>[];
+    options: readonly ComboboxOption<Value>[];
     loadOptions?: undefined;
 } | {
     loadOptions: LoadOptions<Value>;
@@ -52,7 +59,7 @@ export type ComboboxSource<Value extends string = string> = {
 };
 
 // @public
-export type LoadOptions<Value extends string = string> = (query: string, signal: AbortSignal) => Promise<readonly Option_2<Value>[]>;
+export type LoadOptions<Value extends string = string> = (query: string, signal: AbortSignal) => Promise<readonly ComboboxOption<Value>[]>;
 
 // @public
 interface Option_2<Value extends string = string> {

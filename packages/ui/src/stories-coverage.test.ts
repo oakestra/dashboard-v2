@@ -23,7 +23,6 @@ const NO_STORY: Record<string, Record<string, string>> = {
     SelectScrollDownButton: 'part of Select',
     SelectScrollUpButton: 'part of Select',
     FieldTitle: 'part of Field',
-    SidebarInput: 'part of Sidebar',
     SidebarMenuAction: 'part of Sidebar',
     SidebarSeparator: 'part of Sidebar',
     TooltipProvider: 'the Storybook preview and the shell provide it once',
@@ -78,6 +77,7 @@ const NO_STORY: Record<string, Record<string, string>> = {
     countDirty: 'helper',
     countErrors: 'helper',
     focusFirstInvalid: 'helper',
+    parseJson: 'helper',
   },
 };
 

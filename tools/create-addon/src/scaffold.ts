@@ -85,7 +85,7 @@ export function scaffold(options: AddonOptions): { dir: string; files: string[] 
     ],
     dir,
     values,
-    { gitignore: '.gitignore', dockerignore: '.dockerignore' },
+    { gitignore: '.gitignore', dockerignore: '.dockerignore', npmrc: '.npmrc' },
   );
   if (standalone) postProcessStandalone(dir, files);
   return { dir, files };
@@ -100,7 +100,17 @@ function postProcessStandalone(dir: string, files: string[]): void {
   // preset; a standalone one runs it itself (template/standalone/eslint.config.js).
   const eslintConfig = readJson<PackageJson>(join(repoRoot, 'packages/eslint-config/package.json'));
   const root = readJson<PackageJson>(join(repoRoot, 'package.json'));
-  pkg.scripts = { ...pkg.scripts, lint: 'eslint .' };
+  pkg.scripts = {
+    ...pkg.scripts,
+    lint: 'eslint .',
+    // See template/standalone/dashboard.pnpmfile.mjs. Without a lockfile, so the committed one keeps
+    // the published versions.
+    'deps:local':
+      'PNPM_CONFIG_GLOBAL_PNPMFILE=dashboard.pnpmfile.mjs PNPM_CONFIG_LOCKFILE=false pnpm install',
+    'deps:published': 'pnpm install --frozen-lockfile',
+  };
+  // CI and corepack take the pnpm version from here.
+  pkg.packageManager = root.packageManager;
   pkg.devDependencies = {
     ...pkg.devDependencies,
     '@oakestra/eslint-config': `^${eslintConfig.version}`,

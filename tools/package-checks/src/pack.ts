@@ -18,8 +18,9 @@ export interface PackedPackage {
 /**
  * Packs every published package into `destination` and returns them in publish order. pnpm, not
  * npm, packs: it runs `prepack` (the tsdown build of `dist/`), applies `publishConfig` and turns
- * `workspace:` ranges into versions, exactly as a publish would. A tarball of an earlier run with
- * the same name is replaced, so the directory can be reused.
+ * `workspace:` ranges into versions, exactly as a publish would. Tarballs of earlier runs are
+ * replaced, whatever their version, so the directory can be reused and an addon's `deps:local` finds
+ * one per package.
  */
 export function packPublishedPackages(
   destination: string,
@@ -33,8 +34,13 @@ export function packPublishedPackages(
       version: string;
     };
     // `@oakestra/dashboard-sdk` -> `oakestra-dashboard-sdk-0.1.0.tgz`, pnpm's naming.
-    const file = `${name.replace(/^@/, '').replace('/', '-')}-${version}.tgz`;
-    rmSync(join(destination, file), { force: true });
+    const base = `${name.replace(/^@/, '').replace('/', '-')}-`;
+    const file = `${base}${version}.tgz`;
+    for (const old of readdirSync(destination)) {
+      if (old.startsWith(base) && /^\d.*\.tgz$/.test(old.slice(base.length))) {
+        rmSync(join(destination, old));
+      }
+    }
     if (!quiet) console.log(`\n$ pnpm pack  (in ${dir})`);
     execFileSync('pnpm', ['pack', '--pack-destination', destination], {
       cwd: dir,

@@ -161,7 +161,9 @@ describe('users (linked addon)', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: /Application Provider/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Create user' }));
 
-    expect(await screen.findByTestId('user-created')).toHaveTextContent(password);
+    expect(await screen.findByRole('dialog', { name: 'User erin created' })).toHaveTextContent(
+      password,
+    );
     expect(invalidate).toHaveBeenCalledWith({ queryKey: platformQueryKeys.organizations() });
     const created = mockStore.data.users.find((u) => u.name === 'erin');
     expect(created).toMatchObject({ email: 'erin@example.com', password });
@@ -250,8 +252,8 @@ describe('users (linked addon)', () => {
   it('marks the own item and offers to clear a role filter without matches', async () => {
     const { user } = renderUsers(undefined, '/users?role=Nobody');
 
-    expect(await screen.findByText('No users with this role')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Clear filter' }));
+    expect(await screen.findByText('No results')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(within(await findRow('Admin')).getByText('You')).toBeVisible();
   });
 
@@ -331,7 +333,7 @@ describe('users (linked addon)', () => {
     await user.type(within(dialog).getByLabelText('Password'), 'password-123');
     await user.click(within(dialog).getByRole('checkbox', { name: /Application Provider/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Create user' }));
-    await screen.findByTestId('user-created');
+    const created = await screen.findByRole('dialog', { name: 'User eve created' });
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Copy Password' })).toHaveFocus(),
     );
@@ -340,10 +342,10 @@ describe('users (linked addon)', () => {
     await user.keyboard('{Escape}');
     // A click on the overlay; user-event refuses it because the body has no pointer events.
     fireEvent.pointerDown(document.querySelector('[data-slot="dialog-overlay"]')!);
-    expect(screen.getByTestId('user-created')).toHaveTextContent('password-123');
+    expect(created).toHaveTextContent('password-123');
 
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    await waitFor(() => expect(screen.queryByTestId('user-created')).not.toBeInTheDocument());
+    await waitFor(() => expect(created).not.toBeInTheDocument());
     expect(router.state.location.search).toBe('');
   });
 

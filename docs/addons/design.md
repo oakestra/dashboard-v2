@@ -325,8 +325,9 @@ Things to know:
 - A row that changes its layout with the width uses container queries, not breakpoints of the window,
   because the sidebar takes part of the window: put `ex:@container/pools` on an element around the
   list and write `ex:@2xl/pools:flex-row` in the row.
-- `emptyState` is for "there is nothing yet", `noResultsState` for "the search matched nothing". The
-  default for the second is already right.
+- `emptyState` is for "there is nothing yet", `noResultsState` for "the search or the filters matched
+  nothing". The default for the second is already right. If you filter the rows yourself or in the
+  backend, set `filtered`, or the list takes the missing rows for "nothing yet".
 - Search, sort and paging are uncontrolled. To keep them in the URL, spread the result of
   [`useListParams`](reference.md#hooks-and-helpers) into the list. A list keeps its page when its data
   changes, so if you filter the rows yourself without that hook, control `pagination` and go back to
@@ -442,8 +443,69 @@ function Jobs({ jobs }: { jobs: Job[] }) {
 }
 ```
 
-`useListParams` goes back to the first page when a filter changes. If you keep the filter in your own
-state instead, control `pagination` and reset it yourself.
+`useListParams` goes back to the first page when a filter changes. Its `dataList` also tells the list
+that a filter is set, so a filter without matches shows "No results" with "Clear filters". If you
+keep the filter in your own state instead, control `pagination` and reset it yourself, and pass
+`filtered` and `onClearFilters`.
+
+### Loading more
+
+When the backend hands out the rows in batches, pass `more`. The list then shows every loaded row, how
+many there are and a "Load more" button instead of the pager:
+
+```tsx
+import { useAddonClient, useAddonQueryKey, useListParams } from '@oakestra/dashboard-sdk';
+import { OptionSelect, QueryState } from '@oakestra/ui';
+import { DataList } from '@oakestra/ui/data-table';
+import { useInfiniteQuery } from '@tanstack/react-query';
+
+function JobHistory() {
+  const client = useAddonClient();
+  const addonKey = useAddonQueryKey();
+  const { filters, dataList } = useListParams({ filters: ['result'] });
+  const result = filters.result.value;
+  const jobs = useInfiniteQuery({
+    queryKey: addonKey('jobs', { result }),
+    queryFn: ({ pageParam, signal }) =>
+      client.get('/jobs', { query: { result, cursor: pageParam }, schema: jobPageSchema, signal }),
+    initialPageParam: '',
+    getNextPageParam: (page) => page.next_cursor,
+  });
+
+  return (
+    <QueryState query={jobs} skeleton="list" errorTitle="Could not load the jobs">
+      {({ pages }) => (
+        <DataList
+          {...dataList}
+          label="Jobs"
+          noun="job"
+          data={pages.flatMap((page) => page.items)}
+          getRowId={(job) => job.id}
+          renderItem={(job) => <JobItem job={job} />}
+          hideSearch
+          more={{
+            hasMore: jobs.hasNextPage,
+            pending: jobs.isFetchingNextPage,
+            onLoadMore: () => void jobs.fetchNextPage(),
+          }}
+          toolbar={
+            <OptionSelect
+              label="Filter by result"
+              options={RESULTS}
+              emptyOption={{ label: 'All results' }}
+              value={result ?? ''}
+              onValueChange={(value) => filters.result.onValueChange(value || null)}
+            />
+          }
+        />
+      )}
+    </QueryState>
+  );
+}
+```
+
+The search box and `sortOptions` only see the loaded rows. Leave both out, or say so in
+`searchPlaceholder` ("Search loaded jobs"), and let the backend sort.
 
 ### Search without a list
 
@@ -463,6 +525,53 @@ function LogSearch() {
   );
 }
 ```
+
+## First run
+
+An addon that needs some setup before it does anything shows the steps on its first page, above
+the content or in its place. `StepList` and `Step` draw them:
+
+```tsx
+import { usePreference } from '@oakestra/dashboard-sdk';
+import { Button, SectionCard, Step, StepList } from '@oakestra/ui';
+
+export function Setup({ steps }: { steps: SetupStep[] }) {
+  const [hidden, setHidden] = usePreference('setup.hidden', false);
+  const done = steps.filter((step) => step.status === 'done').length;
+  if (hidden || done === steps.length) return null;
+  return (
+    <SectionCard
+      title="Set up the runner"
+      actions={
+        <Button variant="ghost" size="sm" onClick={() => setHidden(true)}>
+          Hide
+        </Button>
+      }
+    >
+      <StepList label="Setup steps" done={done} total={steps.length}>
+        {steps.map((step) => (
+          <Step
+            key={step.id}
+            status={step.status}
+            title={step.title}
+            description={step.detail}
+            action={step.status === 'done' ? undefined : <StepAction step={step} />}
+          />
+        ))}
+      </StepList>
+    </SectionCard>
+  );
+}
+```
+
+- Let the backend say what is done, so everybody sees the same state and a step that breaks later
+  shows as `failed`. `blocked` is a step that waits for another one.
+- Keep it to a few steps, each with one action. Mark a step people can skip with `optional` and
+  leave it out of `done` and `total`.
+- With `open` and `onOpenChange` a step folds up to its title. Open the first one that is not done.
+- Remove the list when everything is done. Hiding it earlier is a personal choice, so it goes in
+  `usePreference`.
+- People who may not do a step still see it, without the action.
 
 ## Status
 
@@ -576,11 +685,31 @@ Never print a raw number or timestamp. The format helpers give every addon the s
 - `formatCount(1234)` is "1.2K", `formatDuration(200000)` is "3 min 20 s", `formatBytes`,
   `formatMegabytes`, `formatPercent`, `plural(2, 'pool')`, `formatDate`, `formatDateTime` and
   `formatAge` cover the rest. A missing value comes out as "-".
+- For a duration that is still running, `useNow(1_000)` is a clock. Every tick renders the component, so
+  give it one of its own: `<>{formatDuration(useNow(1_000) - startedAt)}</>`.
 - Numbers in tables and tiles use tabular figures (`ex:tabular-nums`) so columns line up.
+
+### Usage against a limit
+
+`Meter` shows how much of a limit is used, `Progress` how far some work is. Set the `tone` of a
+`Meter` yourself, and only once the value needs attention:
+
+```tsx
+import { Meter, formatCount } from '@oakestra/ui';
+
+<Meter
+  label="Tokens this month"
+  value={used}
+  max={limit}
+  valueText={`${formatCount(used)} of ${formatCount(limit)}`}
+  tone={used >= limit ? 'destructive' : used >= limit * 0.8 ? 'warning' : undefined}
+/>;
+```
 
 ### Code and identifiers
 
-`InlineCode` is for an id or a command inside a sentence. `CodeBlock` shows a multi-line value
+`InlineCode` is for an id or a command inside a sentence, `CopyableValue` for one that people take
+somewhere else, such as a base URL in a `Fact`. `CodeBlock` shows a multi-line value
 (a config, a command) with a copy button; `language` is only a label, there is no highlighting.
 
 ```tsx
@@ -605,6 +734,105 @@ import { LogViewer } from '@oakestra/ui';
 />;
 ```
 
+### Chats
+
+`MessageList` and `Composer` from `@oakestra/ui/chat` are the two halves of a chat. Put them below each
+other in a flex column of limited height, such as the last child of a `<Page fill>`. How a message
+looks is up to you. Here is one with a user bubble, a reasoning block and an answer that is streamed
+with [`client.events()`](reference.md#calling-your-addons-backend):
+
+```tsx
+import { useAddonClient, describeError } from '@oakestra/dashboard-sdk';
+import { cn, focusRingClassName } from '@oakestra/ui';
+import { Composer, MessageList } from '@oakestra/ui/chat';
+import { useState } from 'react';
+
+interface Turn {
+  id: string;
+  question: string;
+  reasoning: string;
+  answer: string;
+  error?: string;
+}
+
+export function Chat() {
+  const client = useAddonClient();
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [draft, setDraft] = useState('');
+  const [running, setRunning] = useState<AbortController | null>(null);
+
+  const send = async (question: string) => {
+    const id = crypto.randomUUID();
+    const update = (change: (turn: Turn) => Partial<Turn>) =>
+      setTurns((all) => all.map((turn) => (turn.id === id ? { ...turn, ...change(turn) } : turn)));
+    const controller = new AbortController();
+    setDraft('');
+    setRunning(controller);
+    setTurns((all) => [...all, { id, question, reasoning: '', answer: '' }]);
+    try {
+      const events = client.events<{ reasoning?: string; text?: string }>('/chat', {
+        method: 'POST',
+        body: { question },
+        signal: controller.signal,
+      });
+      for await (const { data } of events) {
+        update((turn) => ({
+          reasoning: turn.reasoning + (data.reasoning ?? ''),
+          answer: turn.answer + (data.text ?? ''),
+        }));
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) update(() => ({ error: describeError(error) }));
+    } finally {
+      setRunning(null);
+    }
+  };
+
+  return (
+    <section aria-label="Assistant" className="ex:flex ex:flex-col ex:rounded-lg ex:border">
+      <MessageList empty="Ask something about your services.">
+        {turns.map((turn, index) => (
+          <div key={turn.id} className="ex:flex ex:flex-col ex:gap-4">
+            <p className="ex:max-w-[85%] ex:self-end ex:rounded-lg ex:bg-muted ex:px-3 ex:py-2 ex:whitespace-pre-wrap">
+              <span className="ex:sr-only">You: </span>
+              {turn.question}
+            </p>
+            <div aria-busy={running !== null && index === turns.length - 1}>
+              {turn.reasoning ? (
+                <details className="ex:text-muted-foreground">
+                  <summary className={cn('ex:cursor-pointer ex:rounded-sm', focusRingClassName)}>
+                    Reasoning
+                  </summary>
+                  <p className="ex:whitespace-pre-wrap">{turn.reasoning}</p>
+                </details>
+              ) : null}
+              <p className="ex:whitespace-pre-wrap">{turn.answer}</p>
+              {turn.error ? <p className="ex:text-destructive">{turn.error}</p> : null}
+            </div>
+          </div>
+        ))}
+      </MessageList>
+      <div className="ex:p-4">
+        <Composer
+          value={draft}
+          onValueChange={setDraft}
+          onSend={(question) => void send(question)}
+          onStop={() => running?.abort()}
+          pending={running !== null}
+        />
+      </div>
+    </section>
+  );
+}
+```
+
+- The list follows the end only while the reader is there. After they scroll up or open the
+  reasoning, new text leaves the view alone and "Latest message" brings them back.
+- `aria-busy` on the answer that is being written keeps a screen reader from reading every piece.
+- `submitKey="mod+enter"` makes Enter a new line, for longer texts. `actions` holds controls next to
+  the Send button, and `canSend` replaces the rule that a message needs text, for one that is only
+  a file. `placeholder`, `maxLength`, `autoFocus` and `ref` go to the text box.
+
 ### Charts
 
 `TimeSeriesChart` from `@oakestra/ui/chart` draws values over time. The chart library is only
@@ -613,6 +841,8 @@ downloaded when the first chart renders.
 - `data` is one series of `{ timestamp, value }` points. For several lines with a legend pass
   `series` instead, a list of `{ key, label, data }`; they need not be sampled at the same times.
 - A `value` of `null` is a gap in the line.
+- `stacked` puts several `series` on top of each other, so the upper edge is the sum. A missing
+  sample counts as 0 there, so give every series the same timestamps.
 - `unit` is `percent`, `bytes`, `number` or a formatting function. `percent` starts at 0; `domain` sets
   the ends of the axis yourself.
 - `label` is the accessible name, and `showLabel` also draws it.
@@ -637,8 +867,8 @@ import { ChartCard, TimeSeriesChart } from '@oakestra/ui/chart';
 For any other chart, build your own from the Recharts parts in `@oakestra/ui/chart-primitives` (see the
 [reference](reference.md#oakestraui)). Take colours from the shared palette and never write a colour of
 your own: `seriesColor(index)` is the CSS variable of the n-th series, `assignSeriesColors(keys)`
-gives every key a stable colour, and `useChartColors()` returns concrete colour strings for
-drawing code that cannot use `var()` (canvas), updated when the theme changes.
+gives every key a colour whatever the order of the data, and `useChartColors()` returns concrete
+colour strings for drawing code that cannot use `var()` (canvas), updated when the theme changes.
 
 ```tsx
 import { seriesColor } from '@oakestra/ui/chart';
@@ -647,6 +877,24 @@ const config = {
   cpu: { label: 'CPU', color: seriesColor(0) },
   memory: { label: 'Memory', color: seriesColor(1) },
 };
+```
+
+When a filter or a refetch changes which series there are, `useSeriesColors(keys, { other })` keeps
+the colour of each one. `other` is the key of the series that sums up the rest, it is grey:
+
+```tsx
+import { TimeSeriesChart, useSeriesColors } from '@oakestra/ui/chart';
+
+const colors = useSeriesColors(
+  groups.map((group) => group.key),
+  { other: 'other' },
+);
+
+<TimeSeriesChart
+  label="Tokens per model"
+  stacked
+  series={groups.map((group) => ({ ...group, color: colors[group.key] }))}
+/>;
 ```
 
 ## Looking like the dashboard

@@ -1,6 +1,6 @@
 import { Page, SectionCard } from '@oakestra/ui';
 
-export function MethodologyPage() {
+export default function MethodologyPage() {
   return (
     <Page title="Methodology" description="How the numbers on these pages are made.">
       <SectionCard title="These are estimates">

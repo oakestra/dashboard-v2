@@ -16,7 +16,6 @@ import {
   cn,
   ConfirmDialog,
   EmptyState,
-  focusRingClassName,
   NotFoundState,
   Page,
   QueryState,
@@ -24,10 +23,11 @@ import {
   StatCard,
   StatGroup,
   Subsection,
-  CopyButton,
+  CopyableValue,
   formatBytes,
   formatPercent,
   formatRelativeTime,
+  textLinkClassName,
 } from '@oakestra/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -182,12 +182,7 @@ function InstanceBody({
   const infrastructurePath = usePlatformPath('infrastructure');
   const host = instanceHost(instance);
   const mono = (value: string | undefined) =>
-    value ? (
-      <span className="inline-flex items-center gap-1">
-        <span className="font-mono text-xs">{value}</span>
-        <CopyButton value={value} label={`Copy ${value}`} size="icon-xs" />
-      </span>
-    ) : undefined;
+    value ? <CopyableValue value={value} label={`Copy ${value}`} className="text-xs" /> : undefined;
   const state = instanceState(instance, new Map(cluster && [[cluster._id, cluster]]));
   const { tone: statusTone, label: statusLabel } = state;
   const problem = instanceProblem(instance);
@@ -199,7 +194,7 @@ function InstanceBody({
       infrastructurePath && permissions.hasAnyRole(INFRASTRUCTURE_ROLES) ? (
         <Link
           to={infrastructurePath('clusters', instance.cluster_id)}
-          className={cn('rounded-sm font-medium text-primary hover:underline', focusRingClassName)}
+          className={cn(textLinkClassName, 'font-medium')}
         >
           {clusterName}
         </Link>

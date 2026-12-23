@@ -98,6 +98,22 @@ describe('useListParams', () => {
     expect(result.current.list.dataList.pagination.pageIndex).toBe(1);
   });
 
+  it('knows whether something narrows the list, and clears it in one go', () => {
+    const { result } = renderList('/x?status=failed&q=web&page=2&sort=newest&tab=a', {
+      filters: ['status', 'pool'],
+    });
+    expect(result.current.list.filtered).toBe(true);
+    expect(result.current.list.dataList.filtered).toBe(true);
+    act(() => result.current.list.dataList.onClearFilters());
+    expect(result.current.location.search).toBe('?sort=newest&tab=a');
+    expect(result.current.list.filtered).toBe(false);
+
+    act(() => result.current.list.setSearch('web'));
+    expect(result.current.list.filtered).toBe(true);
+    act(() => result.current.list.clearFilters());
+    expect(result.current.list.search).toBe('');
+  });
+
   it('keeps its handlers stable while the URL changes', () => {
     const { result } = renderList('/x', { filters: ['status'] });
     const { onGlobalFilterChange } = result.current.list.dataList;

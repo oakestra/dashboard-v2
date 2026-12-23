@@ -24,19 +24,20 @@ const sortOptions: readonly DataListSortOption<Fruit>[] = [
   { value: 'heaviest', label: 'Heaviest first', sortValue: (fruit) => fruit.weight, desc: true },
 ];
 
-function renderList(props: Partial<React.ComponentProps<typeof DataList<Fruit>>> = {}) {
-  render(
-    <DataList
-      label="Fruits"
-      noun="fruit"
-      data={fruits}
-      getRowId={(fruit) => fruit.id}
-      renderItem={(fruit) => <span>{fruit.name}</span>}
-      searchValue={searchValue}
-      {...props}
-    />,
-  );
-}
+type ListProps = Partial<React.ComponentProps<typeof DataList<Fruit>>>;
+
+const fruitList = (props: ListProps = {}) => (
+  <DataList
+    label="Fruits"
+    noun="fruit"
+    data={fruits}
+    getRowId={(fruit) => fruit.id}
+    renderItem={(fruit) => <span>{fruit.name}</span>}
+    searchValue={searchValue}
+    {...props}
+  />
+);
+const renderList = (props?: ListProps) => render(fruitList(props));
 
 const names = () =>
   within(screen.getByRole('list', { name: 'Fruits' }))
@@ -175,6 +176,114 @@ describe('<DataList>', () => {
       await userEvent.click(screen.getByRole('combobox', { name: 'Sort Fruits' }));
       await userEvent.click(await screen.findByRole('option', { name: 'Heaviest first' }));
       expect(screen.getByText('Page 1 of 3')).toBeVisible();
+    });
+  });
+
+  describe('with filters of its own', () => {
+    it('says that nothing matches, and offers to clear them', async () => {
+      const onClearFilters = vi.fn();
+      const onGlobalFilterChange = vi.fn();
+      renderList({
+        data: [],
+        filtered: true,
+        onClearFilters,
+        globalFilter: 'kiwi',
+        onGlobalFilterChange,
+        emptyState: <p>No fruit yet</p>,
+      });
+      expect(screen.getByText('No results')).toBeVisible();
+      expect(screen.queryByText('No fruit yet')).not.toBeInTheDocument();
+      // The search may be the reason, so its box stays.
+      expect(screen.getByRole('searchbox')).toHaveValue('kiwi');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+      expect(onClearFilters).toHaveBeenCalledOnce();
+      expect(onGlobalFilterChange).toHaveBeenLastCalledWith('');
+    });
+
+    it('only clears the search when that is what hides the filtered items', async () => {
+      const onClearFilters = vi.fn();
+      renderList({ filtered: true, onClearFilters });
+      await userEvent.type(screen.getByRole('searchbox'), 'kiwi');
+      await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+      expect(names()).toHaveLength(3);
+      expect(onClearFilters).not.toHaveBeenCalled();
+    });
+
+    it('has no button without a way to clear them', () => {
+      renderList({ data: [], filtered: true });
+      expect(screen.getByText('No results')).toBeVisible();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('with more to load', () => {
+    const more = (props = {}) => ({ hasMore: true, pending: false, onLoadMore: vi.fn(), ...props });
+
+    it('shows every loaded item, whatever page the state names, and no pager', () => {
+      renderList({
+        more: more(),
+        pageSizeOptions: [2],
+        pagination: { pageIndex: 4, pageSize: 2 },
+        onPaginationChange: () => {},
+      });
+      expect(names()).toHaveLength(3);
+      expect(screen.getByText('3 fruits loaded')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    });
+
+    it('says when the search only saw the loaded items', async () => {
+      const load = more();
+      renderList({ more: load });
+      await userEvent.type(screen.getByRole('searchbox'), 'me');
+      expect(screen.getByText('1 of 3 loaded fruits')).toBeVisible();
+      await userEvent.type(screen.getByRole('searchbox'), 'xx');
+      expect(screen.getByText(/^Nothing loaded so far matches/)).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+      expect(load.onLoadMore).toHaveBeenCalledOnce();
+    });
+
+    it('is busy while a batch loads, and hands the focus on after the last one', async () => {
+      const props = {
+        label: 'Fruits',
+        noun: 'fruit',
+        getRowId: (fruit: Fruit) => fruit.id,
+        renderItem: (fruit: Fruit) => fruit.name,
+      };
+      const { rerender } = render(
+        <DataList {...props} data={fruits.slice(0, 2)} more={more({ label: 'Load older' })} />,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Load older' }));
+      rerender(
+        <DataList
+          {...props}
+          data={fruits.slice(0, 2)}
+          more={more({ label: 'Load older', pending: true })}
+        />,
+      );
+      expect(screen.getByRole('button', { name: 'Load older' })).toBeDisabled();
+      rerender(<DataList {...props} data={fruits} more={more({ hasMore: false })} />);
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.getByText('3 fruits')).toHaveFocus();
+    });
+
+    it('gives the focus back to the button when there is still more', async () => {
+      const load = more();
+      const { rerender } = renderList({ more: load });
+      const button = screen.getByRole('button', { name: 'Load more' });
+      await userEvent.click(button);
+      rerender(fruitList({ more: { ...load, pending: true } }));
+      // What a browser does with a focused button that is disabled, and jsdom does not.
+      button.blur();
+      rerender(fruitList({ more: load }));
+      expect(button).toHaveFocus();
+    });
+
+    it('does not claim that nothing matches the filters while there is more', () => {
+      renderList({ data: [], filtered: true, onClearFilters: vi.fn(), more: more() });
+      expect(screen.getByText(/^Nothing loaded so far matches these filters/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Clear filters' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Load more' })).toBeVisible();
     });
   });
 

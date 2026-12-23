@@ -77,6 +77,11 @@ The plugin also does this for you:
 - **Prefix check.** `vite build` fails when the CSS it emits could style the dashboard: a class
   selector without your prefix, or a rule without any class (`body`, `*`). `vite` (dev) prints the
   same message as a warning. See [styling](#styling).
+- **Startup size.** `vite build` warns when more than 60 kB (before minification) of your code and the
+  libraries you bundle load on every dashboard page, and names the largest parts. An addon with lazy
+  pages has 9 to 36 kB there, one that imports its pages directly 100 kB and more. Shared packages and
+  the Module Federation runtime do not count. See
+  [the tutorial](README.md#step-3-define-the-addon) for how to load pages.
 - **SDK range check.** `vite build` fails when `ui.sdk` in `marketplace-definition.json` belongs to
   another breaking version than the SDK you build with.
 - **Test defaults.** Vitest reads `vite.config.ts` when there is no `vitest.config.ts`, and the
@@ -117,7 +122,8 @@ The dev server and `vite preview` then pass `/api/...` on to it, WebSockets incl
 removed like the nginx of the addon template does. With the
 [dev override](README.md#step-10-run-it-locally-with-the-dev-override) the dashboard sends the
 requests of `useAddonClient()` there too, so nothing else needs to be configured. If your backend
-expects other paths, pass an object: `backend: { target, rewrite: (path) => path }` keeps `/api`.
+expects other paths, pass an object: `backend: { target, rewrite: (path) => path }` keeps `/api`, and
+`rewrite: (path) => path.replace(/^\/api/, '/admin')` matches an `API_UPSTREAM` that ends in `/admin`.
 
 ### Shared dependencies
 
@@ -125,15 +131,15 @@ expects other paths, pass an object: `backend: { target, rewrite: (path) => path
 libraries for the shell and every addon. All of them are **singletons**: exactly one copy exists
 on the page.
 
-| Package                                                                                                                                         | `requiredVersion`    |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `react`, `react-dom`                                                                                                                            | `^19.0.0`            |
-| `react-router`                                                                                                                                  | `^8.0.0`             |
-| `@tanstack/react-query`                                                                                                                         | `^5.0.0`             |
-| `@oakestra/dashboard-sdk`, `@oakestra/api`                                                                                                      | `^` + `SDK_VERSION`  |
-| `@oakestra/ui` and its entries `/form`, `/chart`, `/chart-primitives`, `/data-table`, `/combobox`, `/command`, `/map`, `/location-map`, `/flow` | `^` + the ui version |
-| `react-hook-form`, `@hookform/resolvers`                                                                                                        | `^7.50.0`, `^7.0.0`  |
-| `zod`                                                                                                                                           | `^4.0.0`             |
+| Package                                                                                                                                                  | `requiredVersion`    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `react`, `react-dom`                                                                                                                                     | `^19.0.0`            |
+| `react-router`                                                                                                                                           | `^8.0.0`             |
+| `@tanstack/react-query`                                                                                                                                  | `^5.0.0`             |
+| `@oakestra/dashboard-sdk`, `@oakestra/api`                                                                                                               | `^` + `SDK_VERSION`  |
+| `@oakestra/ui` and its entries `/form`, `/chart`, `/chart-primitives`, `/data-table`, `/combobox`, `/chat`, `/command`, `/map`, `/location-map`, `/flow` | `^` + the ui version |
+| `react-hook-form`, `@hookform/resolvers`                                                                                                                 | `^7.50.0`, `^7.0.0`  |
+| `zod`                                                                                                                                                    | `^4.0.0`             |
 
 List `react-hook-form`, `@hookform/resolvers` and `zod` in your `package.json` when you use forms or
 schemas. The build takes the types from there, at runtime the shell's copies are used. The shell's
@@ -371,7 +377,9 @@ An addon made with `pnpm create:addon` has this file as `docker/default.conf.tem
 optional `/api/` proxy for the addon's own backend (`useAddonClient()`). Its Dockerfile copies the
 template to `/etc/nginx/templates/` and defines `API_UPSTREAM` as empty, so a UI-only addon answers
 `/api/` with 404. Run the container with `-e API_UPSTREAM=http://<backend>:<port>` to enable it
-(scheme, host and port only: a path or trailing slash would replace every request's path).
+(no trailing slash). It may end in a path: with `http://<backend>:<port>/admin`, `/api/pools` reaches the
+backend as `/admin/pools`. The counterpart in development is `rewrite`, see
+[the backend during development](#the-backend-during-development).
 
 `no-cache` means "revalidate before use", not "never store". Keep these headers when you write
 your own config. If a CDN or another proxy sits in front of the dashboard, it must respect them.
@@ -586,21 +594,50 @@ pnpm create:addon insights --prefix ins --dir ../insights
 ```
 
 It writes the addon outside the repository with `@oakestra/*` as semver ranges of the current
-package versions, a self-contained `tsconfig.json`, `eslint.config.js`, a Dockerfile that builds from
-the addon's own directory and a short README.
+package versions and everything an own repository needs:
+
+| File                                | Purpose                                                                                |
+| ----------------------------------- | -------------------------------------------------------------------------------------- |
+| `tsconfig.json`, `eslint.config.js` | Self-contained compiler options and the lint preset                                    |
+| `.npmrc`                            | Where `@oakestra/*` comes from. No token                                               |
+| `pnpm-workspace.yaml`               | Lets pnpm install a dashboard release on the day it is published                       |
+| `dashboard.pnpmfile.mjs`            | For `pnpm deps:local`, see [unreleased packages](#working-against-unreleased-packages) |
+| `Dockerfile`                        | Builds from the addon's own directory, with the token as a build secret                |
+| `.github/workflows/ci.yml`          | Install, typecheck, lint, test and build on every push and pull request                |
+| `README.md`                         | The commands                                                                           |
 
 `@oakestra/dashboard-sdk`, `@oakestra/ui`, `@oakestra/api` and `@oakestra/eslint-config` are published
 to GitHub Packages, not to npmjs.com yet. Installing from there needs a GitHub token with
-`read:packages`, also for public packages:
+`read:packages`, also for public packages.
+
+The repository's `.npmrc` names the registry and nothing else:
 
 ```ini
-# .npmrc
 @oakestra:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
 ```
 
-The generated Dockerfile does not set up that token. Pass it to `pnpm install` as a build secret
-and copy the `.npmrc` before it, or build `dist/` outside the image.
+The token goes in your user config, once per machine:
+
+```sh
+gh auth refresh --scopes read:packages
+pnpm config set --global //npm.pkg.github.com/:_authToken "$(gh auth token)"
+```
+
+Don't put `//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}` in the repository's `.npmrc`. pnpm 12 does
+not expand variables in credentials there, only in the user config, and asks the registry without a
+token. A real token would work, and end up in git.
+
+Docker and CI follow the same rule. The generated Dockerfile writes a user config that reads
+`NODE_AUTH_TOKEN` and gets the value as a build secret, which leaves no trace in the image:
+
+```sh
+NODE_AUTH_TOKEN=$(gh auth token) docker build --secret id=NODE_AUTH_TOKEN -t addon-insights-ui .
+```
+
+In the generated workflow, `actions/setup-node` writes the user config and the job's own
+`GITHUB_TOKEN` is the token, so there is no secret to set up. To build the image there, pass
+`secrets: NODE_AUTH_TOKEN=${{ secrets.GITHUB_TOKEN }}` to `docker/build-push-action`. Commit
+`pnpm-lock.yaml`: both install with `--frozen-lockfile`.
 
 To move an existing addon out of the monorepo by hand:
 
@@ -613,8 +650,8 @@ To move an existing addon out of the monorepo by hand:
 - `@oakestra/tsconfig` is internal to this repository and not published. Replace the `extends`
   in `tsconfig.json` with the compiler options of `packages/tsconfig/base.json` and
   `packages/tsconfig/react.json`.
-- Let the Dockerfile build the addon from its own directory (`pnpm install --frozen-lockfile`, then
-  `pnpm build`) instead of filtering the workspace.
+- Copy the other files of the table above from an addon you generate next to it, and set
+  `packageManager` in `package.json`, which CI takes the pnpm version from.
 
 `vite.config.ts`, `src/addon.css` and the code stay as they are: they import the same
 specifiers. CI builds `addons/example` and a generated addon this way on every run
@@ -646,24 +683,23 @@ run:
 pnpm pack:local            # or: pnpm pack:local --dir <directory>
 ```
 
-It builds and packs the four packages into `.local-packages/` (git-ignored) and prints an
-`overrides` block with their `file:` paths. Paste it into `pnpm-workspace.yaml` in the addon's
-repository (create the file if there is none) and run `pnpm install`:
+It builds and packs the four packages into `.local-packages/` (git-ignored). Then, in an addon that
+`pnpm create:addon --dir` made:
 
-```yaml
-overrides:
-  '@oakestra/api': 'file:/path/to/dashboard-v2/.local-packages/oakestra-api-0.1.1.tgz'
-  '@oakestra/dashboard-sdk': 'file:/path/to/dashboard-v2/.local-packages/oakestra-dashboard-sdk-0.1.1.tgz'
-  '@oakestra/ui': 'file:/path/to/dashboard-v2/.local-packages/oakestra-ui-0.1.1.tgz'
-  '@oakestra/eslint-config': 'file:/path/to/dashboard-v2/.local-packages/oakestra-eslint-config-0.1.1.tgz'
+```sh
+pnpm deps:local
 ```
 
-The overrides cover the addon's own dependencies and the packages' dependencies on each other, so
-`package.json` keeps its normal ranges. pnpm reads overrides from `pnpm-workspace.yaml` only; a
-`pnpm.overrides` field in `package.json` is ignored, and the install then fails on the registry.
-After a change in the dashboard repository, run `pnpm pack:local` again and
-`pnpm update "@oakestra/*"` in the addon; a plain `pnpm install` keeps the tarball its lockfile
-already pinned. Remove the overrides before you commit: the paths exist only on your machine.
+It installs `@oakestra/*` from those tarballs without touching `package.json`, `pnpm-lock.yaml` or
+`pnpm-workspace.yaml`, so there is nothing to undo before a commit. It looks for the dashboard in
+`dashboard-v2` next to the addon's repository; set `DASHBOARD_DIR` for another place. After a change in the
+dashboard, run `pnpm pack:local` and `pnpm deps:local` again. pnpm warns that `node_modules` is out of
+sync with the lockfile until `pnpm deps:published` installs the published versions again.
+
+An addon without the script can copy `dashboard.pnpmfile.mjs` and the two scripts from a generated one,
+or paste the `overrides` that `pnpm pack:local` prints into its `pnpm-workspace.yaml` and remove them
+before a commit. With overrides, run `pnpm update "@oakestra/*"` after every later `pnpm pack:local`; a
+plain `pnpm install` keeps the tarball its lockfile pinned.
 
 Do not use `link:` or `pnpm link` instead. A linked package resolves its own dependencies from
 the dashboard repository's `node_modules`, so the addon gets a second React, router and query

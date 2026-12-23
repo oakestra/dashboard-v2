@@ -29,7 +29,7 @@ import {
   type SettingControlProps,
   type SettingRowProps,
 } from '@oakestra/ui';
-import { Combobox, type ComboboxSource } from '@oakestra/ui/combobox';
+import { Combobox, type ComboboxProps, type ComboboxSource } from '@oakestra/ui/combobox';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type * as React from 'react';
@@ -345,7 +345,8 @@ type ComboboxFieldProps = BoundFieldProps &
     placeholder?: string;
     searchPlaceholder?: string;
     emptyText?: React.ReactNode;
-    renderOption?: (option: Option) => React.ReactNode;
+    renderOption?: ComboboxProps['renderOption'];
+    allowCustom?: ComboboxProps['allowCustom'];
     controlWidth?: SettingRowProps['controlWidth'];
   };
 
@@ -361,6 +362,7 @@ function ComboboxField({
   searchPlaceholder,
   emptyText,
   renderOption,
+  allowCustom,
   controlWidth = 'md',
   ...shell
 }: ComboboxFieldProps) {
@@ -388,6 +390,7 @@ function ComboboxField({
           searchPlaceholder={searchPlaceholder}
           emptyText={emptyText}
           renderOption={renderOption}
+          allowCustom={allowCustom}
         />
       )}
     </FieldShell>
@@ -1052,6 +1055,7 @@ export {
   CheckboxGroupField,
   ChoiceField,
   ComboboxField,
+  FieldShell,
   ListField,
   NumberField,
   PasswordField,
@@ -1063,6 +1067,7 @@ export {
   SwitchField,
   TextField,
   TextareaField,
+  split,
 };
 export type {
   BoundFieldProps,

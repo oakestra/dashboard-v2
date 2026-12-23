@@ -20,6 +20,7 @@ import {
   SliderField,
   SwitchField,
   TextField,
+  type ComboboxFieldProps,
 } from './fields';
 import { Form, FormDialog, SettingsForm } from './form';
 import { useSchemaForm, type ConfirmContent } from './schema-form';
@@ -822,11 +823,13 @@ describe('ComboboxField', () => {
     onSubmit = vi.fn(),
     readOnly,
     options = PEOPLE,
+    allowCustom,
   }: {
     owner: string;
     onSubmit?: () => unknown;
     readOnly?: boolean;
     options?: typeof PEOPLE;
+    allowCustom?: ComboboxFieldProps['allowCustom'];
   }) {
     const form = useSchemaForm({
       schema: z.object({ owner: z.string().min(1, 'Pick an owner.') }),
@@ -841,6 +844,7 @@ describe('ComboboxField', () => {
             label="Owner"
             description="Who gets the alerts."
             options={options}
+            allowCustom={allowCustom}
           />
         </FormSection>
       </SettingsForm>
@@ -859,6 +863,26 @@ describe('ComboboxField', () => {
     expect(control).toHaveTextContent('Bob');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ owner: 'u2' }));
+  });
+
+  it('takes a typed value with allowCustom', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <Owner
+        owner="u1"
+        onSubmit={onSubmit}
+        allowCustom={(text) => (text.length < 3 ? 'Use at least 3 characters.' : undefined)}
+      />,
+    );
+    const control = screen.getByRole('combobox', { name: 'Owner' });
+    await user.click(control);
+    await user.keyboard('er');
+    expect(screen.getByText('Use at least 3 characters.')).toBeInTheDocument();
+    await user.keyboard('in{Enter}');
+    expect(control).toHaveTextContent('erin');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ owner: 'erin' }));
   });
 
   it('keeps an unknown value, and shows the error and takes the focus when it is missing', async () => {

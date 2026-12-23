@@ -150,6 +150,43 @@ describe('TimeSeriesChart', () => {
     );
   });
 
+  it('stacks areas, with an axis that reaches the sum and a missing sample as 0', async () => {
+    const { container } = render(
+      <TimeSeriesChart
+        label="Traffic by model"
+        unit="bytes"
+        stacked
+        // Not used for a stack.
+        variant="line"
+        series={[
+          { key: 'a', label: 'A', data: minutes([300, 300, 300]) },
+          { key: 'b', label: 'B', data: minutes([300]) },
+        ]}
+      />,
+    );
+    await drawn(container);
+    const areas = container.querySelectorAll('.recharts-area-area');
+    expect(areas).toHaveLength(2);
+    expect(areas[1]).toHaveAttribute('fill', 'var(--color-s1)');
+    const ticks = [...container.querySelectorAll('.recharts-yAxis-tick-labels text')];
+    expect(ticks.at(-1)).toHaveTextContent('750 B');
+    // The summary has what was measured only.
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toContain(
+      'B: latest 300 B, lowest 300 B, highest 300 B',
+    );
+  });
+
+  it('says that there is no data in an empty stack', () => {
+    render(
+      <TimeSeriesChart
+        label="Traffic"
+        stacked
+        series={[{ key: 'a', label: 'A', data: minutes([null, null]) }]}
+      />,
+    );
+    expect(screen.getByText('No data yet')).toBeVisible();
+  });
+
   it('picks round, uniquely labelled ticks for short and long windows', () => {
     const start = Date.parse('2026-03-01T10:20:10Z');
 
@@ -200,6 +237,29 @@ describe('toRows', () => {
       [5, 4],
     ]);
     expect(rows.map((row) => row.measured[1])).toEqual([false, true, false, true, true]);
+  });
+});
+
+describe('toRows of a stack', () => {
+  it('takes a missing sample and a gap for 0, never for a value between its neighbours', () => {
+    const rows = toRows(
+      [
+        [0, 2, 4].map((timestamp) => ({ timestamp, value: 10 })),
+        [
+          { timestamp: 0, value: 6 },
+          { timestamp: 1, value: null },
+          { timestamp: 4, value: 6 },
+        ],
+      ],
+      true,
+    );
+    expect(rows.map((row) => row.values)).toEqual([
+      [10, 6],
+      [0, 0],
+      [10, 0],
+      [10, 6],
+    ]);
+    expect(rows.map((row) => row.measured[1])).toEqual([true, false, false, true]);
   });
 });
 

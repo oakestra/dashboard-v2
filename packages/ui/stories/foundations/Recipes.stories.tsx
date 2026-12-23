@@ -12,6 +12,7 @@ import {
   sectionTitleClassName,
   StatusBadge,
   stretchedLinkClassName,
+  textLinkClassName,
 } from '../../src';
 
 const CLUSTERS = [
@@ -117,6 +118,15 @@ export const OverlayTitle: Story = {
         The service is deployed to the cluster the scheduler picks.
       </p>
     </div>
+  ),
+};
+
+/** A link that stands on its own. One inside a sentence is underlined all the time. */
+export const TextLink: Story = {
+  render: () => (
+    <a href="#cluster" className={cn('text-sm', textLinkClassName)}>
+      edge-munich
+    </a>
   ),
 };
 

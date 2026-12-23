@@ -7,6 +7,7 @@ import {
   CHART_COLOR_COUNT,
   seriesColor,
   useChartColors,
+  useSeriesColors,
 } from './series-colors';
 
 afterEach(() => {
@@ -31,6 +32,49 @@ describe('assignSeriesColors', () => {
 
   it('ignores duplicate keys', () => {
     expect(Object.keys(assignSeriesColors(['a', 'a', 'b']))).toEqual(['a', 'b']);
+  });
+});
+
+describe('useSeriesColors', () => {
+  const setup = (keys: string[], other?: string) =>
+    renderHook((props: { keys: string[] }) => useSeriesColors(props.keys, { other }), {
+      initialProps: { keys },
+    });
+
+  it('starts like assignSeriesColors and keeps every color when keys come, go and move', () => {
+    const { result, rerender } = setup(['c', 'a', 'b']);
+    const first = result.current;
+    expect(first).toEqual(assignSeriesColors(['a', 'b', 'c']));
+    rerender({ keys: ['c'] });
+    expect(result.current).toEqual({ c: first.c });
+    rerender({ keys: ['0', 'c', 'b', 'a'] });
+    expect(result.current).toEqual({ ...first, '0': 'var(--chart-4)' });
+  });
+
+  it('paints the rest neutral, without using up a color', () => {
+    const { result } = setup(['a', 'rest', 'z'], 'rest');
+    expect(result.current).toEqual({
+      a: 'var(--chart-1)',
+      rest: 'var(--muted-foreground)',
+      z: 'var(--chart-2)',
+    });
+  });
+
+  it('gives the color of a key that is gone away only when no other is left', () => {
+    const all = Array.from({ length: CHART_COLOR_COUNT }, (_, index) => `k${index}`);
+    const { result, rerender } = setup(all);
+    const first = result.current;
+    rerender({ keys: [...all.slice(1), 'new'] });
+    expect(result.current.new).toBe(first.k0);
+    // Back again, and the two never share a color while another one is free.
+    rerender({ keys: ['k0', 'new', 'k5'] });
+    expect(new Set(Object.values(result.current)).size).toBe(3);
+    expect(result.current.k5).toBe(first.k5);
+  });
+
+  it('repeats colors with more keys than colors', () => {
+    const { result } = setup(Array.from({ length: 11 }, (_, index) => `k${index}`));
+    expect(new Set(Object.values(result.current)).size).toBe(CHART_COLOR_COUNT);
   });
 });
 

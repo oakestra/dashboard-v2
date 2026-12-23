@@ -18,6 +18,7 @@ import {
   SheetTitle,
   Subsection,
   CopyButton,
+  CopyableValue,
 } from '@oakestra/ui';
 import { PowerOffIcon, SettingsIcon, Trash2Icon } from 'lucide-react';
 import { Link } from 'react-router';
@@ -83,14 +84,11 @@ export function AddonDetailSheet({
                   </Fact>
                 ) : null}
                 <Fact label="Marketplace ID">
-                  <span className="flex min-w-0 items-center gap-1">
-                    <code className="truncate font-mono text-xs">{addon.marketplace_id}</code>
-                    <CopyButton
-                      value={addon.marketplace_id}
-                      label="Copy marketplace ID"
-                      size="icon-xs"
-                    />
-                  </span>
+                  <CopyableValue
+                    value={addon.marketplace_id}
+                    label="Copy marketplace ID"
+                    className="text-xs"
+                  />
                 </Fact>
               </FactList>
 

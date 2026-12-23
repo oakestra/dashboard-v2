@@ -2,11 +2,15 @@ import './addon.css';
 
 import { defineAddon } from '@oakestra/dashboard-sdk';
 import { PuzzleIcon } from 'lucide-react';
+import { lazy } from 'react';
 
-import { ClusterCrumb, ClusterDetailPage } from './pages/ClusterDetailPage';
-import { ClustersPage } from './pages/ClustersPage';
-import { SettingsPage } from './pages/SettingsPage';
+import { ClusterCrumb } from './ClusterCrumb';
 import { ClustersWidget } from './widgets/ClustersWidget';
+
+// index.tsx runs on every page of the dashboard, so pages load when someone opens them.
+const ClustersPage = lazy(() => import('./pages/ClustersPage'));
+const ClusterDetailPage = lazy(() => import('./pages/ClusterDetailPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 export default defineAddon({
   // First breadcrumb of the addon's pages; the index route needs no crumb of its own.

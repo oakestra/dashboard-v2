@@ -11,7 +11,7 @@ import { Link } from 'react-router';
 
 import { useSingletonProbe } from '../debug';
 
-export function ExamplePage() {
+export default function ExamplePage() {
   useSingletonProbe();
   const user = useCurrentUser();
   const notify = useNotify();
