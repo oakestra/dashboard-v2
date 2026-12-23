@@ -1,5 +1,5 @@
 import { useAddonPath } from '@oakestra/dashboard-sdk';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { Link } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
@@ -69,7 +69,10 @@ describe('core module and linked addon routes', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: c.heading })).toBeVisible();
     if (c.crumbs) {
-      expect(screen.getByTestId('breadcrumbs')).toHaveTextContent(`Overview${c.crumbs}`);
+      // A crumb shows a placeholder until its own query answers, which can be after the heading.
+      await waitFor(() =>
+        expect(screen.getByTestId('breadcrumbs')).toHaveTextContent(`Overview${c.crumbs}`),
+      );
     }
   });
 
