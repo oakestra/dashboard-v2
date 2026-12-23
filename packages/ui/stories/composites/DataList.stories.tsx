@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import { fn } from 'storybook/test';
 
 import {
   Button,
@@ -51,6 +53,8 @@ const sortOptions: readonly DataListSortOption<Cluster>[] = [
 const meta = {
   title: 'Composites/DataList',
   component: DataList<Cluster>,
+  // Centred, it would get no width: the list is a size container.
+  parameters: { layout: 'padded' },
   args: {
     label: 'Clusters',
     noun: 'cluster',
@@ -99,3 +103,33 @@ export const Grid: Story = {
 export const Loading: Story = { args: { data: undefined, loading: true } };
 
 export const Empty: Story = { args: { data: [] } };
+
+/** The backend pages, so the list grows instead of turning pages. */
+export const LoadMore: Story = {
+  render: function Render(args) {
+    const [count, setCount] = useState(10);
+    const [pending, setPending] = useState(false);
+    return (
+      <DataList
+        {...args}
+        data={clusters.slice(0, count)}
+        more={{
+          hasMore: count < clusters.length,
+          pending,
+          onLoadMore: () => {
+            setPending(true);
+            setTimeout(() => {
+              setCount((current) => current + 10);
+              setPending(false);
+            }, 600);
+          },
+        }}
+      />
+    );
+  },
+};
+
+/** A filter of the page left nothing, which is not the same as having nothing. */
+export const FilteredEmpty: Story = {
+  args: { data: [], filtered: true, onClearFilters: fn() },
+};

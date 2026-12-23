@@ -1,17 +1,17 @@
 /**
  * Vite plugin for addon UIs: the Module Federation setup the shell expects, the build and Vitest
- * defaults that go with it, a check that the addon's CSS cannot override the shell's classes, and
- * checks of the classes in the addon's source.
+ * defaults that go with it, a check that the addon's CSS cannot override the shell's classes, checks
+ * of the classes in the addon's source and a warning about code that loads on every page.
  *
  * Loaded by Node from an addon's vite.config.ts (like `./federation`): no browser-only imports,
  * explicit `.ts` extensions on relative imports. Not part of `sharedDeps`, it never runs in the
  * browser.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, posix, relative } from 'node:path';
 
 import { federation } from '@module-federation/vite';
-import type { Plugin, UserConfig } from 'vite';
+import type { Plugin, Rolldown, UserConfig } from 'vite';
 
 import {
   assertValidPrefix,
@@ -169,6 +169,68 @@ const SCRIPT_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const NOT_STYLESHEET = /[?&](?:raw|url)\b/;
 
 /**
+ * What an addon may load on every dashboard page, before minification, which is what the bundler
+ * reports per module. Addons with lazy pages have 9 to 36 kB there, addons that import their pages
+ * 104 kB and more (74 to 244 kB minified).
+ */
+const STARTUP_LIMIT = 60_000;
+
+const kilobytes = (size: number) => `${Math.round(size / 1000)} kB`;
+
+/** `src/pages/JobsPage.tsx`, or the package for a module of a dependency. */
+function describeModule(id: string, root: string): string {
+  const dependency = id.split('/node_modules/').slice(1).at(-1);
+  if (dependency === undefined) return relative(root, id);
+  return dependency
+    .split('/')
+    .slice(0, dependency.startsWith('@') ? 2 : 1)
+    .join('/');
+}
+
+/**
+ * The message for an addon that loads too much at startup: everything reachable from the chunk of
+ * the entry without a dynamic import. The shell evaluates that on each page it shows, the login
+ * excepted, whether or not the user ever opens the addon.
+ */
+function describeStartupCode(
+  bundle: Rolldown.OutputBundle,
+  entryFile: string,
+  root: string,
+): string | undefined {
+  const start = Object.values(bundle).find(
+    (output) => output.type === 'chunk' && entryFile in output.modules,
+  );
+  if (start === undefined) return undefined;
+
+  const sizes = new Map<string, number>();
+  const seen = new Set<string>();
+  const queue = [start.fileName];
+  for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+    const chunk = bundle[file];
+    if (seen.has(file) || chunk?.type !== 'chunk') continue;
+    seen.add(file);
+    queue.push(...chunk.imports);
+    for (const [id, module] of Object.entries(chunk.modules)) {
+      // Virtual modules are the glue to the shared packages and Vite's own helpers.
+      if (id.startsWith('\0') || id.startsWith('virtual:')) continue;
+      const name = describeModule(id.replace(/\?.*$/, ''), root);
+      if (name.startsWith('@module-federation/') || name in sharedDeps) continue;
+      sizes.set(name, (sizes.get(name) ?? 0) + module.renderedLength);
+    }
+  }
+
+  const total = [...sizes.values()].reduce((sum, size) => sum + size, 0);
+  if (total <= STARTUP_LIMIT) return undefined;
+  const largest = [...sizes].sort(([, a], [, b]) => b - a).slice(0, 5);
+  return [
+    `The dashboard loads ${kilobytes(total)} of this addon on every page, before minification. ` +
+      `More than ${kilobytes(STARTUP_LIMIT)} usually means that pages are imported directly. The largest parts:`,
+    ...largest.map(([name, size]) => `  ${name} (${kilobytes(size)})`),
+    "Load pages when they are opened: const JobsPage = lazy(() => import('./pages/JobsPage')).",
+  ].join('\n');
+}
+
+/**
  * Plugins for an addon UI's vite.config.ts, next to `react()` and `tailwindcss()`:
  *
  * ```ts
@@ -323,6 +385,9 @@ export function oakestraAddon(options: OakestraAddonOptions): Plugin[] {
           if (problem !== undefined) problems.push(problem);
         }
         if (problems.length > 0) this.error(problems.join('\n\n'));
+
+        const startupCode = describeStartupCode(bundle, posix.join(root, entry), root);
+        if (startupCode !== undefined) this.warn(startupCode);
       },
     },
   };

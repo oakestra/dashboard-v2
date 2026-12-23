@@ -25,8 +25,8 @@ export function listFiles(dir: string, prefix = ''): string[] {
 /**
  * Renders every file of the template directories into `target`, later directories overriding
  * earlier ones. Returns the written paths, relative to `target`. Files named in `rename` are
- * written under another name (npm and git treat `.gitignore` specially, so the template keeps it
- * as `gitignore`).
+ * written under another name (npm, pnpm and git act on files such as `.gitignore`, so the template
+ * keeps it as `gitignore`).
  */
 export function renderTree(
   templateDirs: string[],

@@ -24,5 +24,8 @@ export const sectionTitleClassName = 'text-base leading-6 font-semibold';
 /** Title of a dialog, sheet or alert dialog. */
 export const overlayTitleClassName = 'text-lg leading-6 font-semibold tracking-tight';
 
+/** A link or link-like button on its own. One inside a sentence is underlined all the time. */
+export const textLinkClassName = `rounded-sm text-primary underline-offset-4 hover:underline ${focusRingClassName}`;
+
 /** A note under a section or figure. */
 export const captionClassName = 'text-xs leading-5 text-muted-foreground';

@@ -1,9 +1,4 @@
-import {
-  useAddonContext,
-  useAddonPath,
-  useNotify,
-  type AddonCrumbProps,
-} from '@oakestra/dashboard-sdk';
+import { useAddonContext, useAddonPath, useNotify } from '@oakestra/dashboard-sdk';
 import {
   Button,
   CardGrid,
@@ -42,14 +37,7 @@ import { latestMetric, type FlProject } from '../data';
 import { projectsQuery } from '../queries';
 import { roundPercent, STATUS_LABEL, STATUS_TONE } from '../status';
 
-// Shares the page's query, so the crumb costs no extra request.
-export function ProjectCrumb({ params }: AddonCrumbProps) {
-  const { addonId } = useAddonContext();
-  const projects = useQuery(projectsQuery(addonId));
-  return projects.data?.find((project) => project.id === params.projectId)?.name ?? 'Project';
-}
-
-export function ProjectDetailPage() {
+export default function ProjectDetailPage() {
   const { projectId } = useParams();
   const { addonId } = useAddonContext();
   const addonPath = useAddonPath();

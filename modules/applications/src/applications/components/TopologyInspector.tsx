@@ -13,7 +13,6 @@ import {
   cn,
   Fact,
   FactList,
-  focusRingClassName,
   focusRingInsetClassName,
   formatBytes,
   formatPercent,
@@ -26,6 +25,7 @@ import {
   rowHoverClassName,
   StatusBadge,
   StatusDot,
+  textLinkClassName,
 } from '@oakestra/ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -56,8 +56,8 @@ import {
   placementNodeId,
 } from '../topology';
 
-// Links and select buttons in the panel read as links: primary text, underline on hover.
-const linkClassName = cn('rounded-sm text-left text-primary hover:underline', focusRingClassName);
+// Links and select buttons in the panel look the same.
+const linkClassName = cn(textLinkClassName, 'text-left');
 
 /**
  * The reason to act, above everything else in the body. The glyph carries the tone, the text stays

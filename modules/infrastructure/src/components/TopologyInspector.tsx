@@ -11,11 +11,11 @@ import {
 import { useAddonPath } from '@oakestra/dashboard-sdk';
 import {
   Button,
-  CopyButton,
+  CopyableValue,
   Fact,
   FactList,
   captionClassName,
-  focusRingClassName,
+  cn,
   formatBytes,
   formatPercent,
   formatRelativeTime,
@@ -24,6 +24,7 @@ import {
   plural,
   PointerGauge,
   StatusBadge,
+  textLinkClassName,
 } from '@oakestra/ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -50,11 +51,7 @@ import { useServiceAccess } from '../use-service-access';
 
 function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`${focusRingClassName} text-primary rounded-sm text-left hover:underline`}
-    >
+    <button type="button" onClick={onClick} className={cn(textLinkClassName, 'text-left')}>
       {children}
     </button>
   );
@@ -206,10 +203,7 @@ function WorkerBody({
         </Fact>
         {known && workerId !== shortWorkerId(workerId) ? (
           <Fact label="Worker ID">
-            <span className="flex items-start gap-1">
-              <span className="font-mono text-xs break-all">{workerId}</span>
-              <CopyButton value={workerId} label="Copy worker ID" size="icon-xs" />
-            </span>
+            <CopyableValue value={workerId} label="Copy worker ID" className="text-xs" />
           </Fact>
         ) : null}
         <Fact label="Instances">{entry.instances.length}</Fact>
@@ -238,10 +232,7 @@ function WorkerBody({
               >
                 <div className="flex items-baseline justify-between gap-3">
                   {servicePath ? (
-                    <Link
-                      to={servicePath}
-                      className="text-primary min-w-0 truncate hover:underline"
-                    >
+                    <Link to={servicePath} className={cn(textLinkClassName, 'min-w-0 truncate')}>
                       {service.microservice_name}
                     </Link>
                   ) : (

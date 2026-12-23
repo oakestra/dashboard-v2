@@ -30,7 +30,7 @@ const DEFAULTS: Settings = {
 };
 
 // Admins only: the route declares `roles: ['Admin']`. A demo: the values live as long as the page.
-export function SettingsPage() {
+export default function SettingsPage() {
   const notify = useNotify();
   const [saved, setSaved] = useState(DEFAULTS);
   const form = useSchemaForm({

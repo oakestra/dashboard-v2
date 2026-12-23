@@ -254,7 +254,12 @@ describe('the prefix check', () => {
         new TextEncoder().encode(String.raw`.ex\:flex{display:flex}.hidden{display:none}`),
       ),
       // Not CSS, even though it contains a selector-like string.
-      'assets/index.js': { type: 'chunk', fileName: 'assets/index.js', code: '".hidden{"' },
+      'assets/index.js': {
+        type: 'chunk',
+        fileName: 'assets/index.js',
+        code: '".hidden{"',
+        modules: {},
+      },
       'assets/notes.txt': asset('assets/notes.txt', '.hidden{display:none}'),
     });
     expect(run).toThrow(
@@ -306,6 +311,73 @@ describe('the prefix check', () => {
     const warn = vi.fn();
     callHook(plugin, 'transform', { warn }, '.hidden{display:none}', '/repo/src/addon.css');
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('the code an addon loads on every page', () => {
+  const root = '/repo/addons/x';
+  const chunk = (fileName: string, modules: Record<string, number>, imports: string[] = []) => ({
+    type: 'chunk',
+    fileName,
+    imports,
+    modules: Object.fromEntries(
+      Object.entries(modules).map(([id, renderedLength]) => [id, { renderedLength }]),
+    ),
+  });
+
+  function warnings(chunks: ReturnType<typeof chunk>[], entry?: string) {
+    const plugin = addonPlugin({ name: 'example', prefix: 'ex', entry });
+    callHook(plugin, 'configResolved', {}, { root, command: 'build' });
+    const warn = vi.fn<(message: string) => void>();
+    const bundle = Object.fromEntries(chunks.map((output) => [output.fileName, output]));
+    callHook(plugin, 'generateBundle', { warn }, {}, bundle);
+    return warn.mock.calls.map(([message]) => message);
+  }
+
+  it('names the largest parts of what is imported directly', () => {
+    const [message, ...rest] = warnings([
+      chunk(
+        'index.js',
+        { [`${root}/src/index.tsx`]: 2_000, [`${root}/src/pages/JobsPage.tsx`]: 41_000 },
+        ['lib.js'],
+      ),
+      chunk(
+        'lib.js',
+        {
+          '/repo/node_modules/.pnpm/@xterm+xterm@5/node_modules/@xterm/xterm/lib/a.js': 30_000,
+          '/repo/node_modules/.pnpm/@xterm+xterm@5/node_modules/@xterm/xterm/lib/b.js': 20_000,
+        },
+        // Chunks may import each other.
+        ['index.js'],
+      ),
+    ]);
+    expect(rest).toEqual([]);
+    expect(message).toContain('loads 93 kB of this addon on every page');
+    expect(message).toMatch(
+      / {2}@xterm\/xterm \(50 kB\)\n {2}src\/pages\/JobsPage\.tsx \(41 kB\)\n/,
+    );
+    expect(message).toContain("lazy(() => import('./pages/JobsPage'))");
+  });
+
+  it('leaves out lazy chunks, the federation runtime and shared packages', () => {
+    expect(
+      warnings([
+        chunk('index.js', { [`${root}/src/index.tsx`]: 2_000 }, ['glue.js', 'external.js']),
+        chunk('glue.js', {
+          '\0virtual:mf:loadShare': 90_000,
+          '/repo/node_modules/@module-federation/runtime/dist/index.js': 90_000,
+          '/repo/node_modules/react/cjs/react-jsx-runtime.production.js': 90_000,
+        }),
+        // Reached with import() only, so no chunk lists it in `imports`.
+        chunk('JobsPage.js', { [`${root}/src/pages/JobsPage.tsx`]: 90_000 }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('starts at the entry the addon exposes', () => {
+    const chunks = [chunk('addon.js', { [`${root}/src/addon.tsx`]: 90_000 })];
+    expect(warnings(chunks)).toEqual([]);
+    expect(warnings(chunks, './src/addon.tsx')).toHaveLength(1);
   });
 });
 

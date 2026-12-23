@@ -20,7 +20,7 @@ import {
   QueryState,
   Stack,
   TabCount,
-  CopyButton,
+  CopyableValue,
   JsonViewer,
   downloadJson,
   RowMenu,
@@ -166,12 +166,7 @@ export function ServiceDetailPage() {
             {data.microservice_namespace ? (
               <span className="font-mono text-xs">{data.microservice_namespace}</span>
             ) : null}
-            {image ? (
-              <span className="inline-flex items-center gap-1">
-                <span className="font-mono text-xs">{image}</span>
-                <CopyButton value={image} label="Copy image" />
-              </span>
-            ) : null}
+            {image ? <CopyableValue value={image} label="Copy image" className="text-xs" /> : null}
             {virtualization ? <span>{virtualization}</span> : null}
           </>
         ) : null

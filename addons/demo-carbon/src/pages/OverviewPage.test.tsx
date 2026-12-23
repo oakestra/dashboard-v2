@@ -3,7 +3,7 @@ import { renderInHost } from '@oakestra/dashboard-sdk/testing';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { OverviewPage } from './OverviewPage';
+import OverviewPage from './OverviewPage';
 
 const clusters = [
   {

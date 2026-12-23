@@ -1,0 +1,8 @@
+# pnpm waits a day before it installs a new version. These are the dashboard's own packages, so a
+# release can be used on the day it is published.
+minimumReleaseAgeExclude:
+  - '@oakestra/*'
+
+# After `pnpm deps:local`, node_modules differs from the lockfile on purpose. Only warn about it
+# when a script runs, so the published packages aren't installed over the local ones.
+verifyDepsBeforeRun: warn

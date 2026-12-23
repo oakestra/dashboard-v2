@@ -11,7 +11,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { ServerIcon } from 'lucide-react';
 
-export function ClustersPage() {
+export default function ClustersPage() {
   const api = useOakestraApi();
   // A platform query of the SDK: it shares the shell's cache entry and poll. Data of your own goes
   // under a key of `useAddonQueryKey()`, so the keys of addons never collide.

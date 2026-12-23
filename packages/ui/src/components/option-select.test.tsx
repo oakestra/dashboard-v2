@@ -56,6 +56,30 @@ describe('OptionSelect', () => {
     expect(onValueChange).toHaveBeenCalledWith('');
   });
 
+  it('types the value of an inline handler, with and without an empty option', () => {
+    type Letter = 'a' | 'b';
+    const letters = [{ value: 'a', label: 'Alpha' }] satisfies { value: Letter; label: string }[];
+    const pick = (letter: Letter) => letter;
+    render(
+      <>
+        <OptionSelect<Letter>
+          label="One"
+          options={letters}
+          value="a"
+          onValueChange={(value) => pick(value)}
+        />
+        <OptionSelect
+          label="Two"
+          options={letters}
+          value="a"
+          emptyOption={{ label: 'Any letter' }}
+          onValueChange={(value) => value === '' || pick(value)}
+        />
+      </>,
+    );
+    expect(screen.getAllByRole('combobox')).toHaveLength(2);
+  });
+
   it('describes an option in the list and shows only its label when closed', async () => {
     const user = userEvent.setup();
     render(

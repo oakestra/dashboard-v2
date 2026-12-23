@@ -39,6 +39,7 @@ runtime, so using it costs your addon nothing extra:
 | `@oakestra/ui/chart`            | `TimeSeriesChart` and `ChartCard`; the chart library loads with the first chart. |
 | `@oakestra/ui/chart-primitives` | The parts for charts of your own design (Recharts).                              |
 | `@oakestra/ui/combobox`         | `Combobox`, a drop-down with a search.                                           |
+| `@oakestra/ui/chat`             | `MessageList` and `Composer`, the two halves of a chat.                          |
 | `@oakestra/ui/map`              | The map building blocks (MapLibre GL).                                           |
 | `@oakestra/ui/location-map`     | `LocationMap`, a ready-made map of places.                                       |
 | `@oakestra/ui/flow`             | `FlowGraph`, a graph of nodes and edges (React Flow).                            |
@@ -111,9 +112,11 @@ Every page starts with `Page`. See [The page frame](design.md#the-page-frame) an
 See [Collections](design.md#collections).
 
 - `DataList` (from `@oakestra/ui/data-table`): the list or card grid every collection page uses,
-  with search, sorting, paging and a loading state.
+  with search, sorting, paging and a loading state. For a backend that pages, see
+  [Loading more](design.md#loading-more).
 - `DataTable`, `createDataTableColumnHelper` (from `@oakestra/ui/data-table`): a real table, for
-  data that is compared column by column.
+  data that is compared column by column. It takes `more`, `filtered` and `onClearFilters` like
+  `DataList`.
 - `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `ItemHeader`,
   `ItemFooter`, `ItemGroup`, `ItemSeparator`: one row of a list. Use it inside `DataList`.
 - `stretchedLinkClassName`: makes the main link of a row or card cover the whole row.
@@ -127,17 +130,15 @@ See [Collections](design.md#collections).
 - `Combobox` (from `@oakestra/ui/combobox`): a drop-down with a search, for one of many: a user, a
   service, a cluster. Pass `options`, or `loadOptions(query, signal)` to search in your backend.
   A value without an option stays selected and is shown as it is, or as `valueLabel`. For "none"
-  add an option with an empty value.
+  add an option with an empty value. Its options also take a `group` (a heading) and `keywords`,
+  and `allowCustom` accepts typed text that is not in the list.
 - `LinkList`, `LinkListItem`: rows that are links, for "go to" lists, with an optional status or
   icon before the text, a second line and a status after it. `flush` drops the list's frame inside
   a `SectionCard` with `flush`.
-- `Pagination`, `PaginationContent`, `PaginationItem`, `PaginationLink`, `PaginationPrevious`,
-  `PaginationNext`, `PaginationEllipsis`: page links, when you page a collection without
-  `DataList`.
 - `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableHead`, `TableCell`,
   `TableCaption`: the plain table markup, for a small static table. Reach for `DataList` first.
-- `Avatar`, `AvatarImage`, `AvatarFallback`, `AvatarBadge`, `AvatarGroup`, `AvatarGroupCount`: a
-  person's or an entity's picture, with initials as the fallback.
+- `Avatar`, `AvatarImage`, `AvatarFallback`: a person's or an entity's picture, with initials as the
+  fallback.
 
 ## Status
 
@@ -151,7 +152,12 @@ See [Status](design.md#status) and [Status words](wording.md#status-words).
 - `humanizeState`: turns `NO_WORKER_CAPACITY` into "No worker capacity".
 - `Badge`, `badgeVariants`: a small neutral label, such as a count or a version. Not for status.
 - `SourceTag`: marks something as coming from an addon, with its name and version.
-- `Progress`: a bar for work that has a known share done.
+- `Progress`: a bar for work that is getting done. `value={null}` animates it while nobody knows
+  how far the work is, and `tone` is for something abnormal.
+- `Meter`: how much of a limit is used, with label and value above the bar. You set the `tone`,
+  because every limit has its own point where it gets tight.
+- `StepList`, `Step`: steps with a status, such as the first setup of an addon. See
+  [First run](design.md#first-run).
 - `PointerGauge`: a value against its normal range.
 - `Alert`, `AlertTitle`, `AlertDescription`: a notice inside a page.
 
@@ -170,6 +176,8 @@ See [Facts and numbers](design.md#facts-and-numbers).
   in view where they are. Only the last 5,000 lines are drawn (`maxLines`).
 - `JsonViewer`: a collapsible, copyable view of a JSON document.
 - `CopyButton`: copies a value and says so.
+- `CopyableValue`: an id, address or path on one line with a copy button, cut off where the room
+  ends. `label` names the button: "Copy worker ID".
 - `Kbd`: a key cap, for shortcut hints.
 - `formatBytes`, `formatMegabytes`, `BYTES_PER_MB`: sizes as "1.5 GB".
 - `formatPercent`: a share as "42.5%".
@@ -205,9 +213,10 @@ Layout parts, from `@oakestra/ui`:
 - `PasswordInput`: a masked input for the user's own password.
 - `StoredSecretInput`: a secret that can be replaced or removed but not read back.
 - `OneTimeSecret`: a freshly created secret, shown once with a way to copy it.
-- `Field`, `FieldGroup`, `FieldSet`, `FieldLegend`, `FieldSeparator`, `FieldContent`,
-  `FieldLabel`, `FieldTitle`, `FieldDescription`, `FieldError`: the plain field layout, for
-  forms you build without the bound fields.
+- `OneTimeSecretDialog`: the dialog around it, for after a create dialog. Only its buttons close it.
+- `Field`, `FieldGroup`, `FieldSet`, `FieldLegend`, `FieldContent`, `FieldLabel`, `FieldTitle`,
+  `FieldDescription`, `FieldError`: the plain field layout, for forms you build without the bound
+  fields.
 - `Label`: a label for a control.
 - `Input`, `Textarea`: the text controls.
 - `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectGroup`, `SelectLabel`,
@@ -243,6 +252,9 @@ Bound parts, from `@oakestra/ui/form`:
 - `ListField`: a list of strings with one input each.
 - `SecretField`, `PasswordField`: secrets and the user's own password. `secretChangeSchema` is the
   schema of a `SecretField` with `stored`.
+- `FileField`: one file, chosen or dropped, with a size limit. The value is a `File`.
+- `JsonField`: JSON written by hand, as text.
+- `parseJson`: parses such text for the schema and says in which line and column it is wrong.
 - `countDirty`, `countErrors`, `focusFirstInvalid`: the helpers behind the save bar, for a form
   you assemble from the parts.
 
@@ -252,6 +264,14 @@ hand, it is not read from the schema.
 Controls that are built from a list (`OptionSelect`, `Combobox`, `CheckboxGroup`, `FilterChips` and
 their bound fields) take the same `Option` type from `@oakestra/ui`: `value`, `label` and, where the
 control has room for them, `description` and `disabled`.
+
+## Chat
+
+From `@oakestra/ui/chat`, see [Chats](design.md#chats). The messages themselves are yours.
+
+- `MessageList`: the scrolling messages. It follows the end until the reader scrolls up, and then
+  shows a button to the latest message.
+- `Composer`: the message box, with a Send button that becomes Stop while an answer is written.
 
 ## Feedback and overlays
 
@@ -297,11 +317,14 @@ See [Errors](wording.md#errors) and [Buttons](wording.md#buttons) for the words.
 
 See [Charts](design.md#charts). These come from `@oakestra/ui/chart`:
 
-- `TimeSeriesChart`: a line or area chart of values over time, with units and an accessible title.
-  Its drawing is loaded on first use, so in a test wait for what is inside the chart.
+- `TimeSeriesChart`: a line or area chart of values over time, or a stack of areas, with units and
+  an accessible name. Its drawing is loaded on first use, so in a test wait for what is inside the
+  chart.
 - `ChartCard`: a card around a chart with one height for loaded, loading and empty.
 - `seriesColor`, `assignSeriesColors`, `CHART_COLOR_COUNT`: the color of a series by position or
   by name; `assignSeriesColors` gives the same name the same color whatever the data order.
+- `useSeriesColors`: colors by name that stay while a filter or refetch changes the names, with a
+  neutral one for "Other".
 - `useChartColors`: the series colors as plain strings, for drawing on a canvas.
 
 And these from `@oakestra/ui/chart-primitives`, for a chart that `TimeSeriesChart` does not cover:
@@ -321,7 +344,8 @@ And these from `@oakestra/ui/chart-primitives`, for a chart that `TimeSeriesChar
 - `toMapLocation` (from `@oakestra/ui/location-map`): builds a map entry from a name and a parsed
   location.
 - `FlowGraph` (from `@oakestra/ui/flow`): a graph of nodes and edges laid out for you, with
-  selection, a hover card and a details panel.
+  selection, a hover card and a details panel. The story "Dependencies" shows tasks that wait for
+  each other.
 - `LazyFlowGraph` (from `@oakestra/ui/flow`): the same graph as a lazy component.
 - `Map`, `MapControls`, `MapMarker`, `MarkerContent`, `MarkerLabel`, `MarkerPopup`,
   `MarkerTooltip`, `MapPopup`, `MapGeoJSON`, `MapRoute`, `RouteMarker`, `RouteProgress`, `MapArc`,
@@ -335,6 +359,9 @@ And these from `@oakestra/ui/chart-primitives`, for a chart that `TimeSeriesChar
 - `useColorScheme`: the active theme, `light` or `dark`, for code that cannot use CSS variables.
 - `useIsMobile`: whether the window is narrow.
 - `useSearchText`: see [Collections](#collections).
+- `useNow`: the current time, refreshed at an interval, for a running duration. `null` stops it. Use
+  it in a small component of its own, because every tick renders it.
+- `useDebouncedValue`: a value once it has stopped changing, for a request that depends on typing.
 
 ## Class recipes
 
@@ -349,6 +376,7 @@ classes that the dashboard's stylesheet already contains, so they work in an add
 - `rowHoverClassName`: the hover tint of a row or tile that can be clicked.
 - `sectionTitleClassName`: the title of a section, card or panel you draw yourself.
 - `overlayTitleClassName`: the title of a dialog or sheet you lay out yourself.
+- `textLinkClassName`: a link or link-like button that stands on its own, underlined on hover.
 - `captionClassName`: a short muted note under a section or figure.
 
 ## Dashboard shell parts
@@ -357,11 +385,11 @@ These are host only: the dashboard renders or configures them once, and an addon
 page.
 
 - `Sidebar`, `SidebarProvider`, `SidebarInset`, `SidebarTrigger`, `SidebarRail`, `SidebarHeader`,
-  `SidebarContent`, `SidebarFooter`, `SidebarSeparator`, `SidebarInput`, `SidebarGroup`,
-  `SidebarGroupLabel`, `SidebarGroupAction`, `SidebarGroupContent`, `SidebarMenu`,
-  `SidebarMenuItem`, `SidebarMenuButton`, `SidebarMenuAction`, `SidebarMenuBadge`,
-  `SidebarMenuSkeleton`, `SidebarMenuSub`, `SidebarMenuSubItem`, `SidebarMenuSubButton`,
-  `useSidebar`: the sidebar. Your navigation entries come from `nav.items`, not from these.
+  `SidebarContent`, `SidebarFooter`, `SidebarSeparator`, `SidebarGroup`, `SidebarGroupLabel`,
+  `SidebarGroupContent`, `SidebarMenu`, `SidebarMenuItem`, `SidebarMenuButton`, `SidebarMenuAction`,
+  `SidebarMenuBadge`, `SidebarMenuSkeleton`, `SidebarMenuSub`, `SidebarMenuSubItem`,
+  `SidebarMenuSubButton`, `useSidebar`: the sidebar. Your navigation entries come from `nav.items`,
+  not from these.
 - `Toaster`: draws the toasts. The dashboard has one, a second would show every toast twice.
 - `PageChromeProvider`: gives the components the host's router, tab title and "leave without saving"
   prompt. In tests `renderInHost` and `renderAddon` provide it.

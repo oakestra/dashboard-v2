@@ -12,7 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { settingsQuery, settingsSchema, type Settings } from '../queries';
 
 // Admins only: the route declares `roles: ['Admin']`.
-export function SettingsPage() {
+export default function SettingsPage() {
   const client = useAddonClient();
   // The shell and all addons share one QueryClient; this puts the addon's name into the key.
   const settingsKey = useAddonQueryKey()('settings');

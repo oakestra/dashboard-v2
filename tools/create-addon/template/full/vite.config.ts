@@ -4,7 +4,8 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 // Where the addon's own backend runs during development. The dev server passes /api/ on to it with
-// /api removed, like the nginx of the addon's image, which reads the address from API_UPSTREAM.
+// /api removed, like the nginx of the addon's image, which reads the address from API_UPSTREAM. For
+// other paths use `{ target, rewrite }`.
 const backend = 'http://localhost:8000';
 
 export default defineConfig({

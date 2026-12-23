@@ -4,6 +4,7 @@
 
 ```ts
 
+import { ComboboxProps } from '@oakestra/ui/combobox';
 import { ComboboxSource } from '@oakestra/ui/combobox';
 import { DefaultValues } from 'react-hook-form';
 import { DialogSize } from '@oakestra/ui';
@@ -69,7 +70,8 @@ export type ComboboxFieldProps = BoundFieldProps & ComboboxSource & {
     placeholder?: string;
     searchPlaceholder?: string;
     emptyText?: React_2.ReactNode;
-    renderOption?: (option: Option_2) => React_2.ReactNode;
+    renderOption?: ComboboxProps['renderOption'];
+    allowCustom?: ComboboxProps['allowCustom'];
     controlWidth?: SettingRowProps['controlWidth'];
 };
 
@@ -98,6 +100,15 @@ export interface FieldProblem {
     // (undocumented)
     message?: string;
     path: string;
+}
+
+// @public
+export function FileField(input: FileFieldProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface FileFieldProps extends Omit<BoundFieldProps, 'resetTo' | 'resetLabel'> {
+    accept?: string;
+    maxBytes?: number;
 }
 
 // @public
@@ -160,6 +171,29 @@ export interface FormServerAlertProps {
 }
 
 // @public
+export function JsonField(input: JsonFieldProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface JsonFieldProps extends BoundFieldProps, Omit<React_2.ComponentProps<typeof Textarea>, 'name' | 'value' | 'onChange'> {}
+
+// @public (undocumented)
+export interface JsonParseError {
+    // (undocumented)
+    column: number;
+    line: number;
+    message: string;
+}
+
+// @public (undocumented)
+export type JsonParseResult = {
+    ok: true;
+    value: unknown;
+} | {
+    ok: false;
+    error: JsonParseError;
+};
+
+// @public
 export function ListField(input: ListFieldProps): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -180,6 +214,9 @@ export interface NumberFieldProps extends BoundFieldProps, Omit<React_2.Componen
     controlWidth?: SettingRowProps['controlWidth'];
     unit?: string;
 }
+
+// @public
+export function parseJson(text: string): JsonParseResult;
 
 // @public
 export function PasswordField(input: PasswordFieldProps): React_2.JSX.Element;

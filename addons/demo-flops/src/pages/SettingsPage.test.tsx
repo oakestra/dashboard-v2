@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 
-import { SettingsPage } from './SettingsPage';
+import SettingsPage from './SettingsPage';
 
 it('saves a changed draft and reports invalid values on their field', async () => {
   const user = userEvent.setup();

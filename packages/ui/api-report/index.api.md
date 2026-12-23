@@ -100,16 +100,7 @@ const alertVariants: (props?: ({
 export function Avatar(input: AvatarProps): React_2.JSX.Element;
 
 // @public (undocumented)
-export function AvatarBadge(input: React_2.ComponentProps<'span'>): React_2.JSX.Element;
-
-// @public (undocumented)
 export function AvatarFallback(input: React_2.ComponentProps<typeof Avatar_2.Fallback>): React_2.JSX.Element;
-
-// @public (undocumented)
-export function AvatarGroup(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
-
-// @public (undocumented)
-export function AvatarGroupCount(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
 // @public (undocumented)
 export function AvatarImage(input: React_2.ComponentProps<typeof Avatar_2.Image>): React_2.JSX.Element;
@@ -321,6 +312,16 @@ export interface ConfirmDialogProps {
     title: React_2.ReactNode;
 }
 
+// @public
+export function CopyableValue(input: CopyableValueProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface CopyableValueProps extends Omit<React_2.ComponentProps<'span'>, 'children'> {
+    label: string;
+    // (undocumented)
+    value: string;
+}
+
 // @public (undocumented)
 export function CopyButton(input: CopyButtonProps): JSX.Element;
 
@@ -497,6 +498,11 @@ export interface DropdownMenuSubTriggerProps extends React_2.ComponentProps<type
 export function DropdownMenuTrigger(input: React_2.ComponentProps<typeof DropdownMenu_2.Trigger>): React_2.JSX.Element;
 
 // @public (undocumented)
+type EmptyOption = {
+    label: string;
+} | undefined;
+
+// @public (undocumented)
 export function EmptyState(input: EmptyStateProps): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -575,15 +581,6 @@ export interface FieldLegendProps extends React.ComponentProps<'legend'> {
 
 // @public (undocumented)
 export interface FieldProps extends React.ComponentProps<'div'>, VariantProps<typeof fieldVariants> {}
-
-// @public (undocumented)
-export function FieldSeparator(input: FieldSeparatorProps): JSX.Element;
-
-// @public (undocumented)
-export interface FieldSeparatorProps extends React.ComponentProps<'div'> {
-    // (undocumented)
-    children?: React.ReactNode;
-}
 
 // @public (undocumented)
 export function FieldSet(input: React.ComponentProps<'fieldset'>): JSX.Element;
@@ -919,6 +916,19 @@ export interface MetaListProps extends React_2.ComponentProps<'span'> {
     size?: 'default' | 'xs';
 }
 
+// @public
+export function Meter(input: MeterProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface MeterProps extends Omit<React_2.ComponentProps<'div'>, 'children' | 'role'> {
+    label: string;
+    max?: number;
+    tone?: 'warning' | 'destructive';
+    // (undocumented)
+    value: number;
+    valueText?: string;
+}
+
 // @public (undocumented)
 export interface MultiQueryStateProps<Q extends readonly QueryLike<unknown>[]> extends QueryStateOptions {
     // (undocumented)
@@ -949,6 +959,24 @@ export interface NotFoundStateProps extends Omit<PageMessageProps, 'title' | 'ic
 // @public
 export function OneTimeSecret(input: OneTimeSecretProps): React_2.JSX.Element;
 
+// @public
+export function OneTimeSecretDialog(input: OneTimeSecretDialogProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface OneTimeSecretDialogProps {
+    children?: React_2.ReactNode;
+    description: React_2.ReactNode;
+    // (undocumented)
+    doneLabel?: string;
+    label: string;
+    onClose: () => void;
+    // (undocumented)
+    open: boolean;
+    title: React_2.ReactNode;
+    // (undocumented)
+    value: string;
+}
+
 // @public (undocumented)
 export interface OneTimeSecretProps extends Omit<React_2.ComponentProps<'div'>, 'children'> {
     description?: React_2.ReactNode;
@@ -971,32 +999,37 @@ interface Option_2<Value extends string = string> {
 export { Option_2 as Option }
 
 // @public (undocumented)
-export function OptionSelect<Value extends string = string>(input: OptionSelectProps<Value>): React_2.JSX.Element;
+export function OptionSelect<Value extends string = string, Empty extends EmptyOption = undefined>(input: OptionSelectProps<Value, Empty>): React_2.JSX.Element;
 
 // @public (undocumented)
-export type OptionSelectProps<Value extends string = string> = {
-    options: readonly Option_2<Value>[];
-    value: Value | '';
-    placeholder?: string;
-    id?: string;
-    name?: string;
-    disabled?: boolean;
-    className?: string;
-    onBlur?: React_2.FocusEventHandler<HTMLButtonElement>;
-    ref?: React_2.Ref<HTMLButtonElement>;
-    label?: string;
-    'aria-labelledby'?: string;
+export interface OptionSelectProps<Value extends string = string, Empty extends EmptyOption = undefined> {
+    // (undocumented)
     'aria-describedby'?: string;
+    // (undocumented)
     'aria-invalid'?: boolean;
-} & ({
-    emptyOption: {
-        label: string;
-    };
-    onValueChange: (value: Value | '') => void;
-} | {
-    emptyOption?: undefined;
-    onValueChange: (value: Value) => void;
-});
+    // (undocumented)
+    'aria-labelledby'?: string;
+    // (undocumented)
+    className?: string;
+    // (undocumented)
+    disabled?: boolean;
+    emptyOption?: Empty;
+    // (undocumented)
+    id?: string;
+    label?: string;
+    name?: string;
+    // (undocumented)
+    onBlur?: React_2.FocusEventHandler<HTMLButtonElement>;
+    // (undocumented)
+    onValueChange: (value: Empty extends undefined ? Value : Value | '') => void;
+    // (undocumented)
+    options: readonly Option_2<Value>[];
+    // (undocumented)
+    placeholder?: string;
+    // (undocumented)
+    ref?: React_2.Ref<HTMLButtonElement>;
+    value: Value | '';
+}
 
 // @public
 export const overlayTitleClassName = "text-lg leading-6 font-semibold tracking-tight";
@@ -1101,32 +1134,6 @@ export interface PageSkeletonProps extends React_2.ComponentProps<'div'> {
 // @public
 export type PageWidth = 'full' | 'readable' | 'form';
 
-// @public (undocumented)
-export function Pagination(input: React_2.ComponentProps<'nav'>): React_2.JSX.Element;
-
-// @public (undocumented)
-export function PaginationContent(input: React_2.ComponentProps<'ul'>): React_2.JSX.Element;
-
-// @public (undocumented)
-export function PaginationEllipsis(input: React_2.ComponentProps<'span'>): React_2.JSX.Element;
-
-// @public (undocumented)
-export function PaginationItem(input: React_2.ComponentProps<'li'>): React_2.JSX.Element;
-
-// @public (undocumented)
-export function PaginationLink(input: PaginationLinkProps): React_2.JSX.Element;
-
-// @public (undocumented)
-export type PaginationLinkProps = {
-    isActive?: boolean;
-} & Pick<React_2.ComponentProps<typeof Button>, 'size'> & React_2.ComponentProps<'a'>;
-
-// @public (undocumented)
-export function PaginationNext(input: React_2.ComponentProps<typeof PaginationLink>): React_2.JSX.Element;
-
-// @public (undocumented)
-export function PaginationPrevious(input: React_2.ComponentProps<typeof PaginationLink>): React_2.JSX.Element;
-
 // @public
 export function parseLegacyDate(value: string | null | undefined): Date | undefined;
 
@@ -1167,7 +1174,13 @@ export function PopoverContent(input: React_2.ComponentProps<typeof Popover_2.Co
 export function PopoverTrigger(input: React_2.ComponentProps<typeof Popover_2.Trigger>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function Progress(input: React_2.ComponentProps<typeof Progress_2.Root>): React_2.JSX.Element;
+export function Progress(input: ProgressProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface ProgressProps extends React_2.ComponentProps<typeof Progress_2.Root> {
+    tone?: 'warning' | 'destructive';
+    value?: number | null;
+}
 
 // @public
 export function QueryErrorAlert(input: QueryErrorAlertProps): JSX.Element;
@@ -1512,15 +1525,6 @@ export function SidebarFooter(input: React_2.ComponentProps<'div'>): React_2.JSX
 export function SidebarGroup(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
 // @public
-export function SidebarGroupAction(input: SidebarGroupActionProps): React_2.JSX.Element;
-
-// @public (undocumented)
-export interface SidebarGroupActionProps extends React_2.ComponentProps<'button'> {
-    // (undocumented)
-    asChild?: boolean;
-}
-
-// @public
 export function SidebarGroupContent(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
 // @public
@@ -1534,9 +1538,6 @@ export interface SidebarGroupLabelProps extends React_2.ComponentProps<'div'> {
 
 // @public
 export function SidebarHeader(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
-
-// @public
-export function SidebarInput(input: React_2.ComponentProps<typeof Input>): React_2.JSX.Element;
 
 // @public
 export function SidebarInset(input: React_2.ComponentProps<'main'>): React_2.JSX.Element;
@@ -1751,6 +1752,44 @@ export interface StatusDotProps extends React_2.ComponentProps<'span'> {
 export type StatusTone = 'success' | 'warning' | 'info' | 'destructive' | 'neutral';
 
 // @public
+export function Step(input: StepProps): React_2.JSX.Element;
+
+// @public (undocumented)
+interface StepBaseProps extends Omit<React_2.ComponentProps<'li'>, 'title'> {
+    action?: React_2.ReactNode;
+    children?: React_2.ReactNode;
+    description?: React_2.ReactNode;
+    optional?: boolean;
+    // (undocumented)
+    status: StepStatus;
+    // (undocumented)
+    title: React_2.ReactNode;
+}
+
+// @public
+export function StepList(input: StepListProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface StepListProps extends Omit<React_2.ComponentProps<'ol'>, 'aria-label'> {
+    done?: number;
+    label: string;
+    // (undocumented)
+    total?: number;
+}
+
+// @public
+type StepOpenProps = {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+} | {
+    open?: undefined;
+    onOpenChange?: undefined;
+};
+
+// @public (undocumented)
+export type StepProps = StepBaseProps & StepOpenProps;
+
+// @public
 export function StepSlider(input: StepSliderProps): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -1776,6 +1815,9 @@ export interface StepSliderProps {
     // (undocumented)
     value: number;
 }
+
+// @public
+export type StepStatus = 'todo' | 'active' | 'done' | 'blocked' | 'failed';
 
 // @public
 export function StoredSecretInput(input: StoredSecretInputProps): React_2.JSX.Element;
@@ -1887,6 +1929,9 @@ export type TabsVariant = 'underline' | 'segmented';
 // @public (undocumented)
 export function Textarea(input: React_2.ComponentProps<'textarea'>): React_2.JSX.Element;
 
+// @public
+export const textLinkClassName = "rounded-sm text-primary underline-offset-4 hover:underline outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 export { toast }
 
 // @public
@@ -1939,6 +1984,9 @@ export function UnsavedChangesGuard(input: {
 export function useColorScheme(): ColorScheme;
 
 // @public
+export function useDebouncedValue<T>(value: T, ms: number): T;
+
+// @public
 export function useDocumentTitle(title: string | undefined, input?: {
     loading?: boolean;
 }): void;
@@ -1950,6 +1998,9 @@ export function useFieldStatus(key: string, state: {
 
 // @public (undocumented)
 export function useIsMobile(): boolean;
+
+// @public
+export function useNow(intervalMs: number | null): number;
 
 // @public
 export function useSearchText(controlled: string, onChange: (value: string) => void): readonly [string, (value: string) => void];

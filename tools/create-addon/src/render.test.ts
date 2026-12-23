@@ -47,7 +47,11 @@ describe('scaffold', () => {
         'package.json',
         'tsconfig.json',
         '.gitignore',
+        '.npmrc',
+        '.github/workflows/ci.yml',
         'README.md',
+        'dashboard.pnpmfile.mjs',
+        'pnpm-workspace.yaml',
         'eslint.config.js',
         'src/index.test.tsx',
         'src/pages/ClusterDetailPage.tsx',
@@ -55,6 +59,8 @@ describe('scaffold', () => {
         'src/widgets/ClustersWidget.tsx',
       ]),
     );
+    // Only the registry: a token here would be committed.
+    expect(readFileSync(join(dir, '.npmrc'), 'utf8')).not.toMatch(/^[^#\n]*_authToken/m);
     // vite.config.ts doubles as the Vitest config.
     expect(files).not.toContain('vitest.config.ts');
     for (const file of files)
@@ -62,9 +68,14 @@ describe('scaffold', () => {
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>;
       devDependencies: Record<string, string>;
+      packageManager: string;
+      scripts: Record<string, string>;
     };
     expect(pkg.dependencies['@oakestra/dashboard-sdk']).toMatch(/^\^\d/);
     expect(pkg.devDependencies['@oakestra/tsconfig']).toBeUndefined();
+    expect(pkg.packageManager).toMatch(/^pnpm@\d/);
+    expect(pkg.scripts).toHaveProperty('deps:local');
+    expect(pkg.scripts).toHaveProperty('deps:published');
     expect(pkg.devDependencies['@oakestra/eslint-config']).toMatch(/^\^\d/);
     expect(readFileSync(join(dir, 'eslint.config.js'), 'utf8')).toContain("prefix: 'ins'");
     expect(readFileSync(join(dir, 'vite.config.ts'), 'utf8')).toContain(

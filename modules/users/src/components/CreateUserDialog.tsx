@@ -1,12 +1,6 @@
 import {
   Button,
-  CopyButton,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  CopyableValue,
   Fact,
   FactList,
   Field,
@@ -14,13 +8,13 @@ import {
   FieldError,
   FieldLabel,
   Input,
-  OneTimeSecret,
+  OneTimeSecretDialog,
   downloadText,
   formatLegacyDate,
 } from '@oakestra/ui';
 import { FormDialog, TextField, useSchemaForm } from '@oakestra/ui/form';
-import { CircleCheckIcon, DicesIcon, DownloadIcon } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { DicesIcon, DownloadIcon } from 'lucide-react';
+import { useId, useState } from 'react';
 import { Controller, useController, useFormContext } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -45,7 +39,6 @@ interface CreateUserDialogProps {
 
 export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) {
   const create = useCreateUser();
-  const secret = useRef<HTMLDivElement>(null);
   const [created, setCreated] = useState<Credentials | null>(null);
   const form = useSchemaForm({
     schema,
@@ -90,50 +83,36 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
         <PasswordWithGenerator />
         <RolesField />
       </FormDialog>
-      <Dialog open={open && created !== null} onOpenChange={(next) => !next && closeCredentials()}>
-        {/* The password is shown only once, so a stray click must not close this. */}
-        <DialogContent
-          dismissible={false}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            // Focus the copy button of the password.
-            secret.current?.querySelector('button')?.focus();
-          }}
-        >
-          {created ? (
-            <div className="grid gap-4" data-testid="user-created">
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <CircleCheckIcon aria-hidden className="text-success size-5" />
-                  User {created.username} created
-                </DialogTitle>
-                <DialogDescription>Hand these credentials to the new user.</DialogDescription>
-              </DialogHeader>
-              <FactList labelWidth="auto" className="items-center">
-                <Fact label="Username">
-                  <CredentialValue label="username" value={created.username} />
-                </Fact>
-                <Fact label="Email">
-                  <CredentialValue label="email" value={created.email} />
-                </Fact>
-              </FactList>
-              <OneTimeSecret ref={secret} label="Password" value={created.password} />
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    downloadText(`oakestra-${created.username}.txt`, formatCredentials(created))
-                  }
-                >
-                  <DownloadIcon aria-hidden />
-                  Download credentials
-                </Button>
-                <Button onClick={closeCredentials}>Done</Button>
-              </DialogFooter>
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <OneTimeSecretDialog
+        open={open && created !== null}
+        onClose={closeCredentials}
+        title={`User ${created?.username} created`}
+        description="Hand these credentials to the new user."
+        label="Password"
+        value={created?.password ?? ''}
+      >
+        {created ? (
+          <>
+            <FactList className="items-center">
+              <Fact label="Username">
+                <CopyableValue value={created.username} label="Copy username" />
+              </Fact>
+              <Fact label="Email">
+                <CopyableValue value={created.email} label="Copy email" />
+              </Fact>
+            </FactList>
+            <Button
+              variant="outline"
+              onClick={() =>
+                downloadText(`oakestra-${created.username}.txt`, formatCredentials(created))
+              }
+            >
+              <DownloadIcon aria-hidden />
+              Download credentials
+            </Button>
+          </>
+        ) : null}
+      </OneTimeSecretDialog>
     </>
   );
 }
@@ -182,14 +161,5 @@ function RolesField() {
         </div>
       )}
     />
-  );
-}
-
-function CredentialValue({ label, value }: { label: string; value: string }) {
-  return (
-    <span className="flex min-w-0 items-center gap-1">
-      <span className="truncate">{value}</span>
-      <CopyButton value={value} label={`Copy ${label}`} size="icon-xs" />
-    </span>
   );
 }

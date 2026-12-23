@@ -12,6 +12,12 @@ export interface AddonEventsOptions<T> extends Pick<
    * the query cache.
    */
   onEvent: (event: ServerEvent<T>) => void;
+  /**
+   * Starts after this event (`Last-Event-ID`), for example the last one of a history loaded before.
+   * Read when a stream opens; after that the stream keeps its own place, so a new value here does
+   * not reconnect.
+   */
+  lastEventId?: string;
   /** `false` closes the connection. Defaults to `true`. */
   enabled?: boolean;
 }
@@ -64,7 +70,7 @@ interface Subscription<T> {
 async function follow<T>(client: AddonClient, subscription: Subscription<T>): Promise<void> {
   const { latest, signal, onChange } = subscription;
   const { path, query, parse, schema } = latest.current;
-  let lastEventId = '';
+  let lastEventId = latest.current.lastEventId ?? '';
   let retryMs = FIRST_RETRY_MS;
   let failures = 0;
   for (;;) {
@@ -125,9 +131,9 @@ async function follow<T>(client: AddonClient, subscription: Subscription<T>): Pr
  * });
  * ```
  *
- * Another `path` or `query` opens a new stream from the start. For a stream that is the answer to
- * one request, such as a chat reply, iterate `useAddonClient().events()` instead: it never
- * reconnects.
+ * Another `path` or `query` opens a new stream, from the start or after `lastEventId`. For a stream
+ * that is the answer to one request, such as a chat reply, iterate `useAddonClient().events()`
+ * instead: it never reconnects.
  */
 export function useAddonEvents<T = string>(
   path: JsonPath,

@@ -29,7 +29,7 @@ import { roundPercent, STATUS_LABEL, STATUS_TONE } from '../status';
 const searchValue = (project: FlProject) =>
   `${project.name} ${project.model} ${project.learners.map((learner) => learner.cluster).join(' ')}`;
 
-export function ProjectsPage() {
+export default function ProjectsPage() {
   const { addonId } = useAddonContext();
   const projects = useQuery(projectsQuery(addonId));
   const addonPath = useAddonPath();

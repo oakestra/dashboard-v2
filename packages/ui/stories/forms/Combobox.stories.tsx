@@ -11,7 +11,7 @@ import {
   Label,
   type Option,
 } from '../../src';
-import { Combobox } from '../../src/combobox';
+import { Combobox, type ComboboxOption } from '../../src/combobox';
 
 const teams = ['Edge', 'Cloud', 'Research', 'Operations'];
 const users: Option[] = [
@@ -77,6 +77,33 @@ export const Playground: StoryObj = { render: () => <UserPicker /> };
 export const UnknownValue: StoryObj = { render: () => <UserPicker initial="u99" /> };
 
 export const Disabled: StoryObj = { render: () => <UserPicker initial="u1" disabled /> };
+
+const repositories: ComboboxOption[] = [
+  { value: 'empty', label: 'A new, empty repository', keywords: ['blank'] },
+  { value: 'https://git.example.com/edge/robot.git', label: 'edge/robot', group: 'Edge team' },
+  { value: 'https://git.example.com/edge/arm.git', label: 'edge/arm', group: 'Edge team' },
+  { value: 'https://git.example.com/cloud/site.git', label: 'cloud/site', group: 'Cloud team' },
+];
+
+/** Options under headings, and any clone URL that is not in the list. */
+export const GroupsAndCustom: StoryObj = {
+  render: function Render() {
+    const [value, setValue] = useState<string | null>(null);
+    return (
+      <Combobox
+        label="Repository"
+        placeholder="Select a repository"
+        searchPlaceholder="Search or paste a clone URL"
+        options={repositories}
+        value={value}
+        onValueChange={setValue}
+        allowCustom={(text) =>
+          text.startsWith('https://') ? undefined : 'Another repository needs an https:// URL.'
+        }
+      />
+    );
+  },
+};
 
 /** Each pause in typing asks the backend, and a new search aborts the one before it. */
 export const LoadOptions: StoryObj = {

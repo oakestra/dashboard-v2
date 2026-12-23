@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import { TimeSeriesChart } from '../../src/chart';
+import { useState } from 'react';
+
+import { FilterChips } from '../../src';
+import { TimeSeriesChart, useSeriesColors } from '../../src/chart';
 
 const start = Date.UTC(2026, 2, 1, 10, 0, 0);
 const points = Array.from({ length: 36 }, (_, index) => ({
@@ -69,6 +72,41 @@ export const SeveralSeries: StoryObj = {
       }))}
     />
   ),
+};
+
+const models = ['qwen', 'llama', 'mistral', 'other'];
+
+/** The upper edge is the sum. `useSeriesColors` keeps the colors when the filter drops a series. */
+export const Stacked: StoryObj = {
+  render: function Render() {
+    const [hidden, setHidden] = useState<string | null>(null);
+    const shown = models.filter((model) => model !== hidden);
+    const colors = useSeriesColors(shown, { other: 'other' });
+    return (
+      <div className="flex flex-col gap-4">
+        <FilterChips
+          label="Leave out"
+          allLabel="Nothing"
+          value={hidden}
+          onValueChange={setHidden}
+          options={models.map((model) => ({ value: model, label: model }))}
+        />
+        <TimeSeriesChart
+          label="Tokens per model"
+          stacked
+          series={shown.map((model) => ({
+            key: model,
+            label: model,
+            color: colors[model],
+            data: points.map((point, index) => ({
+              ...point,
+              value: Math.round(point.value * (3 + Math.cos(index / 4 + models.indexOf(model)))),
+            })),
+          }))}
+        />
+      </div>
+    );
+  },
 };
 
 /** `domain` fixes the axis, here to the memory of the machine. */

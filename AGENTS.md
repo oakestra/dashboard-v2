@@ -70,9 +70,10 @@ tsconfigRootDir })`, the preset an addon repository lints with (`typescript-esli
   none), `pnpm pack:check` (packs the four published packages and builds a copy of `addons/example`
   and a freshly scaffolded addon outside the workspace against the tarballs, and lints the
   scaffolded one with `--max-warnings 0`), `pnpm pack:local [--dir]` (the same packing into
-  `.local-packages/`, git-ignored, and prints the `pnpm-workspace.yaml` overrides an addon
-  repository pastes in to build against unreleased changes; tarballs, not `link:`, so the addon
-  does not bundle a second React), plus `src/publish.ts`, the npm publish step of
+  `.local-packages/`, git-ignored, older tarballs are replaced; tarballs, not `link:`, so the addon does not bundle a
+  second React). An addon made with `create:addon --dir` installs them with its own
+  `pnpm deps:local`, which `pack:check` uses too; for others it prints the `pnpm-workspace.yaml`
+  overrides. Also here: `src/publish.ts`, the npm publish step of
   `release-packages.yml`. `src/packages.ts` lists the published packages (`publishedPackageDirs`,
   in publish order) and which of them have types.
 - `tools/create-addon`: `pnpm create:addon <name> [--template full|minimal] [--prefix] [--label]
@@ -84,8 +85,11 @@ tsconfigRootDir })`, the preset an addon repository lints with (`typescript-esli
   template is real files in `template/{common,full,minimal,workspace,standalone}` (`common` plus
   the chosen template plus `workspace` or `standalone`; `full` has its own `vite.config.ts` with
   `backend`, which overrides the one of `common`, so change both) with `__NAME__`-style placeholders,
-  excluded from ESLint, Prettier and tsc. A standalone addon also gets an `eslint.config.js`
-  (`template/standalone`) calling `addon()` from the lint preset; a workspace one is linted by the
+  excluded from ESLint, Prettier and tsc. Pages are default exports loaded with `lazy()`, and crumb
+  components live outside the page files. A standalone addon also gets an `eslint.config.js`
+  (`template/standalone`) calling `addon()` from the lint preset, `.npmrc` (registry only, `npmrc` in
+  the template), `pnpm-workspace.yaml`, `dashboard.pnpmfile.mjs` with `deps:local` and
+  `deps:published`, a Dockerfile that takes `NODE_AUTH_TOKEN` as a build secret, and a CI workflow; a workspace one is linted by the
   repository's config. Changes to the example's build setup, the SDK Vite plugin or the lint preset
   must be mirrored there; `pnpm pack:check` builds and lints an addon generated from it.
 - `e2e`: Playwright suite against `compose.dev.yml`.
@@ -136,7 +140,8 @@ under `canary`, so addon CI can use merged changes before a release; workflow_di
 registry yet, because the registry would make it `latest`. Package versions don't follow the
 image's `v*` tags, addons are checked against them. `publish.ts` refuses a package without `license` or
 `repository`. The repo and the four packages are Apache-2.0 (`LICENSE`, copied into each package
-because npm only packs the one next to `package.json`).
+because npm only packs the one next to `package.json`). Tokens for GitHub Packages belong in the user
+config: pnpm 12 does not expand `${VAR}` in credentials of a repository's `.npmrc`.
 
 `0.1.0` is published; add a changeset (`pnpm changeset`) for any change to the four packages. The three typed
 packages build to `dist/` with tsdown (`pnpm build`, and `prepack`); inside the repo `exports` stay
@@ -421,7 +426,13 @@ also goes into `hostOnlyPaths` (`packages/eslint-config/restrictions.js`).
   `ChartLegend(Content)` and the Recharts 3 parts (`LineChart`, `XAxis`, ...). For addons only: the
   shell and the modules must not import it, or Recharts loads with the login page.
 - `@oakestra/ui/combobox`: `Combobox`, one of many with a search, from `options` or
-  `loadOptions(query, signal)`.
+  `loadOptions(query, signal)`. Options are `ComboboxOption` (`Option` plus `group`, `keywords`). The
+  value is only matched from the start of a word, because generated ids contain almost any two
+  letters. `allowCustom` offers typed text; a returned string is the reason it is refused.
+- `@oakestra/ui/chat`: `MessageList` and `Composer`. Messages and transport stay in the addon (example
+  in `docs/addons/design.md`, "Chats"), and the shell does not import it. `MessageList` tells that the
+  reader left by scroll direction, not by distance from the end, because a message can grow between a
+  scroll and its event.
 - `@oakestra/ui/data-table`: `DataList` and `DataTable`, `createDataTableColumnHelper`, types (see
   below).
 - `@oakestra/ui/command`: the cmdk-based `Command*` components.
@@ -437,7 +448,9 @@ also goes into `hostOnlyPaths` (`packages/eslint-config/restrictions.js`).
   `steps` a fixed list of evenly spaced values, drawn by the root's `StepSlider`), `PresetField` (a
   number with two to four usual values as segments and "Custom" for any other; a preset may be
   `null`, and an empty Custom is `NaN` so the schema rejects it), `ComboboxField`, `SecretField`,
-  `PasswordField`, `ListField`, `CheckboxGroupField`; `layout` `row` in settings, `stack` in dialogs; `resetTo`, `hideLabel`: the label is read out but not shown, for a field in a repeated row whose
+  `PasswordField`, `ListField`, `CheckboxGroupField`, `FileField` (`File | null`; a refused file keeps the
+  previous one, the addon reads it in `onSubmit`), `JsonField` (the text as typed, checked in the
+  schema with `parseJson`, which never quotes the input as `JSON.parse` does); `layout` `row` in settings, `stack` in dialogs; `resetTo`, `hideLabel`: the label is read out but not shown, for a field in a repeated row whose
   neighbours name it). The form is inert while it saves; afterwards the baseline is what was sent, or
   the refetched values if they arrived first. A
   `SecretField` with `stored` (`false` included) holds a `SecretChange` (`secretChangeSchema`) and
@@ -475,11 +488,18 @@ also goes into `hostOnlyPaths` (`packages/eslint-config/restrictions.js`).
   in tab triggers). `StatusBadge` and `StatusDot` take `stale` for a last-known state without a
   recent report: a dashed glyph and the hatch of `staleSurfaceClassName`, which table cells may
   reuse. Tone is kept, because the state still means something.
-- shadcn primitives: accordion, alert-dialog, checkbox, collapsible, pagination,
+- `Meter` (usage against a limit, the caller sets `tone`), `Progress` (work getting done, `value={null}`
+  is animated) and `PointerGauge` (a normal range) are three different things. `StepList` and `Step`
+  only draw a first-run list; which step is open is the caller's job. `CopyableValue` shows an id or
+  address with a copy button. `OneTimeSecretDialog` follows a create dialog that made a secret
+  (`CreateUserDialog` in `modules/users`).
+- shadcn primitives: accordion, alert-dialog, checkbox, collapsible,
   popover, progress, scroll-area, select, switch, tabs, textarea, toggle, toggle-group, tooltip,
   sheet, separator, skeleton, plus the older ones (button, card, dialog, field, ...).
 - `DataList` (subpath `@oakestra/ui/data-table`): the collection every page uses, on the same row
-  models as `DataTable`; `loading` shows skeleton rows. The SDK's `useListParams({ filters,
+  models as `DataTable`; `loading` shows skeleton rows. `more` replaces the pager for a backend that pages; search
+  and sort then only see the loaded rows. `filtered` says that `data` was narrowed before it got here,
+  otherwise an empty result shows `emptyState`; `useListParams` passes it. The SDK's `useListParams({ filters,
 defaultSort })` keeps search, filters, sort and page in search params and returns `dataList`
   (spread into `DataList`) and one `{ value, onValueChange }` per filter (spread into
   `FilterChips`). `renderItem` returns an `Item` (`layout="list"`, one joined panel) or a
@@ -548,7 +568,7 @@ defaultSort })` keeps search, filters, sort and page in search params and return
   inside a parent that clips), `rowHoverClassName` (the one hover tint of clickable rows and
   tiles), `sectionTitleClassName` (16px semibold: section, card and panel titles),
   `overlayTitleClassName` (dialog, sheet) and `captionClassName` (a note under a section or
-  figure). Components and pages use these instead of writing the classes again; `styles.css` scans
+  figure) and `textLinkClassName` (a link on its own; one inside a sentence is always underlined). Components and pages use these instead of writing the classes again; `styles.css` scans
   the file.
 - `MetaList` (inline facts with a middle dot between them, `size="xs"` under an item title; it
   opens fragments but not components, so pass separate elements; `PageHeader` draws `meta` with
@@ -571,7 +591,8 @@ defaultSort })` keeps search, filters, sort and page in search params and return
   refreshes every 30 s, the absolute time is its `title`), `CodeBlock` and `InlineCode` (identifiers
   and snippets, no highlighting) and `RowMenu` (the kebab menu of a list item or, with `size="icon"`, a page header), `CollectionSearch`
   and `useSearchText` (a search box whose value lives in the URL; root exports, so a page without a
-  `DataList` does not need the TanStack Table entry).
+  `DataList` does not need the TanStack Table entry). `useNow(intervalMs | null)` renders on every tick,
+  so use it in a small component; `useDebouncedValue(value, ms)` is the other hook here.
 - `StatusBadge` (`tone`, `dot`, `icon`, `pulse`) and `StatusDot`: status labels with a glyph per
   tone (disc, triangle, ring, square, dash), so status never rests on color alone; only `warning`
   and `destructive` get a fill. Tones are meanings, not backend states: `success` healthy,
@@ -611,9 +632,10 @@ data)` / `downloadText`. `createToneMap` builds the one place a feature maps bac
 
 `TimeSeriesChart` is a line or area chart of `{ timestamp, value }[]` in `data`, or of several `series`,
 with `unit` (`percent`, `bytes`, `number` or a formatter), `domain` and an accessible `label`
-(`showLabel`); a `null` value breaks the line. It is a `figure`; only the drawing in it
+(`showLabel`); a `null` value breaks the line, and `stacked` (with `series`) counts it as 0. It is a `figure`; only the drawing in it
 is in the lazy chunk. `ChartCard` is a `WidgetFrame` around a chart with one height for loaded, loading and empty.
-Series colours: `seriesColor(i)`, `assignSeriesColors(keys)` (stable by sorted key) and
+Series colours: `seriesColor(i)`, `assignSeriesColors(keys)` (stable by sorted key),
+`useSeriesColors(keys, { other })` (for keys that change on screen) and
 `useChartColors()` (resolved strings, for canvas) over `--chart-1` to `--chart-8`
 (`CHART_COLOR_COUNT`).
 
@@ -672,7 +694,7 @@ the first id is the default and keeps the URL clean, an unknown id falls back to
 `useListParams({ filters, defaultSort, defaultPageSize, params })` (search, filters, sort and page
 in `q`, `sort`, `page`, `size`; a value at its default leaves the URL, every write replaces the
 history entry and a new search, filter or sort returns to page 1; it shares one URL writer with
-`useSearchParam`, `useTabParam` and `SlotTabs`, so several setters in one event all apply) and, for `command.sources`,
+`useSearchParam`, `useTabParam` and `SlotTabs`, so several setters in one event all apply; `filtered` and `clearFilters()` cover search and filters) and, for `command.sources`,
 `readCached`, `searchTokens` and `matchesTokens`.
 
 `usePreference(name, fallback, { isValid })` (SDK) is the home of personal view state (a view mode,
@@ -723,7 +745,7 @@ in `data-table.tsx`); the v8 `useReactTable` API does not exist there.
   an abort is rethrown as is. `createAddonsClient` (addons-manager and marketplace) and the SDK's
   `useAddonClient()` (the addon's own backend below `/addon-assets/<name>/api`, via
   `addonBackendFetch`, service = addon name) are built on it; `useAddonEvents()` adds reconnecting to
-  `events`. Only a 401 whose `service` is `oakestra` and that is not marked `sessionAlive` ends the
+  `events` (`lastEventId` is only read when a stream opens). Only a 401 whose `service` is `oakestra` and that is not marked `sessionAlive` ends the
   session (`isSessionError`), so an addon backend's 401 is shown like any error.
 - The query client's `networkMode` is `always` (`QUERY_CLIENT_DEFAULTS`): `navigator.onLine` says
   nothing about an orchestrator on an edge LAN, and a paused "Delete" must not run later.
@@ -894,7 +916,9 @@ modules/<name>/
   `@oakestra/eslint-config` class rules, which share these names, except `unused-class`). The check
   of the emitted CSS (selectors that can hit an element outside the addon's own prefixed or
   `allowedClasses` elements, rules without any class such as `body`) is
-  independent and always fails the build.
+  independent and always fails the build. `vite build` also warns, with `strict` too, when the static
+  graph of `./addon` passes `STARTUP_LIMIT` (60 kB before minification): it loads on every dashboard
+  page. Module Federation, virtual modules and `sharedDeps` do not count.
 - `sharedDeps` also holds `@oakestra/api` (stateless, shared so an addon's `useAddonClient`
   and schemas use the shell's copy), `@oakestra/ui/form`, and `react-hook-form`,
   `@hookform/resolvers` and `zod`: the form layer reads RHF context an addon's own code provides,

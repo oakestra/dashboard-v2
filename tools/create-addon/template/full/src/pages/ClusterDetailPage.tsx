@@ -1,9 +1,4 @@
-import {
-  clustersQuery,
-  useAddonPath,
-  useOakestraApi,
-  type AddonCrumbProps,
-} from '@oakestra/dashboard-sdk';
+import { clustersQuery, useAddonPath, useOakestraApi } from '@oakestra/dashboard-sdk';
 import {
   Fact,
   FactList,
@@ -16,16 +11,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 
-// Shares the page's query, so the crumb costs no extra request.
-export function ClusterCrumb({ params }: AddonCrumbProps) {
-  const api = useOakestraApi();
-  const clusters = useQuery(clustersQuery(api));
-  return (
-    clusters.data?.find((cluster) => cluster._id === params.clusterId)?.cluster_name ?? 'Cluster'
-  );
-}
-
-export function ClusterDetailPage() {
+export default function ClusterDetailPage() {
   const { clusterId } = useParams();
   const api = useOakestraApi();
   const addonPath = useAddonPath();
