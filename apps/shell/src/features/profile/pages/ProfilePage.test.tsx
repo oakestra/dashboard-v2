@@ -21,27 +21,32 @@ describe('<ProfilePage>', () => {
     expect(screen.getByTestId('breadcrumbs')).toHaveTextContent('Profile');
   });
 
+  async function openEmailDialog(user: ReturnType<typeof renderProfile>['user']) {
+    await user.click(await screen.findByRole('button', { name: 'Change email' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Change email' }));
+    const input = dialog.getByRole('textbox', { name: 'Email address' });
+    await user.clear(input);
+    return { dialog, input };
+  }
+
   it('lets an admin update the email address', async () => {
     const { user } = renderProfile();
-    const input = await screen.findByRole('textbox', { name: 'Email address' });
-
-    await user.clear(input);
+    const { dialog, input } = await openEmailDialog(user);
     await user.type(input, 'admin@example.com');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(dialog.getByRole('button', { name: 'Change email' }));
 
-    await waitFor(() => expect(input).toHaveValue('admin@example.com'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByTestId('account-email')).toHaveTextContent('admin@example.com');
     expect(mockStore.data.users.find((u) => u.name === 'Admin')?.email).toBe('admin@example.com');
   });
 
   it('validates the email address before sending it', async () => {
     const { user } = renderProfile();
-    const input = await screen.findByRole('textbox', { name: 'Email address' });
-
-    await user.clear(input);
+    const { dialog, input } = await openEmailDialog(user);
     await user.type(input, 'not-an-email');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(dialog.getByRole('button', { name: 'Change email' }));
 
-    expect(await screen.findByText('Enter a valid email address')).toBeVisible();
+    expect(await dialog.findByText('Enter a valid email address')).toBeVisible();
   });
 
   it('shows the email as text for non-admins, as the backend would refuse an edit', async () => {
@@ -49,8 +54,7 @@ describe('<ProfilePage>', () => {
 
     expect(await screen.findByTestId('account-email')).toHaveTextContent('alice@example.com');
     expect(screen.getByText('Ask an administrator to change it.')).toBeVisible();
-    expect(screen.queryByRole('textbox', { name: 'Email address' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change email' })).not.toBeInTheDocument();
   });
 
   it('uses the same role wording as the users page', async () => {
@@ -86,6 +90,11 @@ describe('<ProfilePage>', () => {
     expect(mockStore.data.users.find((u) => u.name === 'alice')?.password).toBe(
       'a-better-password',
     );
+  });
+
+  it('opens the password dialog from its link', async () => {
+    renderApp({ modules: [profileModule], route: '/profile?password=1' });
+    expect(await screen.findByRole('dialog', { name: 'Change password' })).toBeVisible();
   });
 
   it('renders a load error inline', async () => {

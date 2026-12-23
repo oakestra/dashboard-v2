@@ -122,7 +122,9 @@ test.describe('addon runtime', () => {
     await expect(page.getByTestId('example-banner')).toBeVisible();
   });
 
-  test('Reload brings a crashed contribution back without leaving the page', async ({ page }) => {
+  test('Try again brings a crashed contribution back without leaving the page', async ({
+    page,
+  }) => {
     await page.addInitScript(() => window.localStorage.setItem('oakestra.example.throw', '1'));
     await page.goto('/');
 
@@ -223,6 +225,24 @@ test.describe('addon runtime', () => {
     await page.getByRole('link', { name: 'Back' }).click();
     await expect(page).toHaveURL(/\/addons\/example$/);
     await expect(page.getByTestId('example-banner')).toBeVisible();
+  });
+
+  test('a build runs under the name it is listed as, not the one it was built with', async ({
+    page,
+  }) => {
+    await addonsManager.set('example', { enabled: false });
+    await addonsManager.set('local--example', { enabled: true });
+
+    await page.goto('/addons/local--example');
+    await expect(page.getByTestId('example-greeting')).toHaveText('Hello Admin');
+    await expect(page.getByTestId('example-banner')).toHaveCSS('border-left-width', '4px');
+    await expect(page.getByTestId('breadcrumbs')).toHaveText('OverviewExample');
+
+    const about = page.getByTestId('nav-local--example-main-about');
+    await expect(about).toHaveAttribute('href', '/addons/local--example/about');
+    await about.click();
+    await expect(page.getByTestId('example-about')).toBeVisible();
+    await expect(page.getByText('local--example', { exact: true })).toBeVisible();
   });
 
   test('the dev-only addon override is ignored by production builds', async ({ page }) => {

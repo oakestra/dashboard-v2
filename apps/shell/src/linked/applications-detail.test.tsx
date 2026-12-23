@@ -213,28 +213,14 @@ describe('application detail page (linked addon)', () => {
     const { user } = renderDetail();
 
     expect(await screen.findByText('2 services are not deployed yet.')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Deploy them' }));
+    await user.click(screen.getByRole('button', { name: 'Deploy 2 services' }));
 
     await waitFor(() =>
       expect(screen.queryByText('2 services are not deployed yet.')).not.toBeInTheDocument(),
     );
   });
 
-  it('deploys one instance of every undeployed service with "Deploy all"', async () => {
-    const { user } = renderDetail();
-    await screen.findByRole('link', { name: 'warehouse' });
-
-    await user.click(screen.getByRole('button', { name: /Deploy all/ }));
-
-    await waitFor(() => {
-      const services = mockStore.data.services.filter((s) => s.applicationID === alicesApp()._id);
-      expect(services.map((s) => s.instance_list.length)).toEqual([1, 1]);
-    });
-    // Nothing left to deploy afterwards.
-    await waitFor(() => expect(screen.getByRole('button', { name: /Deploy all/ })).toBeDisabled());
-  });
-
-  it('does not deploy services again that are still waiting for the scheduler', async () => {
+  it('deploys one instance of every undeployed service, once', async () => {
     // Like the real backend: the service turns REQUESTED at once, the instance shows up later.
     const requested: string[] = [];
     mockServer.use(
@@ -246,14 +232,65 @@ describe('application detail page (linked addon)', () => {
       }),
     );
     const { user } = renderDetail();
-    await screen.findByRole('link', { name: 'warehouse' });
+    const deploy = await screen.findByRole('button', { name: 'Deploy 2 services' });
 
-    await user.click(screen.getByRole('button', { name: /Deploy all/ }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Deploy all/ })).toBeDisabled());
-    await user.click(screen.getByRole('button', { name: /Deploy all/ }));
+    await user.click(deploy);
+    // Nothing is left to deploy, so nothing offers it any more.
+    await waitFor(() => expect(deploy).not.toBeInTheDocument());
 
-    expect(requested).toHaveLength(2);
     expect(new Set(requested).size).toBe(2);
+    expect(requested).toHaveLength(2);
+    expect(screen.getByText('Deploying')).toBeVisible();
+  });
+
+  it('words services that failed, found no place or were never deployed on their own', async () => {
+    const [first, second] = mockStore.data.services.filter(
+      (s) => s.applicationID === alicesApp()._id,
+    );
+    const cluster = mockStore.data.clusters[0]!._id;
+    // Crashed and undeployed: the scheduler had placed it.
+    first!.status = 'FAILED';
+    // The failure sits on an instance, the service is not undeployed.
+    second!.status = 'NO_WORKER_CAPACITY';
+    second!.instance_list = [
+      { instance_number: 0, status: 'NO_WORKER_CAPACITY', cluster_id: cluster },
+    ];
+    renderDetail();
+
+    expect(await screen.findByText('1 service failed and has no instance.')).toBeVisible();
+    expect(screen.getByText(/1 service could not be scheduled/)).toBeVisible();
+    // Another try without a change fails again, so it links to the explanation instead.
+    expect(
+      screen.getByRole('link', { name: `Why ${second!.microservice_name} could not be scheduled` }),
+    ).toHaveAttribute('href', `/applications/${alicesApp()._id}/services/${second!._id}#placement`);
+    expect(screen.getByRole('button', { name: 'Deploy 1 service' })).toBeEnabled();
+    expect(screen.getByText('Down')).toBeVisible();
+  });
+
+  it('does not say a service undeployed by hand could not be scheduled', async () => {
+    const [first] = mockStore.data.services.filter((s) => s.applicationID === alicesApp()._id);
+    first!.status = 'RUNNING';
+    renderDetail();
+
+    expect(await screen.findByText('2 services are not deployed yet.')).toBeVisible();
+    const row = screen.getByRole('link', { name: first!.microservice_name }).closest('li')!;
+    expect(within(row).getByTestId('status-badge')).toHaveTextContent('Not deployed');
+  });
+
+  it('keeps the search of the services list on the way back from a service', async () => {
+    const { user, router } = renderDetail();
+    await user.type(await screen.findByRole('searchbox', { name: 'Search Services' }), 'ware');
+    await waitFor(() => expect(router.state.location.search).toBe('?q=ware'));
+
+    await user.click(screen.getByRole('link', { name: 'warehouse' }));
+    await screen.findByRole('heading', { name: 'warehouse' });
+    await act(() => router.navigate(-1));
+
+    expect(await screen.findByRole('searchbox', { name: 'Search Services' })).toHaveValue('ware');
+    expect(screen.queryByRole('link', { name: 'dashboard' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Topology' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?tab=topology'));
   });
 
   it('deploys a single instance from the row actions', async () => {

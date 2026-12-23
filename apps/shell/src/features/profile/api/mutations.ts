@@ -8,8 +8,8 @@ export function useUpdateEmail(username: string) {
   const notify = useNotify();
   return useMutation({
     mutationFn: (email: string) => api.users.update(username, { email }),
-    // Failures are toasted centrally with this title (see core/query/query-client.ts).
-    meta: { errorMessage: 'Could not update the email address' },
+    // The dialog shows the failure next to the field.
+    meta: { silent: true },
     onSuccess: async () => {
       notify.success('Email address updated');
       // Returning the promise keeps the mutation pending until the page shows the new value.

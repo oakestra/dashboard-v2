@@ -1,6 +1,11 @@
 import type { z } from 'zod';
 
-import { ApiError, INVALID_RESPONSE_CODE, apiErrorFromResponse } from '../errors.ts';
+import {
+  ApiError,
+  INVALID_RESPONSE_CODE,
+  apiErrorFromResponse,
+  isMarkedSessionAlive,
+} from '../errors.ts';
 
 /** Options every read accepts, so TanStack Query can cancel requests it no longer needs. */
 export interface RequestOptions {
@@ -19,15 +24,39 @@ export interface Call {
   path: string;
 }
 
-function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError';
+/**
+ * Request options of calls without a result: the body is not parsed, so a successful answer in
+ * plain text ("ok") does not fail.
+ */
+export const IGNORE_BODY = { parseAs: 'text' } as const;
+
+function invalidResponse(call: Call, details: { body?: unknown; cause: unknown }): ApiError {
+  return new ApiError('The Oakestra API returned data in an unexpected format.', {
+    kind: 'invalid-response',
+    status: 200,
+    ...call,
+    code: INVALID_RESPONSE_CODE,
+    ...details,
+  });
 }
 
-/** For a request that threw before a response arrived: the service was not reached. */
-export function rethrowAsNetworkError(error: unknown, call: Call, message: string): never {
-  // Cancellation is not a failure; TanStack Query expects the AbortError to come through as is.
-  if (isAbortError(error) || error instanceof ApiError) throw error;
-  throw new ApiError(message, { kind: 'network', status: 0, ...call, cause: error });
+/** What openapi-fetch threw instead of returning a result, sorted like in `createJsonClient`. */
+function failed(error: unknown, call: Call): unknown {
+  // openapi-fetch parses the body of a 2xx itself: an HTML page here usually means that the
+  // configured API URL points at some other server.
+  if (error instanceof SyntaxError) return invalidResponse(call, { cause: error });
+  // fetch rejects with a TypeError when no response arrived (offline, DNS, CORS, reset).
+  if (error instanceof TypeError) {
+    return new ApiError('Could not reach the Oakestra API. Check your connection and try again.', {
+      kind: 'network',
+      status: 0,
+      ...call,
+      cause: error,
+    });
+  }
+  // An abort (TanStack Query expects it as is), an ApiError of the token refresh, or a bug in a
+  // fetch wrapper.
+  return error;
 }
 
 /** Runs one openapi-fetch call and turns every failure into an ApiError. */
@@ -36,31 +65,23 @@ export async function send(call: Call, run: () => Promise<RawResult>): Promise<u
   try {
     result = await run();
   } catch (error) {
-    rethrowAsNetworkError(
-      error,
-      call,
-      'Could not reach the Oakestra API. Check your connection and try again.',
-    );
+    throw failed(error, call);
   }
   const { response } = result;
   if (!response.ok) {
-    throw apiErrorFromResponse({ status: response.status, ...call, body: result.error });
+    throw apiErrorFromResponse({
+      status: response.status,
+      ...call,
+      body: result.error,
+      sessionAlive: isMarkedSessionAlive(response) || undefined,
+    });
   }
   return result.data;
 }
 
 export function parse<T extends z.ZodType>(schema: T, data: unknown, call: Call): z.output<T> {
   const result = schema.safeParse(data);
-  if (!result.success) {
-    throw new ApiError('The Oakestra API returned data in an unexpected format.', {
-      kind: 'invalid-response',
-      status: 200,
-      ...call,
-      body: data,
-      code: INVALID_RESPONSE_CODE,
-      cause: result.error,
-    });
-  }
+  if (!result.success) throw invalidResponse(call, { body: data, cause: result.error });
   return result.data;
 }
 

@@ -145,8 +145,12 @@ export function createHandlers(options: MockApiOptions): HttpHandler[] {
 
   function createService(app: MockApplication, sla: SlaMicroservice): MockService {
     const id = createObjectId();
+    // The backend stores the runtime by the name the node engines use, and VRAM implies a GPU.
+    const virtualization = sla.virtualization === 'container' ? 'docker' : sla.virtualization;
+    const impliedGpus = virtualization === 'docker' && sla.vram ? 1 : 0;
     const service: MockService = {
       ...sla,
+      virtualization,
       _id: id,
       microserviceID: id,
       microservice_name: sla.microservice_name,
@@ -163,7 +167,7 @@ export function createHandlers(options: MockApiOptions): HttpHandler[] {
       state: sla.state ?? '',
       memory: sla.memory ?? 0,
       vcpus: sla.vcpus ?? 0,
-      vgpus: sla.vgpus ?? 0,
+      vgpus: sla.vgpus || impliedGpus,
       vtpus: sla.vtpus ?? 0,
       storage: sla.storage ?? 0,
       bandwidth_in: sla.bandwidth_in ?? 0,

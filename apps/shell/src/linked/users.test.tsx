@@ -1,5 +1,5 @@
 import { http, HttpResponse } from '@oakestra/mocks';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -33,7 +33,7 @@ afterEach(() => vi.restoreAllMocks());
 // The users package in the real shell: router, layout, role guard and MSW backend.
 describe('users (linked addon)', () => {
   it('shows roles for admins where the organization listing knows them', async () => {
-    // dave is no member of the session's organization, so the backend cannot tell his roles.
+    // dave is no member of the session's organization, so he has no roles to show.
     const root = mockStore.data.organizations.find((org) => org.name === 'root')!;
     const dave = mockStore.data.users.find((u) => u.name === 'dave')!;
     root.member = root.member.filter((m) => m.user_id !== dave._id);
@@ -41,12 +41,12 @@ describe('users (linked addon)', () => {
 
     expect(await findRow('dave')).toBeVisible();
     expect(within(rowOf('alice')).getByText('Application Provider')).toBeVisible();
-    expect(within(rowOf('dave')).getByText('Roles unknown')).toBeVisible();
+    expect(within(rowOf('dave')).getByText('Not in this organization')).toBeVisible();
   });
 
   it('shows the roles error and keeps "Edit roles" disabled when the listing fails', async () => {
     mockServer.use(
-      http.get(`${TEST_API_URL}/users/:organizationId`, () =>
+      http.get(`${TEST_API_URL}/organization/`, () =>
         HttpResponse.json({ message: 'boom' }, { status: 500 }),
       ),
     );
@@ -68,7 +68,7 @@ describe('users (linked addon)', () => {
       releaseRoles = resolve;
     });
     mockServer.use(
-      http.get(`${TEST_API_URL}/users/:organizationId`, async () => {
+      http.get(`${TEST_API_URL}/organization/`, async () => {
         await rolesHeld;
         return undefined;
       }),
@@ -259,5 +259,106 @@ describe('users (linked addon)', () => {
     renderUsers({ username: 'alice' });
     expect(await screen.findByText(/do not have permission/i)).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Users' })).not.toBeInTheDocument();
+  });
+
+  describe('the last Admin of the root organization', () => {
+    async function editOwnRoles(user: UserEvent) {
+      await rolesLoaded();
+      await openActions(user, 'Admin');
+      await user.click(await screen.findByRole('menuitem', { name: 'Edit roles' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('checkbox', { name: /^Admin/ }));
+      return dialog;
+    }
+
+    it('cannot drop the role', async () => {
+      const { user } = renderUsers();
+      const dialog = await editOwnRoles(user);
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(/at least one Admin/);
+      expect(within(dialog).getByRole('button', { name: 'Save roles' })).toBeDisabled();
+    });
+
+    it('is only warned while there is another Admin', async () => {
+      const root = mockStore.data.organizations.find((org) => org.name === 'root')!;
+      const bob = mockStore.data.users.find((candidate) => candidate.name === 'bob')!;
+      root.member.find((member) => member.user_id === bob._id)!.roles.push('Admin');
+      const { user } = renderUsers();
+      const dialog = await editOwnRoles(user);
+
+      expect(within(dialog).getByText(/you lose access to this page/)).toBeVisible();
+      expect(within(dialog).getByRole('button', { name: 'Save roles' })).toBeEnabled();
+    });
+
+    it('cannot be deleted by an Admin of another organization', async () => {
+      const edge = mockStore.data.organizations.find((org) => org.name === 'edge-lab')!;
+      const alice = mockStore.data.users.find((candidate) => candidate.name === 'alice')!;
+      edge.member = [{ user_id: alice._id, roles: ['Admin'] }];
+      const { user } = renderUsers({ username: 'alice', organizationName: 'edge-lab' });
+
+      expect(within(await findRow('Admin')).getByText('Not in this organization')).toBeVisible();
+      await openActions(user, 'Admin');
+      expect(await screen.findByRole('menuitem', { name: /^Delete user/ })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    });
+  });
+
+  it('adds a user from outside to the organization, and says so', async () => {
+    const root = mockStore.data.organizations.find((org) => org.name === 'root')!;
+    const dave = mockStore.data.users.find((candidate) => candidate.name === 'dave')!;
+    root.member = root.member.filter((member) => member.user_id !== dave._id);
+    const { user } = renderUsers();
+
+    await rolesLoaded();
+    await openActions(user, 'dave');
+    await user.click(await screen.findByRole('menuitem', { name: 'Add to organization' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add dave to your organization' });
+    await user.click(within(dialog).getByRole('checkbox', { name: /Application Provider/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add to organization' }));
+
+    await waitFor(() =>
+      expect(root.member).toContainEqual({ user_id: dave._id, roles: ['Application_Provider'] }),
+    );
+  });
+
+  it('closes the one-time password only through its buttons', async () => {
+    const { user, router } = renderUsers(undefined, '/users?new=1');
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Username'), 'eve');
+    await user.type(within(dialog).getByLabelText('Email address'), 'eve@example.com');
+    await user.type(within(dialog).getByLabelText('Password'), 'password-123');
+    await user.click(within(dialog).getByRole('checkbox', { name: /Application Provider/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Create user' }));
+    await screen.findByTestId('user-created');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Copy Password' })).toHaveFocus(),
+    );
+    expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+
+    await user.keyboard('{Escape}');
+    // A click on the overlay; user-event refuses it because the body has no pointer events.
+    fireEvent.pointerDown(document.querySelector('[data-slot="dialog-overlay"]')!);
+    expect(screen.getByTestId('user-created')).toHaveTextContent('password-123');
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByTestId('user-created')).not.toBeInTheDocument());
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('is found and extended from the command palette', async () => {
+    const { user, router } = renderUsers(undefined, '/help');
+    await screen.findByRole('button', { name: 'Find or run anything' });
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const input = await screen.findByRole('combobox', { name: 'Find or run anything' });
+    await user.type(input, 'alice@');
+    await user.click(await screen.findByRole('option', { name: /alice/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/users'));
+    expect(router.state.location.search).toBe('?q=alice');
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    await user.click(await screen.findByRole('option', { name: 'Create user' }));
+    expect(await screen.findByRole('dialog', { name: 'Create user' })).toBeVisible();
   });
 });

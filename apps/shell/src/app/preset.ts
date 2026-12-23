@@ -30,7 +30,7 @@ export function applyPreset(
   allLinked: readonly LinkedAddon[],
   rawPreset: Preset,
 ): AppliedPreset {
-  const linkedByName = new Map(allLinked.map((addon) => [addon.definition.id, addon]));
+  const linkedByName = new Map(allLinked.map((addon) => [addon.name, addon]));
   const coreIds = new Set(allModules.map((module) => module.id));
   const known = new Set([...coreIds, ...linkedByName.keys()]);
   const problems: string[] = [];
@@ -104,7 +104,8 @@ function unknownNavKeys(
   const sources = [
     ...modules.map(({ id, contributions }) => ({ kind: 'core', id, contributions }) as const),
     ...linked.map(
-      ({ definition: { id, contributions } }) => ({ kind: 'addon', id, contributions }) as const,
+      ({ name, definition: { contributions } }) =>
+        ({ kind: 'addon', id: name, contributions }) as const,
     ),
   ];
   const known = new Set(
@@ -112,7 +113,7 @@ function unknownNavKeys(
       (source.contributions?.['nav.items'] ?? []).map((item) => navItemKey(source, item.id)),
     ),
   );
-  const checked = ['core:', ...linked.map(({ definition }) => `addon:${definition.id}:`)];
+  const checked = ['core:', ...linked.map(({ name }) => `addon:${name}:`)];
   return Object.keys(overrides).filter(
     (key) => checked.some((prefix) => key.startsWith(prefix)) && !known.has(key),
   );

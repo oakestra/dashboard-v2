@@ -5,7 +5,7 @@ import { TabCount, TabNav, TabNavLink } from '../../src';
 const meta = {
   title: 'Navigation/TabNav',
   component: TabNav,
-  args: { 'aria-label': 'Addon sections' },
+  args: { label: 'Addon sections' },
   decorators: [
     (Story) => (
       <div className="w-[32rem] max-w-[calc(100vw-2rem)]">

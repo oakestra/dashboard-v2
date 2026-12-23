@@ -15,7 +15,7 @@ const meta = {
     },
   },
   args: {
-    ariaLabel: 'Cluster locations',
+    label: 'Cluster locations',
     locations: [
       { lat: 48.137, lng: 11.576, radiusKm: 80, label: 'edge-munich' },
       { lat: 52.52, lng: 13.405, label: 'edge-berlin', href: '#berlin' },

@@ -1,9 +1,14 @@
 // @vitest-environment node
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { federation } from '@module-federation/vite';
-import type { Plugin } from 'vite';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Plugin, ProxyOptions } from 'vite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sharedDeps, withoutFallback } from './federation';
+import { SDK_VERSION } from './version';
 import { defaultAddonPort, oakestraAddon } from './vite';
 
 vi.mock('@module-federation/vite', () => ({
@@ -35,20 +40,38 @@ describe('oakestraAddon', () => {
       'module-federation-stub',
     ]);
     expect(federation).toHaveBeenCalledWith({
-      name: 'example',
-      filename: 'remoteEntry.js',
+      name: 'oakestra_addon_example',
+      filename: 'remoteEntry-[hash].js',
       exposes: { './addon': './src/index.tsx' },
       shared: withoutFallback(sharedDeps),
-      manifest: true,
+      manifest: { additionalData: expect.any(Function) as unknown },
+      dev: { remoteHmr: true },
       publicPath: 'auto',
       dts: false,
+    });
+  });
+
+  it('names the container so that it cannot replace a browser global', () => {
+    oakestraAddon({ name: 'my-history', prefix: 'ex' });
+    expect(federation).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'oakestra_addon_my_history' }),
+    );
+  });
+
+  it('writes the contract into the manifest', () => {
+    oakestraAddon({ name: 'my-pools', prefix: 'ex' });
+    const { manifest } = vi.mocked(federation).mock.calls[0]![0];
+    const { additionalData } = manifest as { additionalData: (args: object) => unknown };
+    expect(additionalData({ stats: { id: 'x' } })).toEqual({
+      id: 'x',
+      oakestra: { contract: 1, sdk: `^${SDK_VERSION}` },
     });
   });
 
   it('exposes another entry when asked to', () => {
     oakestraAddon({ name: 'insights', prefix: 'ins', entry: './src/addon.tsx' });
     expect(federation).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'insights', exposes: { './addon': './src/addon.tsx' } }),
+      expect.objectContaining({ exposes: { './addon': './src/addon.tsx' } }),
     );
   });
 
@@ -62,6 +85,7 @@ describe('oakestraAddon', () => {
       test: {
         environment: 'jsdom',
         css: false,
+        testTimeout: 30_000,
         setupFiles: ['@oakestra/dashboard-sdk/testing/setup'],
         server: { deps: { inline: [/@oakestra\/ui/, /@xyflow\/react/] } },
       },
@@ -85,7 +109,12 @@ describe('oakestraAddon', () => {
           base: '/x/',
           build: { target: 'es2024' },
           server: { port: 6000, cors: false },
-          test: { environment: 'happy-dom', css: true, setupFiles: ['./own-setup.ts'] },
+          test: {
+            environment: 'happy-dom',
+            css: true,
+            testTimeout: 1_000,
+            setupFiles: ['./own-setup.ts'],
+          },
         },
         { command: 'build', mode: 'production' },
       ),
@@ -98,9 +127,29 @@ describe('oakestraAddon', () => {
       test: {
         environment: 'happy-dom',
         css: true,
+        testTimeout: 1_000,
         server: { deps: { inline: [/@oakestra\/ui/, /@xyflow\/react/] } },
       },
     });
+  });
+
+  it.each([
+    ['http://localhost:8000', '/pools?all=1'],
+    [
+      { target: 'http://localhost:8000', rewrite: (path: string) => `/v1${path}` },
+      '/v1/api/pools?all=1',
+    ],
+  ])('proxies /api/ to the backend %j', (backend, path) => {
+    const config = callHook(
+      addonPlugin({ name: 'example', prefix: 'ex', backend }),
+      'config',
+      {},
+      {},
+      { command: 'serve', mode: 'development' },
+    ) as { server: { proxy: Record<string, ProxyOptions> } };
+    const proxy = config.server.proxy['/api/']!;
+    expect(proxy).toMatchObject({ target: 'http://localhost:8000', changeOrigin: true, ws: true });
+    expect(proxy.rewrite?.('/api/pools?all=1')).toBe(path);
   });
 
   it('derives the port from the name when none is set', () => {
@@ -126,15 +175,6 @@ describe('oakestraAddon', () => {
     expect(new Set(ports).size).toBeGreaterThan(150);
   });
 
-  it('provides the addon name as ADDON_ID', () => {
-    const plugin = addonPlugin({ name: 'example', prefix: 'ex' });
-    const resolved = callHook(plugin, 'resolveId', {}, 'virtual:oakestra-addon');
-    expect(resolved).toBe('\0virtual:oakestra-addon');
-    expect(callHook(plugin, 'load', {}, resolved)).toBe('export const ADDON_ID = "example";\n');
-    expect(callHook(plugin, 'resolveId', {}, './other')).toBeUndefined();
-    expect(callHook(plugin, 'load', {}, '/src/index.tsx')).toBeUndefined();
-  });
-
   it.each([
     [{ name: 'My Addon', prefix: 'ex' }, /name "My Addon" is not a valid addon name/],
     [{ name: '', prefix: 'ex' }, /not a valid addon name/],
@@ -145,6 +185,44 @@ describe('oakestraAddon', () => {
   });
 });
 
+describe('ui.sdk of marketplace-definition.json', () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  function buildStart(definition: object | undefined, command: 'build' | 'serve' = 'build') {
+    const root = mkdtempSync(join(tmpdir(), 'oakestra-addon-'));
+    dirs.push(root);
+    if (definition) {
+      writeFileSync(join(root, 'marketplace-definition.json'), JSON.stringify(definition));
+    }
+    const plugin = addonPlugin({ name: 'example', prefix: 'ex' });
+    callHook(plugin, 'configResolved', {}, { root, command });
+    const error = (message: string) => {
+      throw new Error(message);
+    };
+    return () => callHook(plugin, 'buildStart', { error });
+  }
+
+  it.each(['^99.0.0', '~99.1.0', '^0.99.0'])('fails the build for %s', (sdk) => {
+    expect(buildStart({ ui: { service: 'x', sdk } })).toThrow(`Set it to "^${SDK_VERSION}"`);
+    expect(buildStart({ ui: { service: 'x', sdk } }, 'serve')).not.toThrow();
+  });
+
+  it.each([
+    undefined,
+    {},
+    { ui: { service: 'x' } },
+    { ui: { sdk: '*' } },
+    { ui: { sdk: `^${SDK_VERSION}` } },
+    // Another patch of the same line, for example while building against a canary version.
+    { ui: { sdk: `^${SDK_VERSION.replace(/\d+$/, '0')}` } },
+  ])('accepts %j', (definition) => {
+    expect(buildStart(definition)).not.toThrow();
+  });
+});
+
 describe('the prefix check', () => {
   const asset = (fileName: string, source: string | Uint8Array) => ({
     type: 'asset',
@@ -152,8 +230,8 @@ describe('the prefix check', () => {
     source,
   });
 
-  function generateBundle(bundle: Record<string, object>) {
-    const plugin = addonPlugin({ name: 'example', prefix: 'ex' });
+  function generateBundle(bundle: Record<string, object>, allowedClasses?: string[]) {
+    const plugin = addonPlugin({ name: 'example', prefix: 'ex', allowedClasses });
     const context = {
       error: (message: string) => {
         throw new Error(message);
@@ -182,6 +260,12 @@ describe('the prefix check', () => {
     expect(
       generateBundle({ 'a.css': asset('a.css', String.raw`.ex\:flex{display:flex}`) }),
     ).not.toThrow();
+  });
+
+  it('passes the stylesheet of a library whose classes are allowed', () => {
+    const bundle = { 'a.css': asset('a.css', '.xterm span{color:red}') };
+    expect(generateBundle(bundle)).toThrow(/allowedClasses/);
+    expect(generateBundle(bundle, ['xterm'])).not.toThrow();
   });
 
   it('warns in dev, once per version of a stylesheet', () => {
@@ -302,7 +386,7 @@ describe('the class checks', () => {
     const bad = 'const a = "sm:ex:flex";';
     transform(bad, '/repo/addons/x/node_modules/lib/index.js');
     transform(bad, '/repo/addons/x/src/a.ts?raw');
-    transform(bad, '\0virtual:oakestra-addon');
+    transform(bad, '\0virtual:something');
     transform(bad, '/repo/packages/shared/src/a.ts');
     transform(bad, '/repo/addons/x/src/addon.css');
     generateBundle(bundle);

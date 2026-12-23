@@ -4,10 +4,12 @@
 
 ```ts
 
+import { ComboboxSource } from '@oakestra/ui/combobox';
 import { DefaultValues } from 'react-hook-form';
 import { DialogSize } from '@oakestra/ui';
 import { FieldValues } from 'react-hook-form';
 import { Input } from '@oakestra/ui';
+import { Option as Option_2 } from '@oakestra/ui';
 import { PasswordInput } from '@oakestra/ui';
 import * as React_2 from 'react';
 import { SaveBarProps } from '@oakestra/ui';
@@ -45,7 +47,7 @@ export function CheckboxGroupField(input: CheckboxGroupFieldProps): React_2.JSX.
 
 // @public (undocumented)
 export interface CheckboxGroupFieldProps extends BoundFieldProps {
-    options: readonly FieldOption[];
+    options: readonly Option_2[];
     orientation?: 'vertical' | 'horizontal';
 }
 
@@ -54,8 +56,21 @@ export function ChoiceField(input: ChoiceFieldProps): React_2.JSX.Element;
 
 // @public (undocumented)
 export interface ChoiceFieldProps extends BoundFieldProps {
-    options: readonly FieldOption[];
+    options: readonly Option_2[];
 }
+
+// @public
+export function ComboboxField(input: ComboboxFieldProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export type ComboboxFieldProps = BoundFieldProps & ComboboxSource & {
+    valueLabel?: string;
+    placeholder?: string;
+    searchPlaceholder?: string;
+    emptyText?: React_2.ReactNode;
+    renderOption?: (option: Option_2) => React_2.ReactNode;
+    controlWidth?: SettingRowProps['controlWidth'];
+};
 
 // @public
 export function countDirty(dirty: unknown): number;
@@ -65,18 +80,6 @@ export function countErrors(errors: unknown): number;
 
 // @public
 export type FieldLayout = 'row' | 'stack';
-
-// @public (undocumented)
-export interface FieldOption {
-    // (undocumented)
-    description?: React_2.ReactNode;
-    // (undocumented)
-    disabled?: boolean;
-    // (undocumented)
-    label: string;
-    // (undocumented)
-    value: string;
-}
 
 // @public
 export function focusFirstInvalid(root: ParentNode | null): boolean;
@@ -224,7 +227,7 @@ export function SegmentedField(input: SegmentedFieldProps): React_2.JSX.Element;
 
 // @public (undocumented)
 export interface SegmentedFieldProps extends BoundFieldProps {
-    options: readonly Omit<FieldOption, 'description'>[];
+    options: readonly Omit<Option_2, 'description'>[];
 }
 
 // @public (undocumented)
@@ -239,7 +242,7 @@ export interface SelectFieldProps extends BoundFieldProps {
     };
     emptyValue?: '' | null;
     // (undocumented)
-    options: readonly FieldOption[];
+    options: readonly Option_2[];
     // (undocumented)
     placeholder?: string;
 }

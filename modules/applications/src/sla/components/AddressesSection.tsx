@@ -1,16 +1,23 @@
 import { FormGrid, FormSection } from '@oakestra/ui';
 import { TextField } from '@oakestra/ui/form';
-import { useFieldArray, useFormContext } from 'react-hook-form';
+import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 
 import type { ServiceFormValues } from '../model/schema';
-import { Row, RowList } from './rows';
+import { count, Row, RowList } from './rows';
 
 export function AddressesSection() {
-  const { control, getValues } = useFormContext<ServiceFormValues>();
+  const { control } = useFormContext<ServiceFormValues>();
   const { fields, append, remove } = useFieldArray({ control, name: 'addresses.instances' });
-  const hasValues = Object.values(getValues('addresses')).some((value) =>
-    Array.isArray(value) ? value.length > 0 : value !== '',
-  );
+  const addresses = useWatch<ServiceFormValues, 'addresses'>({ name: 'addresses' });
+  const roundRobin = [addresses.rr_ip, addresses.rr_ip_v6].filter(Boolean).join(', ');
+  const closest = [addresses.closest_ip, addresses.closest_ip_v6].filter(Boolean).join(', ');
+  const summary = [
+    roundRobin ? `Round-robin ${roundRobin}` : undefined,
+    closest ? `Closest ${closest}` : undefined,
+    fields.length > 0 ? count(fields.length, 'instance range') : undefined,
+  ]
+    .filter((part) => part !== undefined)
+    .join(', ');
   return (
     <FormSection
       id="addresses"
@@ -18,8 +25,8 @@ export function AddressesSection() {
       description="Optional fixed service IPs. Leave empty to let Oakestra allocate them."
       layout="stack"
       collapsible
-      defaultOpen={hasValues}
-      summary={hasValues ? 'Set' : 'Allocated by Oakestra'}
+      defaultOpen={summary !== ''}
+      summary={summary || 'Allocated by Oakestra'}
     >
       <FormGrid>
         <TextField

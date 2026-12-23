@@ -7,7 +7,6 @@ import {
   type CommandSource,
 } from '@oakestra/dashboard-sdk';
 import { FlaskConicalIcon } from 'lucide-react';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 
 import { AboutPage } from './pages/AboutPage';
 import { DetailsPage } from './pages/DetailsPage';
@@ -39,7 +38,6 @@ const searchSamples: CommandSource['search'] = (query, { addon }) => {
 };
 
 export default defineAddon({
-  id: ADDON_ID,
   label: 'Example',
   routes: [
     { index: true, Component: ExamplePage },

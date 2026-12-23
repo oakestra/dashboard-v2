@@ -1,5 +1,5 @@
 import type { Cluster } from '@oakestra/api';
-import { useAddonPath, useSearchParam } from '@oakestra/dashboard-sdk';
+import { useAddonPath, useListParams } from '@oakestra/dashboard-sdk';
 import {
   Badge,
   Item,
@@ -27,36 +27,36 @@ const searchValue = (cluster: Cluster) =>
 
 // -1 keeps a cluster without a figure below one that really reports zero.
 const SORT_OPTIONS: readonly DataListSortOption<Cluster>[] = [
-  { id: 'name', label: 'Name', value: (cluster) => cluster.cluster_name },
-  { id: 'status', label: 'Active first', value: (cluster) => (cluster.active ? 0 : 1) },
+  { value: 'name', label: 'Name', sortValue: (cluster) => cluster.cluster_name },
+  { value: 'status', label: 'Active first', sortValue: (cluster) => (cluster.active ? 0 : 1) },
   {
-    id: 'nodes',
+    value: 'nodes',
     label: 'Most active nodes',
-    value: (cluster) => clusterUsage(cluster).activeNodes ?? -1,
+    sortValue: (cluster) => clusterUsage(cluster).activeNodes ?? -1,
     desc: true,
   },
   {
-    id: 'cpu',
+    value: 'cpu',
     label: 'Highest CPU usage',
-    value: (cluster) => clusterUsage(cluster).cpuPercent ?? -1,
+    sortValue: (cluster) => clusterUsage(cluster).cpuPercent ?? -1,
     desc: true,
   },
   {
-    id: 'memory',
+    value: 'memory',
     label: 'Highest memory usage',
-    value: (cluster) => clusterUsage(cluster).memoryPercent ?? -1,
+    sortValue: (cluster) => clusterUsage(cluster).memoryPercent ?? -1,
     desc: true,
   },
   {
-    id: 'gpu',
+    value: 'gpu',
     label: 'Most GPU cores',
-    value: (cluster) => cluster.total_gpu_cores ?? 0,
+    sortValue: (cluster) => cluster.total_gpu_cores ?? 0,
     desc: true,
   },
   {
-    id: 'last-seen',
+    value: 'last-seen',
     label: 'Recently seen',
-    value: (cluster) => cluster.last_modified_timestamp?.getTime() ?? 0,
+    sortValue: (cluster) => cluster.last_modified_timestamp?.getTime() ?? 0,
     desc: true,
   },
 ];
@@ -176,7 +176,7 @@ function ClusterRow({ cluster, href }: { cluster: Cluster; href: string }) {
 
 export function ClusterList({ clusters }: { clusters: readonly Cluster[] }) {
   const addonPath = useAddonPath();
-  const [search, setSearch] = useSearchParam('q');
+  const list = useListParams();
   return (
     <DataList
       label="Clusters"
@@ -186,8 +186,7 @@ export function ClusterList({ clusters }: { clusters: readonly Cluster[] }) {
       searchValue={searchValue}
       sortOptions={SORT_OPTIONS}
       searchPlaceholder="Search clusters"
-      globalFilter={search}
-      onGlobalFilterChange={setSearch}
+      {...list.dataList}
       renderItem={(cluster) => (
         <ClusterRow cluster={cluster} href={addonPath('clusters', cluster._id)} />
       )}

@@ -1,10 +1,10 @@
 import type { Instance } from '@oakestra/api';
 import {
-  clustersQuery,
   SlotTabs,
   useAddonPath,
   useContributedActions,
   useCurrentUser,
+  useListParams,
   useOakestraApi,
   useTabParam,
 } from '@oakestra/dashboard-sdk';
@@ -28,40 +28,51 @@ import {
 } from '@oakestra/ui';
 import { DataList, type DataListSortOption } from '@oakestra/ui/data-table';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  CircleAlertIcon,
-  CopyIcon,
-  DownloadIcon,
-  Loader2Icon,
-  PlayIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { CircleAlertIcon, CopyIcon, DownloadIcon, PlayIcon, Trash2Icon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { ContributedMenuItems } from '../../components/ContributedMenuItems';
 import { TAB_COMPONENTS } from '../../components/tab-components';
-import { NO_CLUSTER_NAMES, seededServiceQuery, selectClusterNames } from '../../queries';
+import { seededServiceQuery } from '../../queries';
+import { useClusters } from '../../use-clusters';
 import { useDeleteService, useDeployInstance, useUndeployInstance } from '../mutations';
-import { placementFailureStatus } from '../placement';
+import { hasFailed } from '../components/FailureNotice';
 import { InstanceItem } from '../components/InstanceItem';
+import { SchedulerWait } from '../components/SchedulerWait';
 import { ServiceOverview } from '../components/ServiceOverview';
-import { StatusBadge } from '../components/StatusBadge';
+import { ServiceStatusBadge } from '../components/StatusBadge';
 import { redactEnvironment, redactSlaEnvironment, serviceToSla } from '../sla';
 import {
   describeStatus,
   formatVirtualization,
-  isTransitionalStatus,
+  placementFailureStatus,
+  serviceState,
+  toneOrder,
   usePollWhileTransitional,
+  useSchedulerTimeout,
 } from '../status';
-import { useScrollToPlacement } from './use-scroll-to-placement';
+import { useScrollToSection } from './use-scroll-to-section';
 
 const OWN_TABS = ['overview', 'instances', 'json'] as const;
 
+// Search params of the instance list, dropped on the other tabs.
+const TAB_PARAMS = ['sort', 'page', 'size'];
+
 const INSTANCE_SORT_OPTIONS: readonly DataListSortOption<Instance>[] = [
-  { id: 'number', label: 'Instance number', value: (row) => row.instance_number },
-  { id: 'cpu', label: 'Highest CPU', value: (row) => row.cpu_percent ?? -1, desc: true },
-  { id: 'memory', label: 'Highest memory', value: (row) => row.memory_percent ?? -1, desc: true },
+  { value: 'number', label: 'Instance number', sortValue: (row) => row.instance_number },
+  {
+    value: 'status',
+    label: 'Needs attention first',
+    sortValue: (row) => toneOrder(describeStatus(row.status).tone),
+  },
+  { value: 'cpu', label: 'Highest CPU', sortValue: (row) => row.cpu_percent ?? -1, desc: true },
+  {
+    value: 'memory',
+    label: 'Highest memory',
+    sortValue: (row) => row.memory_percent ?? -1,
+    desc: true,
+  },
 ];
 
 export function ServiceDetailPage() {
@@ -75,7 +86,8 @@ export function ServiceDetailPage() {
     ...seededServiceQuery(api, useQueryClient(), serviceId),
     refetchInterval,
   });
-  const clusters = useQuery({ ...clustersQuery(api), select: selectClusterNames });
+  const clusters = useClusters();
+  const instanceList = useListParams({ defaultSort: 'number' });
   const deploy = useDeployInstance();
   const undeploy = useUndeployInstance();
   const remove = useDeleteService();
@@ -86,13 +98,13 @@ export function ServiceDetailPage() {
   // always lands on Overview, where the section is.
   const [tab, setTab] = useTabParam(OWN_TABS);
   // Inactive tab panels are unmounted, so the section only exists on Overview.
-  useScrollToPlacement(
+  useScrollToSection(
+    'placement',
     tab === 'overview' &&
       service.data !== undefined &&
       placementFailureStatus(service.data) !== undefined,
   );
 
-  const clusterNames = clusters.data ?? NO_CLUSTER_NAMES;
   const slotContext = useMemo(() => ({ applicationId: appId, serviceId }), [appId, serviceId]);
   const contributedActions = useContributedActions('service.detail.actions', slotContext);
 
@@ -109,23 +121,33 @@ export function ServiceDetailPage() {
   );
 
   const data = service.data;
-  const waiting = data
-    ? data.instance_list.length === 0 && isTransitionalStatus(data.status)
-    : false;
+  const waiting = data ? serviceState(data).kind === 'requested' : false;
+  const { timedOut, restart } = useSchedulerTimeout(waiting);
   const placementFailure = data ? placementFailureStatus(data) : undefined;
   const failure = placementFailure ? describeStatus(placementFailure) : undefined;
   const virtualization = data ? formatVirtualization(data.virtualization) : undefined;
   const image = data ? (data.image ?? data.code) : undefined;
   const duplicateTo = addonPath(appId, 'services', serviceId, 'duplicate');
-  const deployDisabled = deploy.isPending || waiting;
+  const locked = waiting && !timedOut;
+  const deployInstance = () => deploy.mutate(serviceId, { onSuccess: restart });
+  const schedulerWait = (framed: boolean) => (
+    <SchedulerWait
+      framed={framed}
+      timedOut={timedOut}
+      checking={service.isFetching}
+      requesting={deploy.isPending}
+      onCheck={() => void service.refetch()}
+      onRequest={deployInstance}
+    />
+  );
 
   const deployButton = (
     <Button
-      // The placement panel explains why deploying will not help yet, so it takes the emphasis.
-      variant={placementFailure ? 'outline' : 'default'}
-      disabled={deployDisabled}
-      loading={deploy.isPending}
-      onClick={() => deploy.mutate(serviceId)}
+      // Another instance would most likely fail too, so the failure notice gets the emphasis.
+      variant={placementFailure || (data && hasFailed(data)) ? 'outline' : 'default'}
+      disabled={locked}
+      pending={deploy.isPending}
+      onClick={deployInstance}
     >
       <PlayIcon aria-hidden /> Deploy instance
     </Button>
@@ -135,11 +157,12 @@ export function ServiceDetailPage() {
     <Page
       title={data?.microservice_name}
       fallbackTitle="Service"
-      pending={service.isPending}
+      loading={service.isPending}
+      description={data?.description || undefined}
       meta={
         data ? (
           <>
-            <StatusBadge status={data.status} detail={data.status_detail} />
+            <ServiceStatusBadge service={data} />
             {data.microservice_namespace ? (
               <span className="font-mono text-xs">{data.microservice_namespace}</span>
             ) : null}
@@ -157,9 +180,7 @@ export function ServiceDetailPage() {
         data ? (
           <>
             <DisabledReason
-              reason={
-                waiting ? 'Waiting for the scheduler to place the first instance.' : undefined
-              }
+              reason={locked ? 'Waiting for the scheduler to place the first instance.' : undefined}
             >
               {deployButton}
             </DisabledReason>
@@ -204,6 +225,7 @@ export function ServiceDetailPage() {
               context={slotContext}
               components={TAB_COMPONENTS}
               panelClassName="min-w-0"
+              tabParams={TAB_PARAMS}
               tabs={[
                 {
                   id: 'overview',
@@ -212,9 +234,11 @@ export function ServiceDetailPage() {
                     <ServiceOverview
                       service={loaded}
                       appId={appId}
-                      clusterNames={clusterNames}
+                      clusters={clusters}
+                      waiting={waiting ? schedulerWait(true) : null}
                       onShowInstances={() => setTab('instances')}
-                      onRetryPlacement={() => deploy.mutate(loaded._id)}
+                      onUndeploy={setUndeploying}
+                      onRetryPlacement={deployInstance}
                       retryingPlacement={deploy.isPending}
                     />
                   ),
@@ -235,14 +259,17 @@ export function ServiceDetailPage() {
                       getRowId={(row) => String(row.instance_number)}
                       hideSearch
                       sortOptions={INSTANCE_SORT_OPTIONS}
+                      {...instanceList.dataList}
                       renderItem={(instance) => (
                         <InstanceItem
                           instance={instance}
                           clusterName={
                             instance.cluster_id
-                              ? (clusterNames[instance.cluster_id] ?? instance.cluster_id)
+                              ? (clusters.get(instance.cluster_id)?.cluster_name ??
+                                instance.cluster_id)
                               : undefined
                           }
+                          clusters={clusters}
                           href={addonPath(
                             appId,
                             'services',
@@ -255,11 +282,7 @@ export function ServiceDetailPage() {
                       )}
                       emptyState={
                         waiting ? (
-                          <EmptyState
-                            icon={<Loader2Icon className="animate-spin" />}
-                            title="Waiting for the scheduler"
-                            description="The instance appears here once it is placed on a node."
-                          />
+                          schedulerWait(false)
                         ) : failure ? (
                           <EmptyState
                             icon={<CircleAlertIcon />}
@@ -288,12 +311,12 @@ export function ServiceDetailPage() {
                         Environment values are masked here. Download SLA in the more actions menu
                         includes them.
                       </p>
-                      <JsonViewer title="SLA" data={slaJson} maxHeightClassName="max-h-[32rem]" />
+                      <JsonViewer title="SLA" data={slaJson} maxHeight="32rem" />
                       <JsonViewer
                         title="Raw service"
                         data={serviceJson}
                         defaultOpen={false}
-                        maxHeightClassName="max-h-[32rem]"
+                        maxHeight="32rem"
                       />
                     </Stack>
                   ),

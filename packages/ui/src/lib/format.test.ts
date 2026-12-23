@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   formatAge,
   formatCount,
+  formatDate,
+  formatDateTime,
   formatDuration,
   initials,
   formatBytes,
@@ -20,6 +22,9 @@ describe('formatBytes', () => {
     [512, '512 B'],
     [1024, '1 KB'],
     [1536, '1.5 KB'],
+    [1023.7, '1 KB'],
+    [1024 ** 2 - 1, '1 MB'],
+    [1024 ** 3 - 1, '1 GB'],
     [5 * 1024 * 1024, '5 MB'],
     [1024 ** 3 * 2.25, '2.3 GB'],
     [1024 ** 5 * 3, '3 PB'],
@@ -45,6 +50,7 @@ describe('formatPercent', () => {
     expect(formatPercent(42.5)).toBe('42.5%');
     expect(formatPercent(50)).toBe('50%');
     expect(formatPercent(0)).toBe('0%');
+    expect(formatPercent(-0.04)).toBe('0%');
     expect(formatPercent(12.345, 2)).toBe('12.35%');
   });
 
@@ -65,6 +71,9 @@ describe('formatRelativeTime', () => {
     ['2026-02-28T12:00:00Z', 'yesterday'],
     ['2026-02-20T12:00:00Z', '9 days ago'],
     ['2026-03-01T14:00:00Z', 'in 2 hours'],
+    ['2026-03-01T11:00:24Z', '1 hour ago'],
+    ['2026-02-28T12:06:00Z', 'yesterday'],
+    ['2025-03-06T12:00:00Z', 'last year'],
     ['2024-03-01T12:00:00Z', '2 years ago'],
   ])('formats %s as %s', (input, expected) => {
     expect(formatRelativeTime(input, now)).toBe(expected);
@@ -78,6 +87,19 @@ describe('formatRelativeTime', () => {
   it('returns a placeholder for missing or invalid dates', () => {
     expect(formatRelativeTime(null)).toBe('-');
     expect(formatRelativeTime('not a date')).toBe('-');
+  });
+});
+
+describe('formatDate and formatDateTime', () => {
+  it('take what the backend sends', () => {
+    const date = new Date('2026-03-01T12:00:00Z');
+    expect(formatDate(date.toISOString())).toBe(formatDate(date));
+    expect(formatDateTime(date.getTime())).toBe(formatDateTime(date));
+  });
+
+  it.each([null, undefined, 'nope', new Date('nope')])('return a placeholder for %s', (input) => {
+    expect(formatDate(input)).toBe('-');
+    expect(formatDateTime(input)).toBe('-');
   });
 });
 

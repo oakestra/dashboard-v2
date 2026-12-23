@@ -1,6 +1,7 @@
 import { ApiError } from '@oakestra/api';
 import type { Notify } from '@oakestra/dashboard-sdk';
-import { describe, expect, it, vi } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from './query-client';
 
@@ -15,6 +16,20 @@ const forbidden = new ApiError('You have not enough permissions!', {
   status: 403,
   method: 'GET',
   path: '/x',
+});
+
+afterEach(() => onlineManager.setOnline(true));
+
+it('sends requests although the browser reports to be offline', async () => {
+  const { client } = setup();
+  onlineManager.setOnline(false);
+  await expect(
+    client.fetchQuery({ queryKey: ['lan'], queryFn: () => Promise.resolve('answered') }),
+  ).resolves.toBe('answered');
+  const remove = client
+    .getMutationCache()
+    .build(client, { mutationFn: () => Promise.resolve('deleted') });
+  await expect(remove.execute(undefined)).resolves.toBe('deleted');
 });
 
 describe('query client error policy', () => {

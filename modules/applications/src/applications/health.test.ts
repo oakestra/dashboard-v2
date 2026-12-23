@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import { applicationHealth, describeServiceCounts } from './health';
 
-function service(status: string | undefined, instances: string[] = []): Service {
+const clusters = new Map([
+  ['on', { active: true, last_modified_timestamp: new Date() }],
+  ['off', { active: false, last_modified_timestamp: new Date(0) }],
+]);
+
+function service(status: string | undefined, instances: string[] = [], cluster_id = 'on'): Service {
   return {
     _id: 's',
     microservice_name: 's',
@@ -12,52 +17,111 @@ function service(status: string | undefined, instances: string[] = []): Service 
     instance_list: instances.map((instanceStatus, index) => ({
       instance_number: index,
       status: instanceStatus,
+      cluster_id,
     })),
   } as unknown as Service;
 }
 
+const running = () => service('RUNNING', ['RUNNING']);
+const unplaced = () => service('NoActiveClusterWithCapacity');
+
+function rate(...services: Service[]) {
+  const health = applicationHealth(services, clusters);
+  return [health.label, health.tone, describeServiceCounts(health)];
+}
+
 describe('applicationHealth', () => {
-  it('is empty without services', () => {
-    expect(applicationHealth([])).toMatchObject({ tone: 'neutral', label: 'Empty' });
+  it.each([
+    ['no services', [], ['Empty', 'neutral', '0 services']],
+    ['nothing deployed', [service(undefined)], ['Not deployed', 'neutral', '1 service']],
+    ['a leftover status', [service('RUNNING')], ['Not deployed', 'neutral', '1 service']],
+    ['all running', [running()], ['Healthy', 'success', '1 of 1 service running']],
+    [
+      'one undeployed service',
+      [running(), service(undefined)],
+      ['Partly deployed', 'neutral', '1 of 2 services running'],
+    ],
+    ['a request', [service('REQUESTED')], ['Deploying', 'info', '0 of 1 service running']],
+    [
+      'nothing placed',
+      [unplaced(), unplaced()],
+      ['Down', 'destructive', '0 of 2 services running'],
+    ],
+    [
+      'one crashed instance next to running ones',
+      [service('RUNNING', ['RUNNING', 'FAILED'])],
+      ['Degraded', 'warning', '1 of 1 service running'],
+    ],
+    [
+      'one unplaced service next to a running one',
+      [running(), unplaced()],
+      ['Degraded', 'warning', '1 of 2 services running'],
+    ],
+    [
+      'only finished one-shot services',
+      [service('COMPLETED', ['COMPLETED'])],
+      ['Completed', 'success', '1 service completed'],
+    ],
+    [
+      'a finished one next to a running one',
+      [running(), service('COMPLETED', ['COMPLETED'])],
+      ['Healthy', 'success', '1 of 1 service running, 1 completed'],
+    ],
+    [
+      'a status nobody knows',
+      [service('RUNNING', ['SOMETHING_NEW'])],
+      ['Unknown', 'neutral', '0 of 1 service running'],
+    ],
+    [
+      'an unknown status next to a finished instance',
+      [service('COMPLETED', ['COMPLETED', 'SOMETHING_NEW'])],
+      ['Unknown', 'neutral', '0 of 1 service running'],
+    ],
+    [
+      'an unknown status next to a running service',
+      [running(), service('RUNNING', ['SOMETHING_NEW'])],
+      ['Partly unknown', 'neutral', '1 of 2 services running'],
+    ],
+    [
+      'an instance being removed',
+      [service('RUNNING', ['TERMINATING'])],
+      ['Stopping', 'neutral', '0 of 1 service running'],
+    ],
+    [
+      'an instance being removed next to a running one',
+      [service('RUNNING', ['RUNNING', 'TERMINATING'])],
+      ['Healthy', 'success', '1 of 1 service running'],
+    ],
+    [
+      'an instance starting while another is removed',
+      [service('RUNNING', ['TERMINATING', 'CREATING'])],
+      ['Deploying', 'info', '0 of 1 service running'],
+    ],
+  ])('%s', (_name, services, expected) => {
+    expect(rate(...services)).toEqual(expected);
   });
 
-  it('is not deployed when no service has an instance', () => {
-    const health = applicationHealth([service(undefined), service(undefined)]);
-    expect(health).toMatchObject({ tone: 'neutral', label: 'Not deployed' });
+  it('does not call an instance without a status completed', () => {
+    const missing = service('RUNNING', ['RUNNING']);
+    missing.instance_list[0]!.status = undefined;
+    expect(rate(missing).slice(0, 2)).toEqual(['Unknown', 'neutral']);
   });
 
-  it('is healthy when everything runs', () => {
-    const health = applicationHealth([service('RUNNING', ['RUNNING', 'RUNNING'])]);
-    expect(health).toMatchObject({ tone: 'success', label: 'Healthy' });
-    expect(describeServiceCounts(health)).toBe('1 service, 2/2 running');
+  it('never calls an instance on a silent cluster running, healthy or failed', () => {
+    const silent = (status: string) => service(status, [status], 'off');
+    expect(rate(silent('RUNNING'))).toEqual([
+      'Last known',
+      'neutral',
+      '0 of 1 service running, 1 instance last known',
+    ]);
+    expect(rate(silent('FAILED'))[0]).toBe('Last known');
+    expect(rate(running(), silent('RUNNING'))[0]).toBe('Partly last known');
+    expect(applicationHealth([silent('RUNNING')], clusters).stale).toBe(true);
   });
 
-  it('stays healthy next to an undeployed service', () => {
-    const health = applicationHealth([service('RUNNING', ['RUNNING']), service(undefined)]);
-    expect(health).toMatchObject({ tone: 'success' });
-  });
-
-  it('is deploying while the scheduler works', () => {
-    expect(applicationHealth([service('REQUESTED')])).toMatchObject({
-      tone: 'info',
-      label: 'Deploying',
-    });
-  });
-
-  it('is degraded when no cluster has capacity', () => {
-    expect(applicationHealth([service('NoActiveClusterWithCapacity')])).toMatchObject({
-      tone: 'warning',
-      label: 'Degraded',
-    });
-  });
-
-  it('is failing when an instance crashed although the service reads RUNNING', () => {
-    const health = applicationHealth([service('RUNNING', ['RUNNING', 'FAILED'])]);
-    expect(health).toMatchObject({ tone: 'destructive', label: 'Failing' });
-    expect(health.instances.failed).toBe(1);
-  });
-
-  it('shows only the service count without instances', () => {
-    expect(describeServiceCounts(applicationHealth([service(undefined)]))).toBe('1 service');
+  it('does not flash "last known" before the clusters are loaded', () => {
+    expect(applicationHealth([service('RUNNING', ['RUNNING'], 'off')], new Map()).label).toBe(
+      'Healthy',
+    );
   });
 });

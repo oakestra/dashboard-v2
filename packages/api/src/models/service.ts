@@ -1,6 +1,14 @@
 import { z } from 'zod';
 
-import { historySchema, list, optionalNumber, optionalString, timestamp } from './common.ts';
+import {
+  historySchema,
+  lenientList,
+  list,
+  optionalNumber,
+  optionalString,
+  text,
+  timestamp,
+} from './common.ts';
 
 export const instanceSchema = z.looseObject({
   instance_number: z.coerce.number().int(),
@@ -36,16 +44,11 @@ const addressesSchema = z.looseObject({
   RR_ip: optionalString,
   closest_ip: optionalString,
   closest_ip_v6: optionalString,
-  instances: list(
+  instances: lenientList(
     z.looseObject({ from: optionalString, to: optionalString, start: optionalString }),
+    'instance addresses',
   ),
 });
-
-/** Ports are sent as strings like `"8081:80/tcp"`, occasionally as plain numbers. */
-const portSchema = z
-  .union([z.string(), z.number()])
-  .nullish()
-  .transform((value) => (value === null || value === undefined ? undefined : String(value)));
 
 /** A CSI volume of a service; the scheduler only places it on clusters offering `csi_driver`. */
 const volumeSchema = z.looseObject({
@@ -59,6 +62,7 @@ export const serviceSchema = z.looseObject({
   microserviceID: optionalString,
   microservice_name: z.string(),
   microservice_namespace: z.string(),
+  description: optionalString,
   applicationID: optionalString,
   app_name: optionalString,
   app_ns: optionalString,
@@ -67,32 +71,63 @@ export const serviceSchema = z.looseObject({
   code: optionalString,
   image: optionalString,
   state: optionalString,
-  port: portSchema,
+  /** Like `"8081:80/tcp"`, occasionally a plain number. */
+  port: optionalString,
   memory: optionalNumber,
   vcpus: optionalNumber,
   vgpus: optionalNumber,
+  /** Free VRAM each requested GPU must have, in MiB. Without `vgpus` it asks for one GPU. */
+  vram: optionalNumber,
   vtpus: optionalNumber,
   storage: optionalNumber,
   bandwidth_in: optionalNumber,
   bandwidth_out: optionalNumber,
-  cmd: list(z.string()),
-  args: list(z.string()),
-  environment: list(z.string()),
-  volumes: list(volumeSchema),
-  added_files: list(z.string()),
+  cmd: lenientList(text, 'command parts'),
+  args: lenientList(text, 'arguments'),
+  environment: lenientList(text, 'environment entries'),
+  volumes: lenientList(volumeSchema, 'volumes'),
+  added_files: lenientList(text, 'added files'),
   /** Only set once the scheduler has looked at the service, e.g. `RUNNING`. */
   status: optionalString,
   status_detail: optionalString,
   addresses: addressesSchema.optional().catch(undefined),
   RR_ip: optionalString,
   RR_ip_v6: optionalString,
-  constraints: list(z.looseObject({ type: z.string() })),
-  connectivity: list(z.looseObject({ target_microservice_id: z.string() })),
-  instance_list: list(instanceSchema),
+  constraints: lenientList(z.looseObject({ type: z.string() }), 'constraints'),
+  connectivity: lenientList(
+    z.looseObject({ target_microservice_id: z.string() }),
+    'connectivity links',
+  ),
+  instance_list: lenientList(instanceSchema, 'instances'),
   next_instance_progressive_number: optionalNumber,
 });
 
 export type Service = z.infer<typeof serviceSchema>;
+
+/**
+ * Keys of a stored service that are not part of the SLA it was created from: ids, names derived
+ * from the application and the state the scheduler and net-manager write. Anything else is taken
+ * for SLA content and goes into a copy or an export, so a new runtime field of the backend has to
+ * be added here.
+ */
+export const SERVICE_RUNTIME_KEYS: ReadonlySet<string> = new Set([
+  '_id',
+  'microserviceID',
+  'applicationID',
+  'app_name',
+  'app_ns',
+  'service_name',
+  'service_ns',
+  'job_name',
+  'image',
+  'status',
+  'status_detail',
+  'instance_list',
+  'next_instance_progressive_number',
+  'RR_ip',
+  'RR_ip_v6',
+  'last_modified_timestamp',
+]);
 
 /** Response of `POST /service/`. */
 export const serviceCreateResultSchema = z.looseObject({

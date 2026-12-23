@@ -23,6 +23,7 @@ import { PowerOffIcon, SettingsIcon, Trash2Icon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import type { AddonEntry } from '../../../core/addons/addon-registry';
+import { useRetryAddon } from '../../../core/addons/addon-retry-context';
 import { addonSettingsLink } from '../../../core/addons/addon-settings';
 import { useSessionUser } from '../../../core/addons/addon-routes';
 import { addonAction, type AddonAction } from '../addon-action';
@@ -52,6 +53,8 @@ export function AddonDetailSheet({
   const user = useSessionUser();
   const settingsLink = uiEntry ? addonSettingsLink(uiEntry, user) : null;
   const uiProblem = dashboardUiProblem(uiEntry);
+  const retryUi = useRetryAddon();
+  const canRetryUi = uiEntry?.state === 'failed' && !uiEntry.reloadRequired;
   const failedServices = addon?.status_details?.failed_services ?? [];
 
   return (
@@ -110,9 +113,21 @@ export function AddonDetailSheet({
                   ) : null}
 
                   {uiProblem ? (
-                    <p className="text-destructive text-sm break-words">
-                      Dashboard UI: {uiProblem}
-                    </p>
+                    <div className="space-y-2">
+                      <p className="text-destructive text-sm break-words">
+                        Dashboard UI: {uiProblem}
+                      </p>
+                      {retryUi && canRetryUi ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Try again to load the dashboard UI of ${addon.name}`}
+                          onClick={() => retryUi(uiEntry.name)}
+                        >
+                          Try again
+                        </Button>
+                      ) : null}
+                    </div>
                   ) : null}
 
                   {addon.logs ? (

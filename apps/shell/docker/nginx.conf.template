@@ -12,6 +12,32 @@ types {
   text/javascript mjs;
 }
 
+# Path of an addon backend request (/api/...) as the browser sent it. nginx matches locations
+# against the decoded path, and a decoded path in proxy_pass is not encoded again, so an id with a
+# slash, a space or a `?` in it would reach the backend as another request.
+#
+# Empty for a path nginx would normalize: the location is picked after `..` is resolved, the raw
+# path still has it, so the backend could answer a request that was checked as another one. nginx
+# decodes %2f and %5c before it resolves, so they count as separators (\x5c is the backslash).
+map $request_uri $addon_api_path {
+  default "";
+  "~*^[^?]*(?:[/\x5c]|%2f|%5c)(?:\.|%2e){2}(?:[/\x5c?]|%2f|%5c|$)" "";
+  "~^/addon-assets/[a-z0-9-]+(?<addon_raw_path>/api/.*)$" $addon_raw_path;
+}
+
+# WebSocket handshakes keep their Connection header on the way to an addon backend.
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  '' close;
+}
+
+# add_header does not replace a header of the upstream, and browsers fail a response with two
+# different Content-Disposition values. A backend's own attachment keeps its file name.
+map $upstream_http_content_disposition $addon_api_disposition {
+  default attachment;
+  "~*^attachment\s*(?:;|$)" $upstream_http_content_disposition;
+}
+
 server {
   listen 80;
   server_name _;
@@ -40,23 +66,48 @@ server {
   # proxy_read_timeout of 60s is enough for streams that ping every 15s or so.
   # The backend is third-party code serving bodies on the dashboard origin, like the proxies below,
   # so it gets the same sandbox. Regex locations are tried in order, so this one wins for api/.
-  location ~ ^/addon-assets/([a-z0-9-]+)/(api/.*)$ {
+  location ~ ^/addon-assets/([a-z0-9-]+)/api/ {
     # The addon's own nginx and backend decide what they accept; nginx's default of 1m here would
     # answer 413 before them. Not unlimited, because nginx buffers request bodies to disk first.
     client_max_body_size 32m;
+    # Before the map is read: evaluating its patterns replaces $1.
     set $addon_upstream addonui-$1;
-    proxy_pass http://$addon_upstream:80/$2$is_args$args;
+    if ($addon_api_path = "") {
+      return 400;
+    }
+    # The raw path carries the query string.
+    proxy_pass http://$addon_upstream:80$addon_api_path;
     proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_hide_header Content-Disposition;
     add_header Content-Security-Policy "default-src 'none'; sandbox" always;
-    add_header Content-Disposition "attachment" always;
+    add_header Content-Disposition $addon_api_disposition always;
     add_header X-Content-Type-Options nosniff always;
   }
 
-  location ~ ^/addon-assets/([a-z0-9-]+)/(.*)$ {
+  # The manifest names the hashed files of a build, so a cached one keeps an old addon running
+  # after an upgrade. Not every addon image sends the header, so the dashboard sets it.
+  location ~ ^/addon-assets/([a-z0-9-]+)/mf-manifest\.json$ {
     set $addon_upstream addonui-$1;
-    proxy_pass http://$addon_upstream:80/$2$is_args$args;
+    proxy_pass http://$addon_upstream:80/mf-manifest.json$is_args$args;
+    proxy_http_version 1.1;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_hide_header Cache-Control;
+    proxy_hide_header Expires;
+    add_header Cache-Control "no-cache" always;
+    add_header X-Content-Type-Options nosniff always;
+  }
+
+  # `rewrite` instead of a captured path in proxy_pass, because it encodes the path again. Without
+  # that, /%2561pi/x would arrive as /%61pi/x: the backend, past the sandbox headers above.
+  location ~ ^/addon-assets/([a-z0-9-]+)/ {
+    set $addon_upstream addonui-$1;
+    rewrite ^/addon-assets/[a-z0-9-]+(/.*)$ $1 break;
+    proxy_pass http://$addon_upstream:80;
     proxy_http_version 1.1;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -119,16 +170,9 @@ server {
   }
 
   # Addon remotes baked into derived images at /usr/share/nginx/html/bundled-addons/<name>/. Only
-  # the content-hashed files under assets/ are immutable; everything else in an addon's dist
-  # (entry files, index.html, mf-stats.json, .vite/manifest.json) keeps its name across releases
-  # and must be revalidated. Regex locations are tried in order, so the entry files win over
-  # assets/ and both win over the prefix location below.
-  location ~ ^/bundled-addons/.+/(mf-manifest\.json|remoteEntry\.js)$ {
-    add_header Cache-Control "no-cache" always;
-    add_header X-Content-Type-Options nosniff always;
-    try_files $uri =404;
-  }
-
+  # the content-hashed files under assets/ are immutable; most of the rest of an addon's dist
+  # (mf-manifest.json, index.html, .vite/manifest.json) keeps its name across releases and must be
+  # revalidated, as the rule after this one does.
   location ~ ^/bundled-addons/[a-z0-9-]+/assets/ {
     add_header Cache-Control "public, max-age=31536000, immutable" always;
     add_header X-Content-Type-Options nosniff always;

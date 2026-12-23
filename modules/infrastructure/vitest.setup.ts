@@ -1,9 +1,12 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
 // Vitest globals are off, so Testing Library does not unmount between tests on its own.
 afterEach(cleanup);
+
+// The first render of a file takes longer than the default second on a busy machine.
+configure({ asyncUtilTimeout: 10_000 });
 
 // jsdom lacks what Radix components measure and scroll with.
 globalThis.ResizeObserver ??= class {

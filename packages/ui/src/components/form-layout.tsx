@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type * as React from 'react';
 import { focusRingInsetClassName } from '../lib/recipes';
+import { scrollParent } from '../lib/scroll-parent';
 import { cn } from '../lib/utils';
 import { OutlineProvider, useOutline } from './form-registry';
+import { revealSections } from './form-section-reveal';
 import { StatusDot } from './status-badge';
 
 interface FormGridProps extends React.ComponentProps<'div'> {
@@ -42,27 +44,72 @@ function FormGridItem({ span = 'auto', className, ...props }: FormGridItemProps)
   );
 }
 
-/** Follows the section in view, so the outline can mark where the reader is. */
-function useActiveSection(ids: readonly string[]): string | undefined {
+/** Events of a user scrolling. Scrolling from code fires none of these. */
+const USER_INPUT = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
+
+/**
+ * Follows the section being read, so the outline can mark where the reader is. A section picked in
+ * the outline stays marked until the user moves on, since a short one near the end of the page may
+ * never reach the reading position.
+ */
+function useActiveSection(ids: readonly string[]) {
   const [active, setActive] = useState<string>();
+  const picked = useRef(false);
   const key = ids.join(' ');
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined' || key === '') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.find((entry) => entry.isIntersecting);
-        if (visible) setActive(visible.target.id);
-      },
-      // A band in the upper part of the viewport: the section crossing it is the one being read.
-      { rootMargin: '-15% 0px -70% 0px' },
-    );
-    for (const id of key.split(' ')) {
-      const element = document.getElementById(id);
-      if (element) observer.observe(element);
+    if (key === '') return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      if (picked.current) return;
+      const sections = key.split(' ').flatMap((id) => document.getElementById(id) ?? []);
+      const [first] = sections;
+      if (!first) return;
+      const scroller = scrollParent(first);
+      const { scrollTop, scrollHeight, clientHeight } = scroller ?? document.documentElement;
+      const scrollable = scrollHeight > clientHeight + 1;
+      if (scrollable && scrollTop + clientHeight >= scrollHeight - 1) {
+        setActive(sections.at(-1)?.id);
+        return;
+      }
+      const line = (scroller?.getBoundingClientRect().top ?? 0) + clientHeight * 0.2;
+      const reached = sections.filter((section) => section.getBoundingClientRect().top <= line);
+      setActive((reached.at(-1) ?? first).id);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const release = () => {
+      picked.current = false;
+    };
+    schedule();
+    // Capturing, because scroll events of the panel do not bubble.
+    document.addEventListener('scroll', schedule, { capture: true, passive: true });
+    for (const type of USER_INPUT) {
+      document.addEventListener(type, release, { capture: true, passive: true });
     }
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('scroll', schedule, { capture: true });
+      for (const type of USER_INPUT) document.removeEventListener(type, release, { capture: true });
+    };
   }, [key]);
-  return active;
+  const pick = (id: string) => {
+    picked.current = true;
+    setActive(id);
+  };
+  return { active, pick };
+}
+
+/** Opens a section, scrolls to it and puts the focus on its heading. */
+function goToSection(id: string) {
+  const section = document.getElementById(id);
+  if (!section) return;
+  revealSections([section]);
+  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const heading = document.getElementById(`${id}-title`);
+  const toggle = heading?.querySelector<HTMLElement>('button[aria-expanded]');
+  (toggle ?? heading)?.focus({ preventScroll: true });
 }
 
 interface SectionOutlineProps extends React.ComponentProps<'nav'> {
@@ -71,12 +118,13 @@ interface SectionOutlineProps extends React.ComponentProps<'nav'> {
 }
 
 /**
- * Links to the sections of the `FormLayout` around it, with a mark on those that hold an error.
+ * Links to the sections of the `FormLayout` around it, with a mark on those that hold an error. A
+ * link opens a closed section and moves the focus to its heading.
  * A sticky rail beside the form on wide screens, a scrolling row of links above it otherwise.
  */
 function SectionOutline({ minSections = 3, className, ...props }: SectionOutlineProps) {
   const entries = useOutline()?.entries ?? [];
-  const active = useActiveSection(entries.map((entry) => entry.id));
+  const { active, pick } = useActiveSection(entries.map((entry) => entry.id));
   if (entries.length < minSections) return null;
   return (
     <nav
@@ -96,9 +144,8 @@ function SectionOutline({ minSections = 3, className, ...props }: SectionOutline
               aria-current={active === entry.id ? 'location' : undefined}
               onClick={(event) => {
                 event.preventDefault();
-                document
-                  .getElementById(entry.id)
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                pick(entry.id);
+                goToSection(entry.id);
               }}
               className={cn(
                 // The ring is drawn inside: the row scrolls sideways below `xl` and would clip it.

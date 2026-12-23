@@ -19,6 +19,7 @@ export interface ApiErrorOptions {
   service?: string;
   code?: string;
   fieldErrors?: Record<string, string[]>;
+  sessionAlive?: boolean;
 }
 
 /**
@@ -34,14 +35,19 @@ export class ApiError extends Error {
   readonly body: unknown;
   /**
    * `'oakestra'` for the system-manager, `'addons-manager'`, `'marketplace'`, or an addon id for
-   * an addon's own backend. Only a 401 from `'oakestra'` means the session is over: an addon
-   * backend that rejects the token says nothing about the dashboard session.
+   * an addon's own backend. Only a 401 from `'oakestra'` can mean the session is over (see
+   * `sessionAlive`).
    */
   readonly service: string;
   /** A machine-readable code from the error body (`code`, `error_code` or `error`), if any. */
   readonly code: string | undefined;
   /** Field path (`services.0.image`) to messages, when the body reported validation errors. */
   readonly fieldErrors: Record<string, string[]> | undefined;
+  /**
+   * True for a 401 in answer to a freshly refreshed token. The system-manager also uses 401 for
+   * "not allowed", so the user stays logged in.
+   */
+  readonly sessionAlive: boolean | undefined;
 
   constructor(message: string, options: ApiErrorOptions) {
     super(message, { cause: options.cause });
@@ -53,7 +59,24 @@ export class ApiError extends Error {
     this.service = options.service ?? OAKESTRA_SERVICE;
     this.code = options.code;
     this.fieldErrors = options.fieldErrors;
+    this.sessionAlive = options.sessionAlive;
   }
+}
+
+const sessionAliveResponses = new WeakSet<Response>();
+
+/**
+ * For the host's authorized fetch: marks a 401 as the answer to a fresh token, which becomes
+ * `ApiError.sessionAlive`. The response itself stays as the backend sent it, because callers of
+ * the raw fetch read it too.
+ */
+export function markSessionAlive(response: Response): Response {
+  sessionAliveResponses.add(response);
+  return response;
+}
+
+export function isMarkedSessionAlive(response: Response): boolean {
+  return sessionAliveResponses.has(response);
 }
 
 /**
@@ -100,6 +123,8 @@ export interface ErrorMessageOptions {
    * system-manager client has always shown.
    */
   serviceLabel?: string;
+  /** See `ApiError.sessionAlive`: a 401 then reads as missing permission, not as a logout. */
+  sessionAlive?: boolean;
 }
 
 /** The label `createJsonClient` uses when none is given. */
@@ -127,6 +152,7 @@ function fallbackMessage(status: number, options: ErrorMessageOptions = {}): str
     // Only the system-manager's 401 ends the session; saying so for another backend would be wrong.
     return `The ${label ?? defaultServiceLabel(service)} did not accept your credentials.`;
   }
+  if (status === 401 && options.sessionAlive) return STATUS_MESSAGES[403]!;
   if (STATUS_MESSAGES[status]) return STATUS_MESSAGES[status];
   if (status >= 500)
     return label ? `The ${label} ran into an error.` : 'The Oakestra backend ran into an error.';
@@ -343,13 +369,14 @@ export interface HttpErrorInput {
   body: unknown;
   service?: string;
   serviceLabel?: string;
+  sessionAlive?: boolean;
 }
 
 /** The ApiError for a non-2xx response, with message, code and field errors read from the body. */
 export function apiErrorFromResponse(input: HttpErrorInput): ApiError {
-  const { status, method, path, body, service } = input;
+  const { status, method, path, body, service, sessionAlive } = input;
   const serviceLabel = input.serviceLabel ?? defaultServiceLabel(service ?? OAKESTRA_SERVICE);
-  return new ApiError(messageFromErrorBody(body, status, { service, serviceLabel }), {
+  return new ApiError(messageFromErrorBody(body, status, { service, serviceLabel, sessionAlive }), {
     kind: 'http',
     status,
     method,
@@ -358,5 +385,6 @@ export function apiErrorFromResponse(input: HttpErrorInput): ApiError {
     service,
     code: codeFromErrorBody(body),
     fieldErrors: fieldErrorsFromBody(body),
+    sessionAlive,
   });
 }

@@ -8,9 +8,8 @@ see: text on the screen, the requests that were sent and the toasts that were sh
 The exact options and return values of every helper are in the
 [reference](reference.md#testing). This page is about using them well. For the structure of
 a page see [How a page is built](design.md), and for forms [Forms and settings](forms.md). The
-`create-addon` template ships working tests for a list page, a detail page and a settings page
-(`tools/create-addon/template/full/src/pages/`), and `addons/demo-flops/src/pages/SettingsPage.test.tsx`
-is a test of a form.
+`create-addon` template ships working tests: `src/index.test.tsx` opens the pages of the whole addon,
+`src/pages/SettingsPage.test.tsx` tests a form against a fake backend.
 
 ## What you need
 
@@ -28,44 +27,102 @@ defaults an addon needs, and Vitest reads that file when there is no config of i
 
 - `environment: 'jsdom'`, so components render into a document,
 - `css: false`, because tests do not need styles,
+- `testTimeout: 30000`, because the first test of a file also waits for its modules,
 - `setupFiles: ['@oakestra/dashboard-sdk/testing/setup']`, which registers the jest-dom matchers,
-  unmounts rendered components after every test and fills the gaps of jsdom that the dashboard's
+  unmounts rendered components after every test, gives `findBy...` and `waitFor` 10 seconds and fills
+  the gaps of jsdom that the dashboard's
   components fall into (`matchMedia`, `ResizeObserver`, `IntersectionObserver`, scrolling and
   pointer capture for menus and selects, and a canvas that reports "no WebGL" so maps render their
   fallback).
 
 Anything you set yourself in `vite.config.ts` under `test` wins over these defaults. If you list
 your own `setupFiles`, add `@oakestra/dashboard-sdk/testing/setup` to the list, or you lose the
-matchers and the cleanup. The plugin also provides `virtual:oakestra-addon`, so a test can import
-`ADDON_ID` like your source does.
+matchers and the cleanup. To change the 10 seconds, call `configure({ asyncUtilTimeout })` of
+`@testing-library/react`.
 
 Run the tests with `pnpm --filter @oakestra/addon-<name> test`, or `pnpm test` for the whole
 repository.
 
-## A first test
+## Test the whole addon
+
+Start with one file, `src/index.test.tsx`. It imports your definition and catches the mistakes that
+otherwise only show in a running dashboard. This one belongs to the addon of the
+[tutorial](README.md#tutorial-build-your-first-addon-ui):
+
+```tsx
+// src/index.test.tsx
+import type { Cluster } from '@oakestra/dashboard-sdk';
+import { checkAddon, renderAddon } from '@oakestra/dashboard-sdk/testing';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it } from 'vitest';
+
+import addon from './index';
+
+const clusters = [{ _id: 'c-1', cluster_name: 'berlin' }] as Cluster[];
+const api = { clusters: { list: () => Promise.resolve(clusters) } };
+
+it('has a valid definition', () => checkAddon(addon));
+
+it('leads from the list to a cluster', async () => {
+  const user = userEvent.setup();
+  renderAddon(addon, { api });
+  await user.click(await screen.findByRole('link', { name: 'berlin' }));
+
+  expect(await screen.findByRole('heading', { name: 'berlin' })).toBeVisible();
+  const crumbs = within(screen.getByRole('navigation', { name: 'breadcrumb' }));
+  expect(crumbs.getByText('Cluster')).toBeVisible();
+});
+
+it('keeps the settings to admins', () => {
+  renderAddon(addon, { route: 'settings', user: { username: 'alice', roles: [] } });
+  expect(screen.getByRole('heading', { name: 'Access denied' })).toBeVisible();
+});
+```
+
+`checkAddon(addon)` throws one error that lists everything it finds:
+
+- what makes the dashboard reject the addon: a missing component, a duplicate id, an absolute path,
+- fields and values it would ignore: `role` instead of `roles`, an unknown nav group or widget size,
+- nav, command, menu and settings paths that match none of your routes, or a route without a
+  `Component`. An addon with a catch-all route (`path: '*'`) gets no link check.
+
+`renderAddon(addon, options)` mounts all your routes at the addon's base path, with their `roles`,
+breadcrumbs and working links between them:
+
+- `route` is relative to the addon (`settings`, `pools/7?tab=logs`) and defaults to the index route.
+  With a leading `/` it is a URL of the dashboard.
+- A page the user may not open is a heading "Access denied", an address without a route a heading
+  "Page not found". A link that leaves the addon ends at the text "Outside the addon: <path>".
+- Your own contributions are always there, for the slots your pages host. The `contributions` option
+  adds those of another addon, called `other-addon`.
+
+It takes the other options of `renderInHost`, described below, and returns the same result. Use
+`renderInHost` for one page or component on its own.
+
+## Test one component
 
 This is a page that lists the pools of an imaginary addon and deletes one. It talks to the
 addon's own backend through `useAddonClient()` and `useAddonMutation()`:
 
 ```tsx
 // src/pages/PoolsPage.tsx
-import { addonQueryKey, useAddonClient, useAddonMutation } from '@oakestra/dashboard-sdk';
+import { useAddonClient, useAddonMutation, useAddonQueryKey } from '@oakestra/dashboard-sdk';
 import { Button, EmptyState, Page, QueryState } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 import { z } from 'zod';
 
 const poolsSchema = z.array(z.object({ id: z.string(), name: z.string() }));
-const poolsKey = addonQueryKey(ADDON_ID, 'pools');
 
 export function PoolsPage() {
   const client = useAddonClient();
+  const poolsKey = useAddonQueryKey()('pools');
   const pools = useQuery({
     queryKey: poolsKey,
     queryFn: ({ signal }) => client.get('/pools', { signal, schema: poolsSchema }),
   });
   const remove = useAddonMutation({
-    mutationFn: (id: string) => client.delete(`/pools/${encodeURIComponent(id)}`),
+    mutationFn: (id: string, client) => client.delete(['pools', id]),
     errorMessage: 'Could not delete the pool',
     success: 'Pool deleted',
     invalidate: [poolsKey],
@@ -103,7 +160,6 @@ And its first test:
 import { createFakeBackend, deferred, json, renderInHost } from '@oakestra/dashboard-sdk/testing';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 import { describe, expect, it } from 'vitest';
 
 import { PoolsPage } from './PoolsPage';
@@ -116,7 +172,7 @@ const pools = [
 describe('PoolsPage', () => {
   it('lists the pools', async () => {
     const backend = createFakeBackend({ 'GET /pools': () => json(pools) });
-    renderInHost(<PoolsPage />, { addon: { addonId: ADDON_ID }, backend });
+    renderInHost(<PoolsPage />, { backend });
 
     expect(await screen.findByText('edge')).toBeInTheDocument();
     expect(screen.getByText('cloud')).toBeInTheDocument();
@@ -127,9 +183,9 @@ describe('PoolsPage', () => {
 Three things to notice:
 
 - `renderInHost(ui, options)` renders `ui` with everything the shell gives an addon: the router,
-  a query client, the signed-in user, the addon's identity and the toast recorder. Pass
-  `addon: { addonId: ADDON_ID }` so that the addon's base path and the paths of its backend match
-  your real addon. Without it the addon is called `test-addon`.
+  a query client, the signed-in user, the addon's identity and the toast recorder. The addon is
+  called `test-addon` and lives at `/addons/test-addon`. Do not rely on that name in your code, an addon
+  can be installed under any; `addon: { addonId }` sets another one.
 - `createFakeBackend(routes)` is your addon's backend. Each key is an HTTP method and a path
   below the addon's API root, such as `'GET /pools'` or `'DELETE /pools/:id'`, and each value is a
   function that answers. `json(data, init?)` builds a JSON response.
@@ -156,7 +212,7 @@ request pending while you check the loading state:
 it('shows a placeholder while the pools load', async () => {
   const answer = deferred<Response>();
   const backend = createFakeBackend({ 'GET /pools': () => answer.promise });
-  renderInHost(<PoolsPage />, { addon: { addonId: ADDON_ID }, backend });
+  renderInHost(<PoolsPage />, { backend });
 
   expect(screen.getByRole('status')).toHaveTextContent('Loading');
 
@@ -173,7 +229,7 @@ it('says what failed and offers a retry', async () => {
   const backend = createFakeBackend({
     'GET /pools': () => json({ message: 'Database is down' }, { status: 503 }),
   });
-  renderInHost(<PoolsPage />, { addon: { addonId: ADDON_ID }, backend });
+  renderInHost(<PoolsPage />, { backend });
 
   expect(await screen.findByText('Could not load the pools')).toBeInTheDocument();
   expect(screen.getByText('Database is down')).toBeInTheDocument();
@@ -195,7 +251,7 @@ it('deletes a pool, refreshes the list and toasts once', async () => {
       remaining = remaining.filter((pool) => pool.id !== params.id);
     },
   });
-  const { notify } = renderInHost(<PoolsPage />, { addon: { addonId: ADDON_ID }, backend });
+  const { notify } = renderInHost(<PoolsPage />, { backend });
 
   await user.click(await screen.findByRole('button', { name: 'Delete edge' }));
 
@@ -208,6 +264,29 @@ it('deletes a pool, refreshes the list and toasts once', async () => {
 `backend.use(routes)` replaces routes for the rest of the test, which is the easy way to make one
 endpoint fail after the page has loaded. Routes you do not mention keep working.
 `backend.reset()` drops the replacements and the recorded calls.
+
+### Event streams
+
+`eventStream()` stands in for a server-sent event stream. Return its `response` from a route, then
+send events from the test. `RunPage` is a page that follows a run with `useAddonEvents()`:
+
+```tsx
+import { act } from '@testing-library/react';
+import { createFakeBackend, eventStream, renderInHost } from '@oakestra/dashboard-sdk/testing';
+
+it('shows the state of the run as it changes', async () => {
+  const events = eventStream();
+  const backend = createFakeBackend({ 'GET /runs/:id/events': () => events.response });
+  renderInHost(<RunPage />, { backend });
+
+  act(() => events.send({ state: 'done' }, { id: '7' }));
+  expect(await screen.findByText('Done')).toBeVisible();
+});
+```
+
+`send(data, { event, id })` sends one event, `close()` ends the stream and `fail()` breaks the
+connection. One stream serves one connection: for a test of the reconnect, return a new one from the
+second call of the route.
 
 ## Toasts: `notify.calls`
 
@@ -223,6 +302,8 @@ a faithful picture of what a user would see:
   because the component shows the error itself, as forms do.
 - A failed query toasts only when a refetch fails while data is on screen. A query that never had
   data shows its error inline and toasts nothing.
+- A query with `meta: { silent: true }` stays quiet only if every component on the page that uses it
+  says so.
 - A session error never toasts.
 
 This is how double toasts show up. A component that has `errorMessage: 'Could not delete the
@@ -234,7 +315,7 @@ test finds it:
 it('toasts a failed delete exactly once', async () => {
   const user = userEvent.setup();
   const backend = createFakeBackend({ 'GET /pools': () => json(pools) });
-  const { notify } = renderInHost(<PoolsPage />, { addon: { addonId: ADDON_ID }, backend });
+  const { notify } = renderInHost(<PoolsPage />, { backend });
   const button = await screen.findByRole('button', { name: 'Delete edge' });
 
   // Replaces the route for the rest of the test; the list route keeps working.
@@ -270,9 +351,8 @@ test.
 
   it('reads route params', () => {
     renderInHost(<Detail />, {
-      addon: { addonId: ADDON_ID },
-      path: `/addons/${ADDON_ID}/items/:itemId`,
-      route: `/addons/${ADDON_ID}/items/7`,
+      path: '/addons/test-addon/items/:itemId',
+      route: '/addons/test-addon/items/7',
     });
     expect(screen.getByText('Item 7')).toBeInTheDocument();
   });
@@ -281,8 +361,9 @@ test.
   Without `path` the component matches every URL and `useParams()` is empty. Both options are
   read once, so move between pages in a test with links or `useNavigate`.
 
-- `features: ['infrastructure']` says which features `useFeatureEnabled()` reports as on. By
-  default all are on. `links: { grafanaUrl: '...' }` is what `useHostLinks()` returns.
+- `features: ['infrastructure']` says which features the deployment has. `usePlatformPath()` gives
+  each of them the path `/<id>` and `undefined` for all others, `useFeatureEnabled()` answers the
+  same way. By default all are on. `links: { grafanaUrl: '...' }` is what `useHostLinks()` returns.
 
 ## The dashboard's API
 
@@ -360,14 +441,23 @@ it('renders the empty state of a slot nobody contributes to', () => {
 });
 ```
 
-Roles, `visible` and `order` of the contributions are applied the way the shell applies them. There
-are no error boundaries and no registry, so a contribution that throws fails your test, which is
-usually what you want. The same list feeds `<Slot>`, `SlotTabs`, `useContributions` and
-`useContributedActions`. To test how a page marks contributions of runtime-loaded addons, add
+The list is validated like the one in `defineAddon()`, and paths are relative there too. Roles,
+`visible` and `order` are applied the way the shell applies them. The same list feeds `<Slot>`,
+`SlotTabs`, `useContributions` and `useContributedActions`. To test how a page marks contributions
+of runtime-loaded addons, add
 `contributionSource: { remote: true, displayName: 'Costs', version: '1.0.0' }`.
 
 To test a component you contribute yourself, render it directly with the props its slot passes,
 for example `<ApplicationInsightsTab applicationId="app-1" />`.
+
+### Crashes
+
+The dashboard isolates a contribution that throws. In a test that would hide the bug, so by default
+the error reaches the test: `render` or the event throws `"Costs" crashed while rendering: ...`, and a
+crash after a late answer fails the run. The same goes for pages and crumbs in `renderAddon`.
+
+To test the isolation itself, pass `onCrash: 'isolate'`. The place of the contribution then shows an
+alert like in the dashboard, and the result lists it in `crashes` as `{ label, error }`.
 
 ## Preferences
 
@@ -390,21 +480,24 @@ export function ViewToggle() {
 And this is its test:
 
 ```tsx
-import { createMemoryPreferenceStore, preferenceKey } from '@oakestra/dashboard-sdk';
+import {
+  createMemoryPreferenceStore,
+  preferenceKey,
+  renderInHost,
+} from '@oakestra/dashboard-sdk/testing';
 
 it('remembers a preference', async () => {
   const user = userEvent.setup();
   const preferences = createMemoryPreferenceStore();
   renderInHost(<ViewToggle />, {
     user: { username: 'alice' },
-    addon: { addonId: ADDON_ID },
     preferences,
   });
 
   await user.click(screen.getByRole('button', { name: 'Showing list' }));
 
   expect(screen.getByRole('button', { name: 'Showing grid' })).toBeInTheDocument();
-  expect(preferences.get(preferenceKey('alice', ADDON_ID, 'view'))).toBe('"grid"');
+  expect(preferences.get(preferenceKey('alice', 'test-addon', 'view'))).toBe('"grid"');
 });
 ```
 
@@ -422,8 +515,20 @@ If you must assemble the providers yourself, `createTestHost(options)` returns t
 `TestHostProvider` renders them, and `createTestQueryClient(notify?)` builds a query client with
 retries off. With `notify` it applies the shell's toast rules.
 
+## Charts, maps and graphs
+
+Their drawing is loaded when the first one renders. The figure of a `TimeSeriesChart`, named by its
+`label`, and a summary of its numbers are there at once:
+
+```tsx
+const chart = screen.getByRole('figure', { name: 'CPU usage' });
+```
+
+Wait with `findBy...` or `waitFor` for anything inside it.
+
 ## A short checklist
 
+- Have one `checkAddon` test per addon.
 - Wait for data with `findBy...` or `waitFor`. Do not use fixed delays.
 - Declare only the backend routes the page uses, and read the warning when a request is not
   matched.

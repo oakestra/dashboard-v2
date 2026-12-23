@@ -81,7 +81,8 @@ const reportedShadowed = new Set<string>();
  * override > preset > /ui-addons: the preset pins the addons a deployment ships, so the manager
  * cannot swap them for another build, while a developer can still point any of them at a local dev
  * server. Overrides for addons nobody lists are added, so a brand new addon can be developed
- * without installing it first.
+ * without installing it first. The listed SDK range describes the installed build, not the one on
+ * the dev server, so an override drops it.
  */
 export function resolveAddons(
   addons: readonly UiAddon[],
@@ -111,11 +112,10 @@ export function resolveAddons(
       name,
       listed
         ? // Keeps the base path, so an overridden preset addon stays at its mount.
-          { ...listed, entry, origin: 'dev' }
+          { ...listed, sdk: undefined, entry, origin: 'dev' }
         : {
             name,
             version: '0.0.0-dev',
-            sdk: '*',
             entry,
             origin: 'dev',
             basePath: addonBasePath(name),

@@ -53,7 +53,7 @@ This is a complete page. The route is declared in the addon definition, see
 [Declaring the settings route](#declaring-the-settings-route).
 
 ```tsx
-import { addonQueryKey, useAddonClient, useAddonMutation } from '@oakestra/dashboard-sdk';
+import { useAddonClient, useAddonMutation, useAddonQueryKey } from '@oakestra/dashboard-sdk';
 import { FormSection, Page, QueryState } from '@oakestra/ui';
 import {
   NumberField,
@@ -63,7 +63,6 @@ import {
   useSchemaForm,
 } from '@oakestra/ui/form';
 import { useQuery } from '@tanstack/react-query';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 import { z } from 'zod';
 
 const settingsSchema = z.object({
@@ -77,18 +76,24 @@ const settingsSchema = z.object({
 type Settings = z.infer<typeof settingsSchema>;
 
 const DEFAULTS: Settings = { strategy: 'FedAvg', minLearners: 2, keepCheckpoints: true };
-const settingsKey = addonQueryKey(ADDON_ID, 'settings');
 
 export function SettingsPage() {
   const client = useAddonClient();
+  const addonKey = useAddonQueryKey();
   const settings = useQuery({
-    queryKey: settingsKey,
+    queryKey: addonKey('settings'),
     queryFn: ({ signal }) => client.get('/settings', { signal, schema: settingsSchema }),
   });
 
   return (
     <Page title="Settings" description="Defaults for new projects.">
-      <QueryState query={settings} skeleton="form" errorTitle="Could not load the settings">
+      {/* Without keepOnError a failed refetch can replace the form and lose the edits. */}
+      <QueryState
+        query={settings}
+        skeleton="form"
+        errorTitle="Could not load the settings"
+        keepOnError
+      >
         {(saved) => <SettingsEditor saved={saved} />}
       </QueryState>
     </Page>
@@ -96,13 +101,13 @@ export function SettingsPage() {
 }
 
 function SettingsEditor({ saved }: { saved: Settings }) {
-  const client = useAddonClient();
+  const addonKey = useAddonQueryKey();
   const save = useAddonMutation({
-    mutationFn: (values: Settings) => client.put('/settings', { body: values }),
+    mutationFn: (values: Settings, client) => client.put('/settings', { body: values }),
     // The form shows the failure itself, so nothing is toasted as well.
     errorMessage: false,
     success: 'Settings saved',
-    invalidate: [settingsKey],
+    invalidate: [addonKey('settings')],
   });
 
   const form = useSchemaForm({
@@ -153,31 +158,34 @@ How it behaves:
   refetch) but keeps what the user already edited. For a form that creates something there is
   nothing saved yet: pass `defaultValues` instead.
 - `onSubmit` receives the validated output of the schema. It must return the promise of the save,
-  so that the bar shows "Saving..." and the form knows when it is done. After a successful save the
-  form takes its current values as the new baseline.
+  so that the bar shows "Saving..." and the form knows when it is done. The form cannot be edited
+  while a save runs. Afterwards the saved values are the new baseline: what the query returned, if it
+  was fetched again before the promise settled (`invalidate` waits for that), otherwise what was sent.
 - Give every `FormSection` a stable `id`. It is the anchor of the outline and of error focus.
-- After a failed submit, focus goes to the first invalid control, and the save bar says how many
-  fields need attention. A collapsed section that holds an error opens by itself.
+- After a failed submit, collapsed sections that hold an error open, focus goes to the first invalid
+  control, and the save bar says how many fields need attention.
 - `NumberField` stores a number, or `null` while its input is empty, so a schema with
   `z.number({ error: 'Enter a number.' })` can say "required".
 
 ### Which field to use
 
-| Field            | Use it for                                                                        | Value                      |
-| ---------------- | --------------------------------------------------------------------------------- | -------------------------- |
-| `TextField`      | A short text: a name, a URL. `mono` for identifiers.                              | `string`                   |
-| `TextareaField`  | Several lines: notes, a list written by hand. The control sits below the label.   | `string`                   |
-| `NumberField`    | A number, with an optional `unit` after the input.                                | `number` or `null`         |
-| `SelectField`    | One of many plain options. `emptyOption` adds "none" ("Any cluster").             | `string`                   |
-| `SwitchField`    | On or off, taking effect on save: "Dry run".                                      | `boolean`                  |
-| `CheckboxField`  | A yes that reads as agreement or a list of independent flags.                     | `boolean`                  |
-| `ChoiceField`    | One of a few options that each need a sentence (radio buttons with descriptions). | `string`                   |
-| `SegmentedField` | Two to five short, exclusive choices: "Off", "Suggest", "Apply".                  | `string`                   |
-| `PresetField`    | A number that is usually one of a few values, with "Custom" for any other.        | `number` or `null`         |
-| `SliderField`    | A number in a range where the rough value matters, or one of a list of `steps`.   | `number`                   |
-| `SecretField`    | A token or key. With `stored` it is write-only (see [Secrets](#secrets)).         | `string` or `SecretChange` |
-| `PasswordField`  | The user's own password. Password managers may fill it.                           | `string`                   |
-| `ListField`      | A list of strings, one input each: arguments, hosts.                              | `string[]`                 |
+| Field                | Use it for                                                                        | Value                      |
+| -------------------- | --------------------------------------------------------------------------------- | -------------------------- |
+| `TextField`          | A short text: a name, a URL. `mono` for identifiers.                              | `string`                   |
+| `TextareaField`      | Several lines: notes, a list written by hand. The control sits below the label.   | `string`                   |
+| `NumberField`        | A number, with an optional `unit` after the input.                                | `number` or `null`         |
+| `SelectField`        | One of a list of plain options. `emptyOption` adds "none" ("Any cluster").        | `string`                   |
+| `ComboboxField`      | One of many, with a search: a user, a service.                                    | `string`                   |
+| `SwitchField`        | On or off, taking effect on save: "Dry run".                                      | `boolean`                  |
+| `CheckboxField`      | A yes that reads as agreement or a list of independent flags.                     | `boolean`                  |
+| `ChoiceField`        | One of a few options that each need a sentence (radio buttons with descriptions). | `string`                   |
+| `SegmentedField`     | Two to five short, exclusive choices: "Off", "Suggest", "Apply".                  | `string`                   |
+| `PresetField`        | A number that is usually one of a few values, with "Custom" for any other.        | `number` or `null`         |
+| `SliderField`        | A number in a range where the rough value matters, or one of a list of `steps`.   | `number`                   |
+| `SecretField`        | A token or key. With `stored` it is write-only (see [Secrets](#secrets)).         | `string` or `SecretChange` |
+| `PasswordField`      | The user's own password. Password managers may fill it.                           | `string`                   |
+| `CheckboxGroupField` | Several of a few options.                                                         | `string[]`                 |
+| `ListField`          | A list of strings, one input each: arguments, hosts.                              | `string[]`                 |
 
 All of them take `name` (a path, `router.timeout` for nested values), `label`, `description`,
 `disabled`, and in the row layout `resetTo` and `resetLabel`. `resetTo` adds a button that puts a
@@ -211,6 +219,24 @@ Some details:
 />
 <ListField name="args" label="Arguments" itemLabel="argument" mono />
 ```
+
+`ComboboxField` takes `options`, or `loadOptions` to search in your backend while the user types:
+
+```tsx
+<ComboboxField
+  name="owner"
+  label="Owner"
+  loadOptions={async (query, signal) => {
+    const users = await client.get('/users', { query: { q: query }, signal, schema: usersSchema });
+    return users.map((user) => ({ value: user.id, label: user.name, description: user.email }));
+  }}
+  // The text for the saved id, which no search has found yet.
+  valueLabel={saved.ownerName}
+/>
+```
+
+A saved value without an option is kept and shown as it is. "None" is an option whose value is an
+empty string.
 
 With `steps`, `SliderField` offers a fixed list of values instead of a range. Each step gets the
 same room on the track, so a scale that doubles (512 MB to 16 GB) stays usable, and a short label
@@ -249,7 +275,8 @@ and the common case is one click.
     { value: 100_000, label: '100K' },
     { value: 1_000_000, label: '1M' },
   ]}
-  // Optional: accept "1.5M" in the custom input, and write numbers with separators.
+  // Optional: accept "1.5M" in the custom input, and write numbers with separators. By default
+  // "1,000" is accepted and "1,5" is not.
   parse={parseTokens}
   format={(value) => value.toLocaleString('en-US')}
 />
@@ -331,12 +358,10 @@ can lead people to it without knowing your navigation:
 
 ```tsx
 import { defineAddon } from '@oakestra/dashboard-sdk';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 
 import { SettingsPage } from './pages/SettingsPage';
 
 export default defineAddon({
-  id: ADDON_ID,
   label: 'FLOps',
   routes: [
     // `roles` on the route is what keeps a typed URL out; `settings.roles` only hides links.
@@ -350,7 +375,7 @@ export default defineAddon({
 });
 ```
 
-`path` is relative to the addon base path. `label` defaults to the addon's `label`, `description` is
+`path` is relative to the addon base path and may carry a query (`settings?tab=limits`). `label` defaults to the addon's `label`, `description` is
 one sentence on what can be set, and `roles` limits who sees the links (empty or missing means
 everyone). The shell uses the declaration in two places:
 
@@ -360,6 +385,15 @@ everyone). The shell uses the declaration in two places:
 The dashboard's **Settings** page holds platform-wide settings only and does not list addons, so
 add the page as a sub-item of your nav entry too, as in the example addon. See
 [Addon settings](reference.md#addon-settings) in the reference.
+
+## Create pages
+
+A form with more than a handful of fields gets a page of its own (`<Page width="form">`):
+
+- After saving, go to the new record with `navigate(path, { replace: true })`, so Back does not return
+  to an empty form.
+- **Cancel** goes back to where the user came from.
+- Give the `QueryState` around it `keepOnError`, like on a settings page.
 
 ## Dialog forms
 
@@ -428,6 +462,8 @@ export function NewPoolButton({
 - While there are edits, or a save is running, Escape and a click outside do not close the dialog,
   so nothing typed is lost by accident. **Cancel** always closes it (not while saving) and puts the
   form back to its starting values.
+- The dialog keeps its text while it closes, so a title may come from the record whose removal closes
+  it (`open={editing !== null}`, `title={`Edit ${editing?.name}`}`).
 - Close the dialog in `onSaved`, which runs after a successful save. A failed save keeps the
   dialog open with the input intact.
 - Set `submitLabel` to the action and the thing: "Create pool", "Add cluster". The default is
@@ -444,7 +480,8 @@ The backend may refuse a save. The form handles both kinds of refusal, so you on
 - **An error for one field.** If the thrown error has `fieldErrors` (a map from field path to
   message or messages), each message is shown on its field and the form scrolls to it. The SDK's
   client (`useAddonClient()`) fills `fieldErrors` on its `ApiError` from the backend's validation
-  answer, so a rejected `put` already arrives this way. If the server names a field differently
+  answer, so a rejected `put` already arrives this way. A path to an entry of a list (`args.1`) lands
+  on that entry. If the server names a field differently
   than the form, `mapServerField` on `useSchemaForm` renames it, or returns `undefined` to drop it.
 - **Any other failure.** An error without field errors, or with a path that matches no field,
   is shown as an alert above the form, titled by `errorTitle` (say what failed: "Could not save the
@@ -500,8 +537,21 @@ import { OneTimeSecret } from '@oakestra/ui';
 <OneTimeSecret label="API key" value={created.key} downloadAs="api-key.txt" />;
 ```
 
+If the browser refuses to copy, the value is selected so that the keyboard shortcut works.
+
 Keep that value in component state only. Do not put it in the query cache, in a preference or in
-a URL.
+a URL. A mutation keeps its variables and its result in a shared cache for a while, so give every
+mutation that sends or returns a secret `sensitive: true`, and take the result from `onSuccess` or
+`mutateAsync`:
+
+```tsx
+const create = useAddonMutation({
+  mutationFn: (name: string, client) => client.post('/keys', { body: { name }, schema: keySchema }),
+  errorMessage: 'Could not create the key',
+  sensitive: true,
+  onSuccess: (created) => setCreated(created),
+});
+```
 
 ## Without React Hook Form
 
@@ -509,14 +559,16 @@ a URL.
 state, for pages with a handful of fields or forms whose state lives elsewhere. They come from
 the root, so you do not load the form library:
 
-- `SettingRow` is one row: `label`, `description`, `error`, `control` (`end` or `below`),
+- `SettingRow` is one row: `label`, `description`, `error` (or `invalid` when the control shows its own
+  message), `control` (`end` or `below`),
   `controlWidth` (`auto`, `fit` for a group that may wrap, `sm`, `md`, `lg`), `dirty` (shows "Unsaved"), `onReset` with
   `resetLabel`, `readOnlyValue`, and the control as its child.
 - `FormSection` and `FormLayout` frame the rows and add the outline, exactly as above.
 - `SaveBar` is the bar: `dirtyCount`, `errorCount`, `onShowErrors`, `pending`, `onDiscard`,
   `cancel`, `submitLabel`, `pendingLabel`, `extraActions`.
 - `SubmitButton` and `FormAlert` are the primary button with a pending state and the alert for a
-  failure that belongs to the whole form.
+  failure that belongs to the whole form. A plain `Button` does not submit a form unless you give it
+  `type="submit"`.
 - `UnsavedChangesGuard` asks before leaving while `when` is true. `SettingsForm` renders it for
   you; with plain state you place it yourself.
 

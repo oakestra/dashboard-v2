@@ -12,6 +12,7 @@ import { render, type RenderOptions, type RenderResult } from '@testing-library/
 import {
   createContext,
   Fragment,
+  Suspense,
   useContext,
   useMemo,
   useState,
@@ -19,7 +20,15 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import {
+  createMemoryRouter,
+  Link,
+  RouterProvider,
+  useLocation,
+  useRouteError,
+  useRoutes,
+  type RouteObject,
+} from 'react-router';
 
 import {
   AddonContext,
@@ -32,9 +41,24 @@ import {
   type HostContextValue,
   type HostLinks,
 } from './context';
+import type { AddonDefinition } from './define-addon';
 import type { CommandContext, Contributions, RenderablePointId } from './extension-points';
 import type { FakeBackend } from './fake-backend';
-import { createQueryCaches } from './host';
+import {
+  addonCrumbTrail,
+  addonRouteObjects,
+  assertAppPath,
+  contributionLabel,
+  createQueryCaches,
+  ErrorBoundary,
+  joinAddonPath,
+  matchAddonRoutes,
+  parseAddonDefinition,
+  QUERY_CLIENT_DEFAULTS,
+  resolveAddonContributions,
+  selectContributions,
+  type RegisteredContributions,
+} from './host';
 import { buildAddonPath } from './hooks';
 import { hasAnyRole } from './permissions';
 import { createMemoryPreferenceStore, type PreferenceStore } from './preferences';
@@ -42,11 +66,17 @@ import type { SlotProps, SlotSource } from './slot';
 import type { CurrentUser, Notify, NotifyOptions, OakestraApi } from './types';
 import { SDK_VERSION } from './version';
 
+export { checkAddon } from './check-addon';
+// For the `preferences` option: a store that starts with values, and the key a value is kept under.
+export { createMemoryPreferenceStore, preferenceKey, type PreferenceStore } from './preferences';
+
 export {
   createFakeBackend,
   deferred,
+  eventStream,
   json,
   type Deferred,
+  type EventStream,
   type FakeBackend,
   type FakeBackendOptions,
   type FakeCall,
@@ -165,6 +195,10 @@ export interface TestHostOptions {
   user?: (Partial<CurrentUser> & { username: string }) | null;
   /** Endpoints to mock. Everything else throws when called. */
   api?: MockApiImplementation;
+  /**
+   * The addon the component belongs to. Defaults to the id `test-addon` at `/addons/test-addon`;
+   * a test only needs to set it when it checks the id or a base path of its own.
+   */
   addon?: Partial<AddonContextValue>;
   /** Initial URL of the memory router. Defaults to the addon's base path. */
   route?: string;
@@ -175,8 +209,9 @@ export interface TestHostOptions {
    */
   path?: string;
   /**
-   * What other addons or the shell contribute to the slots the component hosts with `<Slot>`.
-   * Without it every slot renders its `empty` fallback.
+   * What other addons or the shell contribute to the points the component hosts with `<Slot>`,
+   * `SlotTabs` or the contribution hooks, written like in `defineAddon` and validated and resolved
+   * the same way. Without it every slot renders its `empty` fallback.
    */
   contributions?: Contributions;
   /**
@@ -185,8 +220,15 @@ export interface TestHostOptions {
    */
   contributionSource?: Pick<SlotSource, 'remote' | 'displayName' | 'version'>;
   /**
-   * The features the deployment enables, for useFeatureEnabled(). Defaults to all of them, like a
-   * shell without a preset.
+   * What happens when a contribution (or a page or crumb of `renderAddon`) throws while rendering.
+   * The dashboard isolates it, which in a test would hide the bug, so by default the error reaches
+   * the test: `render` throws, or a later one fails the run. With `isolate` it shows an alert in
+   * the contribution's place like the dashboard and is recorded in `crashes`.
+   */
+  onCrash?: 'throw' | 'isolate';
+  /**
+   * The features the deployment enables, for useFeatureEnabled() and usePlatformPath() (which
+   * gives each the path `/<id>`). Defaults to all of them, like a shell without a preset.
    */
   features?: readonly string[];
   /** What useHostLinks() returns. Defaults to no links. */
@@ -205,6 +247,16 @@ export interface TestHostOptions {
   backend?: FakeBackend | ((request: Request) => Promise<Response>);
 }
 
+/** Who contributed something, with the addon context its components render in. */
+export type TestSource = SlotSource & { readonly addon: AddonContextValue };
+
+/** A contribution, page or crumb that threw with `onCrash: 'isolate'`. */
+export interface TestCrash {
+  /** Its title or label. */
+  readonly label: string;
+  readonly error: Error;
+}
+
 export interface TestHost {
   readonly host: HostContextValue;
   readonly addon: AddonContextValue;
@@ -213,8 +265,21 @@ export interface TestHost {
   readonly notify: NotifyRecorder;
   readonly route: string;
   readonly path: string;
-  readonly contributions: Contributions;
-  readonly contributionSource: Pick<SlotSource, 'remote' | 'displayName' | 'version'>;
+  /** The contributions of each source, with their paths resolved. */
+  readonly sources: Readonly<Record<string, RegisteredContributions<TestSource>>>;
+  readonly onCrash: 'throw' | 'isolate';
+  readonly crashes: TestCrash[];
+}
+
+function registerSource(
+  { basePath, addonId }: AddonContextValue,
+  source: TestSource,
+  contributions: Contributions,
+  sequence: number,
+): RegisteredContributions<TestSource> {
+  // Validated like a loaded addon, or a test would pass with contributions the dashboard rejects.
+  const definition = parseAddonDefinition({ contributions }, addonId);
+  return { source, contributions: resolveAddonContributions(definition, basePath), sequence };
 }
 
 /** The context values `TestHostProvider` provides, for tests that assemble their own providers. */
@@ -232,7 +297,7 @@ export function createTestHost(options: TestHostOptions = {}): TestHost {
   };
   const api = createMockApi(options.api);
   const notify = createNotifyRecorder();
-  const features = options.features;
+  const isFeatureEnabled = (id: string) => options.features?.includes(id) ?? true;
   return {
     host: {
       sdkVersion: SDK_VERSION,
@@ -240,7 +305,11 @@ export function createTestHost(options: TestHostOptions = {}): TestHost {
       api,
       addonBackendFetch: backendFetch(options.backend),
       notify,
-      isFeatureEnabled: (id) => features?.includes(id) ?? true,
+      isFeatureEnabled,
+      featurePath: (id) => {
+        if (!isFeatureEnabled(id)) return undefined;
+        return id === addon.addonId ? addon.basePath : `/${id}`;
+      },
       links: options.links ?? {},
       preferences: options.preferences ?? createMemoryPreferenceStore(),
     },
@@ -250,9 +319,19 @@ export function createTestHost(options: TestHostOptions = {}): TestHost {
     notify,
     route: options.route ?? addon.basePath,
     path: options.path ?? '*',
-    contributions: options.contributions ?? {},
-    contributionSource: options.contributionSource ?? {},
+    sources: options.contributions
+      ? { given: registerSource(addon, testSource(addon, options), options.contributions, 0) }
+      : {},
+    onCrash: options.onCrash ?? 'throw',
+    crashes: [],
   };
+}
+
+function testSource(
+  addon: AddonContextValue,
+  { contributionSource }: Pick<TestHostOptions, 'contributionSource'>,
+): TestSource {
+  return { kind: 'addon', id: addon.addonId, label: addon.addonId, ...contributionSource, addon };
 }
 
 function backendFetch(
@@ -291,7 +370,10 @@ export interface TestHostProviderProps {
 export function createTestQueryClient(notify?: Notify): QueryClient {
   return new QueryClient({
     ...(notify ? createQueryCaches(notify) : {}),
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { ...QUERY_CLIENT_DEFAULTS.queries, retry: false },
+      mutations: { ...QUERY_CLIENT_DEFAULTS.mutations, retry: false },
+    },
   });
 }
 
@@ -303,41 +385,100 @@ function TestChildren() {
   return <>{useContext(TestChildrenContext)}</>;
 }
 
-type AnySlotItem = {
-  id: string;
-  order?: number;
-  roles?: readonly string[];
-  visible?: (context: object, user: CurrentUser | null) => boolean;
-  component: ComponentType<object>;
-};
+interface TestBoundaryProps {
+  testHost: TestHost;
+  source: TestSource;
+  label: string;
+  /** A change clears the error, like in the shell. */
+  resetKey: unknown;
+  /** Shown while the content suspends. */
+  loading?: ReactNode;
+  /** Replaces the alert of an isolated crash. */
+  fallback?: ReactNode;
+  children: ReactNode;
+}
 
-/**
- * A stand-in for the shell's slot renderer: roles, `visible` and `order` behave like in the shell,
- * but there are no error boundaries and no registry.
- */
+/** The shell's isolation of one contribution, except that a crash reaches the test by default. */
+function TestBoundary({
+  testHost,
+  source,
+  label,
+  resetKey,
+  loading = null,
+  fallback,
+  children,
+}: TestBoundaryProps) {
+  return (
+    <AddonContext.Provider value={source.addon}>
+      <ErrorBoundary
+        resetKey={resetKey}
+        onError={(error) => testHost.crashes.push({ label, error })}
+        fallback={(error, reset) => {
+          if (testHost.onCrash === 'throw') {
+            throw new Error(`"${label}" crashed while rendering: ${error.message}`, {
+              cause: error,
+            });
+          }
+          return (
+            fallback ?? (
+              <div role="alert">
+                <p>
+                  {label} from {source.displayName ?? source.id} failed to render.
+                </p>
+                <button type="button" aria-label={`Try again: ${label}`} onClick={reset}>
+                  Try again
+                </button>
+                <code>{error.message}</code>
+              </div>
+            )
+          );
+        }}
+      >
+        <Suspense fallback={loading}>{children}</Suspense>
+      </ErrorBoundary>
+    </AddonContext.Provider>
+  );
+}
+
+function TestContribution({
+  testHost,
+  source,
+  item,
+  context,
+}: {
+  testHost: TestHost;
+  source: TestSource;
+  item: object;
+  context: object;
+}) {
+  // Every renderable point has a `component` taking that point's context.
+  const { component: Contribution } = item as { component: ComponentType<object> };
+  return (
+    <TestBoundary
+      testHost={testHost}
+      source={source}
+      label={contributionLabel(item)}
+      resetKey={JSON.stringify(context)}
+    >
+      <Contribution {...context} />
+    </TestBoundary>
+  );
+}
+
+type AnyRender = (item: object, content: ReactNode, source: SlotSource) => ReactNode;
+
+/** A stand-in for the shell's slot renderer, on the same selection of contributions. */
 function createTestSlotRenderer(testHost: TestHost): ComponentType<SlotProps<RenderablePointId>> {
   return function TestSlot({ point, context, render, empty = null, wrap }) {
     const ctx: object = context ?? {};
-    const items = (
-      (testHost.contributions as Record<string, readonly AnySlotItem[] | undefined>)[point] ?? []
-    )
-      .map((item, index) => ({ item, index }))
-      .filter(
-        ({ item }) =>
-          hasAnyRole(testHost.user, item.roles) && (item.visible?.(ctx, testHost.user) ?? true),
-      )
-      .sort((a, b) => (a.item.order ?? Infinity) - (b.item.order ?? Infinity) || a.index - b.index);
-    if (items.length === 0) return <>{empty}</>;
-    const source = {
-      kind: 'addon',
-      id: testHost.addon.addonId,
-      label: testHost.addon.addonId,
-      ...testHost.contributionSource,
-    } as const;
-    const rendered = items.map(({ item }) => {
-      const content = <item.component {...ctx} />;
+    const contributions = selectContributions(testHost.sources, point, testHost.user, ctx);
+    if (contributions.length === 0) return <>{empty}</>;
+    const rendered = contributions.map(({ item, source }) => {
+      const content = (
+        <TestContribution testHost={testHost} source={source} item={item} context={ctx} />
+      );
       return (
-        <Fragment key={item.id}>
+        <Fragment key={`${source.id}:${item.id}`}>
           {render ? (render as AnyRender)(item, content, source) : content}
         </Fragment>
       );
@@ -345,51 +486,43 @@ function createTestSlotRenderer(testHost: TestHost): ComponentType<SlotProps<Ren
     return <>{wrap ? wrap(rendered) : rendered}</>;
   };
 }
-type AnyRender = (item: object, content: ReactNode, source: SlotSource) => ReactNode;
-
-type AnyContribution = Partial<Omit<AnySlotItem, 'id'>> & { id: string };
 
 /**
- * The same `contributions` as the slot renderer serves, for `useContributions`, `SlotTabs` and the
+ * The same contributions as the slot renderer serves, for `useContributions`, `SlotTabs` and the
  * detail action hooks. Nothing loads later in a test, so the snapshot never changes.
  */
 function createTestContributionHost(testHost: TestHost): ContributionHost {
-  const source: SlotSource = {
-    kind: 'addon',
-    id: testHost.addon.addonId,
-    label: testHost.addon.addonId,
-    ...testHost.contributionSource,
-  };
   const snapshot: ContributionSnapshot = {
     loading: false,
     select: (point, user, context) =>
-      (
-        (testHost.contributions as Record<string, readonly AnyContribution[] | undefined>)[point] ??
-        []
-      )
-        .map((item, index) => ({ item, index }))
-        .filter(
-          ({ item }) =>
-            hasAnyRole(user, item.roles) && (item.visible?.(context ?? {}, user) ?? true),
-        )
-        .sort(
-          (a, b) => (a.item.order ?? Infinity) - (b.item.order ?? Infinity) || a.index - b.index,
-        )
-        .map(({ item }) => ({
-          item: item as never,
-          source,
-          key: `${source.id}:${item.id}`,
-          addon: testHost.addon,
-        })),
+      selectContributions(testHost.sources, point, user, context).map(({ item, source }) => ({
+        item,
+        source,
+        key: `${source.id}:${item.id}`,
+        addon: source.addon,
+      })),
   };
   return {
     subscribe: () => () => undefined,
     getSnapshot: () => snapshot,
-    Contribution: ({ entry, context }) => {
-      const Component = (entry.item as unknown as AnySlotItem).component;
-      return <Component {...context} />;
-    },
+    Contribution: ({ entry, context }) => (
+      <TestContribution
+        testHost={testHost}
+        // The entries come from the snapshot above.
+        source={entry.source as TestSource}
+        item={entry.item}
+        context={context}
+      />
+    ),
   };
+}
+
+/**
+ * Without it react-router catches every render error and shows its own error page, and a test only
+ * notices when it looks for text that is missing.
+ */
+function RethrowRouteError(): never {
+  throw useRouteError();
 }
 
 export function TestHostProvider({ testHost, queryClient, children }: TestHostProviderProps) {
@@ -398,9 +531,10 @@ export function TestHostProvider({ testHost, queryClient, children }: TestHostPr
   // A data router (like the shell's) so useMatches, useNavigation, useBlocker and useFetcher work.
   // Route and path are read on the first render only; a new router per render would reset the URL.
   const [router] = useState(() =>
-    createMemoryRouter([{ path: testHost.path, element: <TestChildren /> }], {
-      initialEntries: [testHost.route],
-    }),
+    createMemoryRouter(
+      [{ path: testHost.path, element: <TestChildren />, errorElement: <RethrowRouteError /> }],
+      { initialEntries: [testHost.route] },
+    ),
   );
   const slotRenderer = useMemo(() => createTestSlotRenderer(testHost), [testHost]);
   const contributionHost = useMemo(() => createTestContributionHost(testHost), [testHost]);
@@ -444,7 +578,7 @@ export interface TestCommandContext extends CommandContext {
  * const results = await source.search('edge', ctx, new AbortController().signal);
  * ```
  *
- * `navigate` rejects relative paths like the shell does, so a test catches them too.
+ * `navigate` rejects anything but a page of the dashboard, like the shell does.
  */
 export function createCommandContext(options: CommandContextOptions = {}): TestCommandContext {
   const testHost = createTestHost(options);
@@ -464,7 +598,7 @@ export function createCommandContext(options: CommandContextOptions = {}): TestC
     },
     navigations,
     navigate: (path) => {
-      if (!path.startsWith('/')) throw new Error(`navigate() needs an absolute path, got ${path}`);
+      assertAppPath(path);
       navigations.push(path);
     },
   };
@@ -476,7 +610,11 @@ export interface RenderInHostOptions extends TestHostOptions {
 }
 
 export type RenderInHostResult = RenderResult &
-  Pick<TestHost, 'user' | 'api' | 'notify' | 'host' | 'addon'> & { queryClient: QueryClient };
+  Pick<TestHost, 'user' | 'api' | 'notify' | 'host' | 'addon'> & {
+    queryClient: QueryClient;
+    /** What crashed with `onCrash: 'isolate'`, oldest first. */
+    crashes: readonly TestCrash[];
+  };
 
 /**
  * Renders `ui` inside everything the shell provides to an addon contribution. Its query client
@@ -484,10 +622,16 @@ export type RenderInHostResult = RenderResult &
  */
 export function renderInHost(
   ui: ReactElement,
-  options: RenderInHostOptions = {},
+  { queryClient, renderOptions, ...hostOptions }: RenderInHostOptions = {},
 ): RenderInHostResult {
-  const { queryClient: ownClient, renderOptions, ...hostOptions } = options;
-  const testHost = createTestHost(hostOptions);
+  return renderInTestHost(ui, createTestHost(hostOptions), { queryClient, renderOptions });
+}
+
+function renderInTestHost(
+  ui: ReactElement,
+  testHost: TestHost,
+  { queryClient: ownClient, renderOptions }: RenderInHostOptions,
+): RenderInHostResult {
   const queryClient = ownClient ?? createTestQueryClient(testHost.notify);
   const result = render(ui, {
     ...renderOptions,
@@ -505,5 +649,204 @@ export function renderInHost(
     user: testHost.user,
     api: testHost.api,
     notify: testHost.notify,
+    crashes: testHost.crashes,
   };
+}
+
+export interface RenderAddonOptions extends Omit<RenderInHostOptions, 'path'> {
+  /**
+   * The page to open, relative to the addon like the paths in its definition: `settings`,
+   * `pools/7?tab=logs`. With a leading `/` it is a URL of the dashboard. Defaults to the addon's
+   * index route.
+   */
+  route?: string;
+  /**
+   * What other addons contribute to the points the addon hosts, next to the addon's own
+   * contributions, which are always there.
+   */
+  contributions?: Contributions;
+}
+
+const OTHER_ADDON: AddonContextValue = {
+  addonId: 'other-addon',
+  version: '0.0.0',
+  basePath: '/addons/other-addon',
+};
+
+/**
+ * Renders a whole addon the way the dashboard does: the definition is validated (an invalid one
+ * throws), all its routes are mounted at the base path with their `roles`, and the breadcrumbs
+ * stand above the page as a `navigation` named "breadcrumb". Links between pages work.
+ *
+ * ```tsx
+ * renderAddon(addon, { route: 'settings', user: { username: 'alice', roles: ['Admin'] }, backend });
+ * expect(await screen.findByRole('heading', { name: 'Settings' })).toBeVisible();
+ * ```
+ *
+ * A page the user lacks the roles for is a heading "Access denied", an address without a route one
+ * "Page not found", as in the dashboard. A URL outside the addon shows the text "Outside the
+ * addon: <path>", so a test can follow a link that leaves it.
+ */
+export function renderAddon(
+  addon: AddonDefinition,
+  options: RenderAddonOptions = {},
+): RenderInHostResult {
+  const { queryClient, renderOptions, contributions, route = '', ...hostOptions } = options;
+  const base = createTestHost(hostOptions);
+  const { addonId, basePath, version } = base.addon;
+  const definition = parseAddonDefinition(addon, addonId);
+  const own: TestSource = {
+    kind: 'addon',
+    id: addonId,
+    label: addonId,
+    remote: true,
+    displayName: definition.label ?? addonId,
+    version,
+    addon: base.addon,
+  };
+  const testHost: TestHost = {
+    ...base,
+    route: route.startsWith('/') ? route : joinAddonPath(basePath, route),
+    sources: {
+      own: registerSource(base.addon, own, definition.contributions ?? {}, 0),
+      ...(contributions && {
+        other: registerSource(OTHER_ADDON, testSource(OTHER_ADDON, options), contributions, 1),
+      }),
+    },
+  };
+  return renderInTestHost(
+    <TestAddon testHost={testHost} source={own} definition={definition} />,
+    testHost,
+    { queryClient, renderOptions },
+  );
+}
+
+function TestAddon({
+  testHost,
+  source,
+  definition,
+}: {
+  testHost: TestHost;
+  source: TestSource;
+  definition: AddonDefinition;
+}) {
+  const { basePath } = testHost.addon;
+  const { user } = testHost;
+  const routes = useMemo(
+    () =>
+      addonRouteObjects(definition.routes ?? [], (roles, content) =>
+        hasAnyRole(user, roles) ? (
+          content
+        ) : (
+          <>
+            <h1>Access denied</h1>
+            <p>You do not have permission to view this page.</p>
+          </>
+        ),
+      ),
+    [definition, user],
+  );
+  return useRoutes([
+    {
+      path: `${basePath}/*`,
+      element: (
+        <>
+          <TestCrumbs testHost={testHost} source={source} routes={routes} />
+          <TestPages testHost={testHost} source={source} routes={routes} />
+        </>
+      ),
+    },
+    { path: '*', element: <OutsideAddon /> },
+  ]);
+}
+
+interface TestAddonPartProps {
+  testHost: TestHost;
+  source: TestSource;
+  routes: RouteObject[];
+}
+
+function TestCrumbs({ testHost, source, routes }: TestAddonPartProps) {
+  const { pathname } = useLocation();
+  const { basePath } = testHost.addon;
+  const trail = addonCrumbTrail(
+    matchAddonRoutes(routes, basePath, pathname),
+    basePath,
+    testHost.user,
+  );
+  const crumbs: { key: string; to: string; label: ReactNode }[] = [
+    { key: 'addon', to: basePath, label: source.displayName },
+    ...trail.map(({ index, crumb: Crumb, params, to, fallback }) => ({
+      key: `${index}:${to}`,
+      to,
+      label:
+        typeof Crumb === 'string' ? (
+          Crumb
+        ) : (
+          <TestBoundary
+            testHost={testHost}
+            source={source}
+            label={`Breadcrumb of ${to}`}
+            resetKey={to}
+            loading={fallback}
+            fallback={fallback}
+          >
+            <Crumb params={params} />
+          </TestBoundary>
+        ),
+    })),
+  ];
+  return (
+    <nav aria-label="breadcrumb">
+      <ol>
+        {crumbs.map(({ key, to, label }, index) => (
+          <li key={key}>
+            {index === crumbs.length - 1 ? (
+              <span aria-current="page">{label}</span>
+            ) : (
+              <Link to={to}>{label}</Link>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+function TestPages({ testHost, source, routes }: TestAddonPartProps) {
+  const { pathname, search } = useLocation();
+  const element = useRoutes([
+    ...routes,
+    {
+      path: '*',
+      element: (
+        <>
+          <h1>Page not found</h1>
+          <p>{source.displayName} has no page at this address.</p>
+        </>
+      ),
+    },
+  ]);
+  return (
+    <TestBoundary
+      testHost={testHost}
+      source={source}
+      label="Page"
+      resetKey={`${pathname}${search}`}
+      loading={<div data-testid="addon-loading" aria-busy="true" />}
+    >
+      {element}
+    </TestBoundary>
+  );
+}
+
+function OutsideAddon() {
+  const { pathname, search, hash } = useLocation();
+  return (
+    <p>
+      Outside the addon: {pathname}
+      {search}
+      {hash}
+    </p>
+  );
 }

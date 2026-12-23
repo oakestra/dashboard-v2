@@ -45,7 +45,6 @@ const RecentApplications = lazy(() =>
 export { INFRASTRUCTURE_ROLES } from './services/infrastructure-roles';
 
 export default defineAddon({
-  id: 'applications',
   // Also the first breadcrumb, so the list route needs no crumb of its own.
   label: 'Applications',
   routes: [

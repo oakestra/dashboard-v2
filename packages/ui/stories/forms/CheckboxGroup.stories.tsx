@@ -9,7 +9,7 @@ const meta = {
   args: {
     legend: 'Roles',
     value: ['editor'],
-    onChange: () => {},
+    onValueChange: () => {},
     options: [
       { value: 'viewer', label: 'Viewer', description: 'Reads everything.' },
       { value: 'editor', label: 'Editor', description: 'Changes what they own.' },
@@ -20,7 +20,7 @@ const meta = {
 
 function ControlledGroup(args: ComponentProps<typeof CheckboxGroup>) {
   const [value, setValue] = useState<string[]>([...args.value]);
-  return <CheckboxGroup {...args} value={value} onChange={setValue} />;
+  return <CheckboxGroup {...args} value={value} onValueChange={setValue} />;
 }
 
 export default meta;

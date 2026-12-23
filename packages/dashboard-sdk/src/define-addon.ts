@@ -10,7 +10,7 @@ export interface AddonCrumbProps {
 }
 
 /**
- * A page of an addon, mounted below `/addons/<id>/`.
+ * A page of an addon, mounted below `/addons/<name>/`.
  *
  * Route data loading is not supported here because addon routes are attached after the router is
  * created. Use TanStack Query inside the component instead.
@@ -57,12 +57,15 @@ export interface AddonSettings {
   roles?: readonly Role[];
 }
 
+/**
+ * What an addon adds to the dashboard. It has no id: the name an addon runs under is decided when
+ * it is installed, so one build works under several. Components read it from
+ * `useAddonContext()`.
+ */
 export interface AddonDefinition {
-  /** Must equal the addon's name in `/ui-addons`, which is also its Module Federation name. */
-  id: string;
   /**
    * Human-readable name of the addon's UI, e.g. for its breadcrumb and in the addon manager.
-   * Defaults to `id`.
+   * Defaults to the name the addon is installed under.
    */
   label?: string;
   routes?: readonly AddonRoute[];
@@ -75,8 +78,9 @@ export interface AddonDefinition {
  * Declares an addon. The returned object is what `./addon` must export as its default export.
  *
  * This is an identity function; it exists so addon authors get type checking and completion
- * without having to spell out the type.
+ * without having to spell out the type. Not generic, because TypeScript only reports unknown keys
+ * of a literal against a concrete type, and a `role` instead of `roles` opens a page to all.
  */
-export function defineAddon<const D extends AddonDefinition>(definition: D): D {
+export function defineAddon(definition: AddonDefinition): AddonDefinition {
   return definition;
 }

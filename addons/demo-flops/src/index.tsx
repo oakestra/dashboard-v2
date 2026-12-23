@@ -2,7 +2,6 @@ import './addon.css';
 
 import { defineAddon } from '@oakestra/dashboard-sdk';
 import { BrainCircuitIcon } from 'lucide-react';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 
 import { ProjectCrumb, ProjectDetailPage } from './pages/ProjectDetailPage';
 import { ProjectsPage } from './pages/ProjectsPage';
@@ -12,7 +11,6 @@ import { ApplicationTab } from './widgets/ApplicationTab';
 import { TrainingWidget } from './widgets/TrainingWidget';
 
 export default defineAddon({
-  id: ADDON_ID,
   // First breadcrumb of the addon's pages.
   label: 'FLOps',
   routes: [

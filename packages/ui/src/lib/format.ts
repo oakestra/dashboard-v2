@@ -1,3 +1,17 @@
+/** What the date helpers take: the backend sends ISO strings, epoch numbers or no value. */
+type DateInput = Date | string | number | null | undefined;
+
+function parseDate(value: DateInput): Date | undefined {
+  if (value === null || value === undefined) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+/** Rounds to `digits` without trailing zeros and without a negative zero. */
+function round(value: number, digits: number): number {
+  return Number(value.toFixed(digits)) + 0;
+}
+
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'] as const;
 
 /**
@@ -6,10 +20,14 @@ const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'] as const;
  */
 export function formatBytes(bytes: number | null | undefined, fractionDigits = 1): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes < 0) return '-';
-  if (bytes < 1024) return `${Math.round(bytes)} B`;
-  const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), BYTE_UNITS.length - 1);
-  const value = bytes / 1024 ** exponent;
-  return `${trimTrailingZeros(value.toFixed(fractionDigits))} ${BYTE_UNITS[exponent]}`;
+  let exponent = 0;
+  let value = round(bytes, 0);
+  // Compares the rounded value, so 1048575 is "1 MB" and never "1024 KB".
+  while (value >= 1024 && exponent < BYTE_UNITS.length - 1) {
+    exponent += 1;
+    value = round(bytes / 1024 ** exponent, fractionDigits);
+  }
+  return `${value} ${BYTE_UNITS[exponent]}`;
 }
 
 export const BYTES_PER_MB = 1024 * 1024;
@@ -27,33 +45,33 @@ export function plural(count: number, singular: string, pluralForm = `${singular
 /** Formats a value that is already a percentage (`42.5` becomes `42.5%`), not a 0..1 ratio. */
 export function formatPercent(value: number | null | undefined, fractionDigits = 1): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '-';
-  return `${trimTrailingZeros(value.toFixed(fractionDigits))}%`;
+  return `${round(value, fractionDigits)}%`;
 }
 
-const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
-  ['year', 365 * 24 * 3600],
-  ['month', 30 * 24 * 3600],
-  ['day', 24 * 3600],
-  ['hour', 3600],
-  ['minute', 60],
+/** Unit, its length in seconds, and the count from which the next unit takes over. */
+const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number, number][] = [
+  ['second', 1, 60],
+  ['minute', 60, 60],
+  ['hour', 3600, 24],
+  ['day', 24 * 3600, 30],
+  ['month', 30 * 24 * 3600, 12],
 ];
+const YEAR_SECONDS = 365 * 24 * 3600;
 
 const relativeFormat = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 
 /** "5 minutes ago", "in 2 hours", "now". `now` is injectable so tests do not depend on the clock. */
-export function formatRelativeTime(
-  date: Date | string | number | null | undefined,
-  now: Date | number = Date.now(),
-): string {
-  if (date === null || date === undefined) return '-';
-  const time = new Date(date).getTime();
-  if (Number.isNaN(time)) return '-';
-  const seconds = Math.round((time - new Date(now).getTime()) / 1000);
+export function formatRelativeTime(date: DateInput, now: Date | number = Date.now()): string {
+  const parsed = parseDate(date);
+  if (!parsed) return '-';
+  const seconds = Math.round((parsed.getTime() - new Date(now).getTime()) / 1000);
   if (Math.abs(seconds) < 10) return 'now';
-  for (const [unit, size] of RELATIVE_UNITS) {
-    if (Math.abs(seconds) >= size) return relativeFormat.format(Math.round(seconds / size), unit);
+  for (const [unit, size, limit] of RELATIVE_UNITS) {
+    // Rounded before the check, so 59.6 minutes are "1 hour ago" and never "60 minutes ago".
+    const count = Math.round(seconds / size);
+    if (Math.abs(count) < limit) return relativeFormat.format(count, unit);
   }
-  return relativeFormat.format(seconds, 'second');
+  return relativeFormat.format(Math.round(seconds / YEAR_SECONDS), 'year');
 }
 
 /** Two letters for an avatar: of the first two words of a name, or of its only word. */
@@ -101,18 +119,16 @@ const dayTimeFormat = new Intl.DateTimeFormat(undefined, {
   timeStyle: 'short',
 });
 
-/** "Nov 1, 2026" in the viewer's locale. */
-export function formatDate(date: Date): string {
-  return dayFormat.format(date);
+/** "Nov 1, 2026" in the viewer's locale. Missing or invalid input renders as "-". */
+export function formatDate(date: DateInput): string {
+  const parsed = parseDate(date);
+  return parsed ? dayFormat.format(parsed) : '-';
 }
 
 /** "Nov 1, 2026, 4:34 PM", for tooltips next to a `formatDate` cell. */
-export function formatDateTime(date: Date): string {
-  return dayTimeFormat.format(date);
-}
-
-function trimTrailingZeros(text: string): string {
-  return text.includes('.') ? text.replace(/\.?0+$/, '') : text;
+export function formatDateTime(date: DateInput): string {
+  const parsed = parseDate(date);
+  return parsed ? dayTimeFormat.format(parsed) : '-';
 }
 
 const compactFormat = new Intl.NumberFormat('en-US', {
@@ -152,14 +168,10 @@ export function formatDuration(ms: number | null | undefined): string {
 }
 
 /** "5 min", "2 h", "3 d": how old something is, without "ago". Under a minute is "<1 min". */
-export function formatAge(
-  date: Date | string | number | null | undefined,
-  now: Date | number = Date.now(),
-): string {
-  if (date === null || date === undefined) return '-';
-  const time = new Date(date).getTime();
-  if (Number.isNaN(time)) return '-';
-  const minutes = Math.floor(Math.max(0, new Date(now).getTime() - time) / 60_000);
+export function formatAge(date: DateInput, now: Date | number = Date.now()): string {
+  const parsed = parseDate(date);
+  if (!parsed) return '-';
+  const minutes = Math.floor(Math.max(0, new Date(now).getTime() - parsed.getTime()) / 60_000);
   if (minutes < 1) return '<1 min';
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);

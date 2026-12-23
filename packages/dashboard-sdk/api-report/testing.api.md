@@ -23,6 +23,21 @@ interface AddonContextValue {
 }
 
 // @public
+interface AddonCrumbProps {
+    readonly params: Readonly<Record<string, string | undefined>>;
+}
+
+// @public
+interface AddonDefinition {
+    // (undocumented)
+    contributions?: Contributions;
+    label?: string;
+    // (undocumented)
+    routes?: readonly AddonRoute[];
+    settings?: AddonSettings;
+}
+
+// @public
 type AddonPathArgs = readonly (string | number)[] | readonly [...segments: (string | number)[], options: AddonPathOptions];
 
 // @public
@@ -31,11 +46,35 @@ interface AddonPathOptions {
     search?: string | URLSearchParams | Readonly<Record<string, string | number | boolean | null | undefined>>;
 }
 
+// @public
+interface AddonRoute {
+    // (undocumented)
+    children?: readonly AddonRoute[];
+    // (undocumented)
+    Component?: ComponentType;
+    crumb?: string | ComponentType<AddonCrumbProps>;
+    // (undocumented)
+    index?: boolean;
+    path?: string;
+    roles?: readonly Role[];
+}
+
+// @public
+interface AddonSettings {
+    description?: string;
+    label?: string;
+    path: string;
+    roles?: readonly Role[];
+}
+
 // @public (undocumented)
 interface ApplicationContext {
     // (undocumented)
     applicationId: string;
 }
+
+// @public
+export function checkAddon(addon: AddonDefinition): void;
 
 // @public (undocumented)
 interface ClusterContext {
@@ -127,6 +166,9 @@ export function createCommandContext(options?: CommandContextOptions): TestComma
 export function createFakeBackend(routes?: FakeRoutes, options?: FakeBackendOptions): FakeBackend;
 
 // @public
+export function createMemoryPreferenceStore(initial?: Record<string, string>): PreferenceStore;
+
+// @public
 export function createMockApi(implementation?: MockApiImplementation): OakestraApi;
 
 // @public (undocumented)
@@ -165,6 +207,8 @@ type DetailAction<C extends object> = ContributionBase & {
     label: string;
     icon?: ComponentType<IconProps>;
     destructive?: boolean;
+    visible?: (context: Readonly<C>, user: CurrentUser | null) => boolean;
+    disabledReason?: (context: Readonly<C>) => string | undefined;
 } & ({
     path: string;
     run?: never;
@@ -178,6 +222,20 @@ type DetailActionContext<C extends object> = CommandContext & Readonly<C>;
 
 // @public
 type EmptyContext = Record<never, never>;
+
+// @public (undocumented)
+export interface EventStream {
+    close(): void;
+    fail(): void;
+    readonly response: Response;
+    send(data: unknown, options?: {
+        event?: string;
+        id?: string;
+    }): void;
+}
+
+// @public
+export function eventStream(): EventStream;
 
 // @public (undocumented)
 type ExtensionPointId = keyof ExtensionPoints;
@@ -253,6 +311,7 @@ interface HostContextValue {
     readonly addonBackendFetch: (request: Request) => Promise<Response>;
     // (undocumented)
     readonly api: OakestraApi;
+    readonly featurePath: (id: string) => string | undefined;
     readonly isFeatureEnabled: (id: string) => boolean;
     readonly links: HostLinks;
     // (undocumented)
@@ -300,6 +359,7 @@ interface NavItem extends ContributionBase {
     // (undocumented)
     label: string;
     path: string;
+    visible?: (user: CurrentUser | null) => boolean;
 }
 
 // @public
@@ -309,6 +369,7 @@ interface NavSubItem extends ContributionBase {
     label: string;
     // (undocumented)
     path: string;
+    visible?: (user: CurrentUser | null) => boolean;
 }
 
 // @public (undocumented)
@@ -358,11 +419,23 @@ interface OakestraApi extends OakestraEndpoints {
 }
 
 // @public
-interface PreferenceStore {
+export function preferenceKey(username: string | undefined, scope: string, name: string): string;
+
+// @public
+export interface PreferenceStore {
     // (undocumented)
     get: (key: string) => string | null;
     set: (key: string, value: string | null) => void;
     subscribe: (key: string, onChange: () => void) => () => void;
+}
+
+// @public
+interface RegisteredContributions<S extends SlotSource = SlotSource> {
+    // (undocumented)
+    contributions: Contributions;
+    sequence: number;
+    // (undocumented)
+    source: S;
 }
 
 // @public (undocumented)
@@ -373,7 +446,16 @@ interface RenderableContribution<C extends object> extends ContributionBase {
 }
 
 // @public
-export function renderInHost(ui: ReactElement, options?: RenderInHostOptions): RenderInHostResult;
+export function renderAddon(addon: AddonDefinition, options?: RenderAddonOptions): RenderInHostResult;
+
+// @public (undocumented)
+export interface RenderAddonOptions extends Omit<RenderInHostOptions, 'path'> {
+    contributions?: Contributions;
+    route?: string;
+}
+
+// @public
+export function renderInHost(ui: ReactElement, input?: RenderInHostOptions): RenderInHostResult;
 
 // @public (undocumented)
 export interface RenderInHostOptions extends TestHostOptions {
@@ -386,6 +468,7 @@ export interface RenderInHostOptions extends TestHostOptions {
 // @public (undocumented)
 export type RenderInHostResult = RenderResult & Pick<TestHost, 'user' | 'api' | 'notify' | 'host' | 'addon'> & {
     queryClient: QueryClient;
+    crashes: readonly TestCrash[];
 };
 
 // @public (undocumented)
@@ -425,6 +508,13 @@ export interface TestCommandContext extends CommandContext {
     readonly notify: NotifyRecorder;
 }
 
+// @public
+export interface TestCrash {
+    // (undocumented)
+    readonly error: Error;
+    readonly label: string;
+}
+
 // @public (undocumented)
 export interface TestHost {
     // (undocumented)
@@ -432,24 +522,24 @@ export interface TestHost {
     // (undocumented)
     readonly api: OakestraApi;
     // (undocumented)
-    readonly contributions: Contributions;
-    // (undocumented)
-    readonly contributionSource: Pick<SlotSource, 'remote' | 'displayName' | 'version'>;
+    readonly crashes: TestCrash[];
     // (undocumented)
     readonly host: HostContextValue;
     // (undocumented)
     readonly notify: NotifyRecorder;
     // (undocumented)
+    readonly onCrash: 'throw' | 'isolate';
+    // (undocumented)
     readonly path: string;
     // (undocumented)
     readonly route: string;
+    readonly sources: Readonly<Record<string, RegisteredContributions<TestSource>>>;
     // (undocumented)
     readonly user: CurrentUser | null;
 }
 
 // @public (undocumented)
 export interface TestHostOptions {
-    // (undocumented)
     addon?: Partial<AddonContextValue>;
     api?: MockApiImplementation;
     backend?: FakeBackend | ((request: Request) => Promise<Response>);
@@ -457,6 +547,7 @@ export interface TestHostOptions {
     contributionSource?: Pick<SlotSource, 'remote' | 'displayName' | 'version'>;
     features?: readonly string[];
     links?: HostLinks;
+    onCrash?: 'throw' | 'isolate';
     path?: string;
     preferences?: PreferenceStore;
     route?: string;
@@ -476,6 +567,11 @@ export interface TestHostProviderProps {
     // (undocumented)
     testHost: TestHost;
 }
+
+// @public
+export type TestSource = SlotSource & {
+    readonly addon: AddonContextValue;
+};
 
 // @public (undocumented)
 interface Widget<C extends object = EmptyContext> extends RenderableContribution<C> {

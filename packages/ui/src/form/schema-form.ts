@@ -11,6 +11,8 @@ import {
   type UseFormReturn,
 } from 'react-hook-form';
 
+import { revealSections } from '../components/form-section-reveal';
+
 interface SchemaFormOptions<TInput extends FieldValues, TOutput, TResult = unknown> {
   /**
    * Any Standard Schema (zod 4, valibot, arktype). It validates on submit; after the first
@@ -63,15 +65,28 @@ function readFieldErrors(error: unknown): Record<string, string> {
   return result;
 }
 
-/** Number of invalid leaf fields; RHF nests errors by path, with `message` on the leaves. */
-function countErrors(errors: unknown): number {
-  if (!errors || typeof errors !== 'object') return 0;
+interface FieldProblem {
+  /** Below the errors it was collected from; empty for an error of that value itself. */
+  path: string;
+  message?: string;
+}
+
+/** The leaves of RHF's error tree, which nests by path with `type` and `message` on the leaves. */
+function collectErrors(errors: unknown, path = ''): FieldProblem[] {
+  if (!errors || typeof errors !== 'object') return [];
   const record = errors as Record<string, unknown>;
-  if ('type' in record && ('message' in record || 'ref' in record)) return 1;
-  return Object.entries(record).reduce(
-    (sum, [key, value]) => (key === 'ref' || key === 'root' ? sum : sum + countErrors(value)),
-    0,
+  // The value may have a member called `type`; that one holds an object.
+  if (typeof record.type === 'string' && ('message' in record || 'ref' in record)) {
+    return [{ path, message: typeof record.message === 'string' ? record.message : undefined }];
+  }
+  return Object.entries(record).flatMap(([key, value]) =>
+    key === 'ref' || key === 'root' ? [] : collectErrors(value, path ? `${path}.${key}` : key),
   );
+}
+
+/** Number of invalid leaf fields. */
+function countErrors(errors: unknown): number {
+  return collectErrors(errors).length;
 }
 
 /** Number of changed leaf fields in RHF's `dirtyFields` tree. */
@@ -84,12 +99,29 @@ function countDirty(dirty: unknown): number {
   );
 }
 
-/** Scrolls to and focuses the first invalid control, in document order. */
+// A control without `aria-invalid` of its own (an empty list, a stored secret) is found through its
+// row. Sections are skipped, because they are marked for the errors of their fields.
+const INVALID = '[aria-invalid="true"], [data-invalid="true"]:not([data-slot="form-section"])';
+const FOCUSABLE =
+  'input:enabled, textarea:enabled, select:enabled, button:enabled, a[href], [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Opens the closed sections that hold an invalid field, then scrolls to and focuses the first
+ * invalid control, in document order. Call it from an event or a frame callback, not an effect.
+ */
 function focusFirstInvalid(root: ParentNode | null): boolean {
-  const target = root?.querySelector<HTMLElement>('[aria-invalid="true"]');
-  if (!target) return false;
-  target.scrollIntoView?.({ block: 'center' });
-  target.focus({ preventScroll: true });
+  const invalid = [...(root?.querySelectorAll<HTMLElement>(INVALID) ?? [])];
+  const [first] = invalid;
+  if (!first) return false;
+  revealSections(invalid);
+  const scope = first.matches('[aria-invalid="true"]')
+    ? first
+    : (first.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+      first.querySelector<HTMLElement>('[data-slot="setting-row-control"]') ??
+      first);
+  const control = scope.matches(FOCUSABLE) ? scope : scope.querySelector<HTMLElement>(FOCUSABLE);
+  (control ?? scope).scrollIntoView?.({ block: 'center' });
+  control?.focus({ preventScroll: true });
   return true;
 }
 
@@ -120,6 +152,8 @@ function useSchemaForm<TInput extends FieldValues, TOutput = TInput, TResult = u
 
   const submit = form.handleSubmit(async (output) => {
     setServerError(undefined);
+    const sent = values === undefined ? undefined : structuredClone(form.getValues());
+    const baseline = form.control._defaultValues;
     let result: TResult;
     try {
       result = await onSubmit(output);
@@ -139,9 +173,12 @@ function useSchemaForm<TInput extends FieldValues, TOutput = TInput, TResult = u
       return;
     }
     // What was just saved is the new "unchanged": the bar goes back to "No unsaved changes" and
-    // the leave guard lets go before `onSaved` navigates away. A create form has no saved values
-    // to follow, and what was typed (a password, say) must not become the next one's baseline.
-    form.reset(values === undefined ? undefined : form.getValues(), HARD_RESET);
+    // the leave guard lets go before `onSaved` navigates away. If a refetch arrived before `onSubmit`
+    // settled, RHF already has those values as the baseline. They win over what was sent, because
+    // the backend may have normalised it. A create form has no saved values to follow, and what was
+    // typed (a password, say) must not become the next one's baseline.
+    const refetched = form.control._defaultValues !== baseline;
+    form.reset(refetched ? undefined : sent, HARD_RESET);
     onSaved?.(output, result);
   });
 
@@ -156,5 +193,12 @@ function useSchemaForm<TInput extends FieldValues, TOutput = TInput, TResult = u
   };
 }
 
-export { countDirty, countErrors, focusFirstInvalid, readFieldErrors, useSchemaForm };
-export type { SchemaForm, SchemaFormOptions };
+export {
+  collectErrors,
+  countDirty,
+  countErrors,
+  focusFirstInvalid,
+  readFieldErrors,
+  useSchemaForm,
+};
+export type { FieldProblem, SchemaForm, SchemaFormOptions };

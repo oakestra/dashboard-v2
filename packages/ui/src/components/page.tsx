@@ -25,12 +25,12 @@ interface PageProps extends Omit<React.ComponentProps<'div'>, 'title'> {
   description?: React.ReactNode;
   /** Status badges, ids and counts, on one line below the title. */
   meta?: React.ReactNode;
-  /** Header buttons and menus. Hidden while `pending`. */
+  /** Header buttons and menus. Hidden while `loading`. */
   actions?: React.ReactNode;
   /** Route tabs (`TabNav`) that belong to the header. */
   tabs?: React.ReactNode;
   /** The title's data is still loading: shows a placeholder where the title will be. */
-  pending?: boolean;
+  loading?: boolean;
   width?: PageWidth;
   /**
    * For chat and canvas pages: the page takes the height left in the viewport and its last child
@@ -51,16 +51,18 @@ function Page({
   meta,
   actions,
   tabs,
-  pending = false,
+  loading = false,
   width = 'full',
   fill = false,
   className,
   children,
   ...props
 }: PageProps) {
-  useDocumentTitle(documentTitle ?? (typeof title === 'string' ? title : fallbackTitle));
+  const waiting = loading && title === undefined;
+  useDocumentTitle(documentTitle ?? (typeof title === 'string' ? title : fallbackTitle), {
+    loading: waiting && documentTitle === undefined,
+  });
 
-  const waiting = pending && title === undefined;
   const heading = waiting ? (
     <>
       <span className="sr-only">{fallbackTitle ?? 'Loading'}</span>
@@ -96,7 +98,7 @@ function Page({
           title={heading}
           description={description}
           meta={waiting ? undefined : meta}
-          actions={pending ? undefined : actions}
+          actions={loading ? undefined : actions}
           tabs={tabs}
         />
         <HeadingLevelProvider level={1}>{children}</HeadingLevelProvider>

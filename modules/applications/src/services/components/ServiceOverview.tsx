@@ -1,4 +1,4 @@
-import type { Service } from '@oakestra/api';
+import type { Cluster, Instance, Service } from '@oakestra/api';
 import { useAddonPath } from '@oakestra/dashboard-sdk';
 import {
   Badge,
@@ -15,14 +15,22 @@ import {
   formatPercent,
   Subsection,
 } from '@oakestra/ui';
+import type { ReactNode } from 'react';
 import { ActivityIcon, ChevronRightIcon, CpuIcon, MemoryStickIcon, ServerIcon } from 'lucide-react';
 
-import { placementFailureStatus } from '../placement';
 import { environmentKeys } from '../sla';
-import { describeStatus, hasMetrics, instanceHost, isAbnormalTone } from '../status';
+import {
+  instanceHost,
+  instanceState,
+  isMeasured,
+  placedInstances,
+  placementFailureStatus,
+  summarizeInstances,
+} from '../status';
 import { DefinitionList } from './DefinitionList';
+import { FailureNotice } from './FailureNotice';
 import { PlacementPanel } from './PlacementPanel';
-import { StatusBadge } from './StatusBadge';
+import { InstanceStatusBadge } from './StatusBadge';
 
 const mono = (value: string | undefined) =>
   value ? <span className="font-mono text-xs">{value}</span> : undefined;
@@ -32,37 +40,47 @@ const mb = (value: number | undefined) => (value ? formatMegabytes(value, 0) : u
 interface OverviewProps {
   service: Service;
   appId: string;
-  /** Cluster names by id. */
-  clusterNames: Readonly<Record<string, string>>;
+  clusters: ReadonlyMap<string, Cluster>;
+  /** Shown first, while the scheduler has not answered yet. */
+  waiting: ReactNode;
   onShowInstances: () => void;
+  onUndeploy: (instance: Instance) => void;
   onRetryPlacement: () => void;
   retryingPlacement: boolean;
 }
 
 /** What matters first: are instances running, how loaded, where. The spec comes below. */
-function InstanceStats({ service, clusterNames }: Pick<OverviewProps, 'service' | 'clusterNames'>) {
+function InstanceStats({ service, clusters }: Pick<OverviewProps, 'service' | 'clusters'>) {
   const instances = service.instance_list;
-  const running = instances.filter((i) => describeStatus(i.status).tone === 'success').length;
-  const measured = instances.filter(hasMetrics);
+  const { running, completed, pending, failed, stale } = summarizeInstances(instances, clusters);
+  // Finished one-shot instances are not supposed to run any more.
+  const expected = instances.length - completed;
+  const measured = instances.filter((i) => isMeasured(i, instanceState(i, clusters)));
   const cpu = measured.length
     ? measured.reduce((sum, i) => sum + (i.cpu_percent ?? 0), 0) / measured.length
     : undefined;
   const memory = measured.length
     ? measured.reduce((sum, i) => sum + (i.memory_percent ?? 0), 0)
     : undefined;
-  const clusters = new Set(
-    instances.flatMap((i) => (i.cluster_id ? [clusterNames[i.cluster_id] ?? i.cluster_id] : [])),
+  const names = new Set(
+    placedInstances(service).map(({ cluster_id: id }) => clusters.get(id!)?.cluster_name ?? id!),
   );
-  const failing = instances.some((i) => isAbnormalTone(describeStatus(i.status).tone));
+  const hint = [
+    expected > 0 ? 'running' : undefined,
+    pending > 0 ? `${pending} pending` : undefined,
+    failed > 0 ? `${failed} failed` : undefined,
+    completed > 0 ? `${completed} completed` : undefined,
+    stale > 0 ? `${stale} last known` : undefined,
+  ].filter((part) => part !== undefined);
 
   return (
     <StatGroup>
       <StatCard
         label="Instances"
-        value={instances.length === 0 ? '0' : `${running}/${instances.length}`}
-        hint={instances.length === 0 ? 'None deployed' : 'running'}
+        value={expected === 0 ? instances.length : `${running}/${expected}`}
+        hint={instances.length === 0 ? 'None deployed' : hint.join(', ')}
         icon={<ActivityIcon />}
-        tone={failing ? 'warning' : running > 0 ? 'success' : 'default'}
+        tone={failed > 0 ? 'warning' : running > 0 ? 'success' : undefined}
       />
       <StatCard
         label="CPU"
@@ -78,15 +96,15 @@ function InstanceStats({ service, clusterNames }: Pick<OverviewProps, 'service' 
       />
       <StatCard
         label="Clusters"
-        value={clusters.size || '-'}
-        hint={clusters.size ? [...clusters].join(', ') : undefined}
+        value={names.size || '-'}
+        hint={names.size ? [...names].join(', ') : undefined}
         icon={<ServerIcon />}
       />
     </StatGroup>
   );
 }
 
-function InstancePreview({ service, appId, clusterNames, onShowInstances }: OverviewProps) {
+function InstancePreview({ service, appId, clusters, onShowInstances }: OverviewProps) {
   const addonPath = useAddonPath();
   const rows = service.instance_list.slice(0, 5);
   return (
@@ -125,13 +143,13 @@ function InstancePreview({ service, appId, clusterNames, onShowInstances }: Over
                 <MetaList size="xs" className="flex-nowrap">
                   <span className="truncate">
                     {instance.cluster_id
-                      ? (clusterNames[instance.cluster_id] ?? instance.cluster_id)
+                      ? (clusters.get(instance.cluster_id)?.cluster_name ?? instance.cluster_id)
                       : '-'}
                   </span>
                   <span className="font-mono">{instanceHost(instance) ?? '-'}</span>
                 </MetaList>
               }
-              trailing={<StatusBadge status={instance.status} detail={instance.status_detail} />}
+              trailing={<InstanceStatusBadge instance={instance} clusters={clusters} />}
             />
           ))}
         </LinkList>
@@ -180,7 +198,15 @@ export function ServiceOverview(props: OverviewProps) {
 
   return (
     <Stack>
-      <InstanceStats service={service} clusterNames={props.clusterNames} />
+      {props.waiting}
+      <FailureNotice
+        service={service}
+        appId={props.appId}
+        clusters={props.clusters}
+        onShowInstances={props.onShowInstances}
+        onUndeploy={props.onUndeploy}
+      />
+      <InstanceStats service={service} clusters={props.clusters} />
       {placementFailureStatus(service) ? (
         // Keyed because the what-if limits start from this service's request.
         <PlacementPanel
@@ -199,6 +225,7 @@ export function ServiceOverview(props: OverviewProps) {
               items={[
                 { label: 'vCPUs', value: service.vcpus || undefined },
                 { label: 'vGPUs', value: service.vgpus || undefined },
+                { label: 'VRAM per GPU', value: mb(service.vram) },
                 { label: 'vTPUs', value: service.vtpus || undefined },
                 { label: 'Memory', value: mb(service.memory) },
                 { label: 'Storage', value: mb(service.storage) },

@@ -35,9 +35,10 @@ export function Providers({ config, services, children }: ProvidersProps) {
         api: services.api,
         addonBackendFetch: services.addonBackendFetch,
         isFeatureEnabled: (id) => isModuleEnabled(services.preset, id),
+        featurePath: (id) => services.featurePaths.get(id),
         links,
       }),
-    [user, services.api, services.addonBackendFetch, services.preset, links],
+    [user, services.api, services.addonBackendFetch, services.preset, services.featurePaths, links],
   );
   const contributionHost = useMemo(
     () => createContributionHost(services.contributions, services.addons),

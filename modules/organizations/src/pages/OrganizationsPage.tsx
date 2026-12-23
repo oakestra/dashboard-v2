@@ -1,7 +1,9 @@
-import { ROOT_ORGANIZATION_NAME, type Organization } from '@oakestra/api';
+import { ROOT_ORGANIZATION_NAME, adminCount, type Organization } from '@oakestra/api';
 import {
   organizationsQuery,
   useAddonPath,
+  useCurrentUser,
+  useListParams,
   useOakestraApi,
   useSearchParam,
 } from '@oakestra/dashboard-sdk';
@@ -12,7 +14,6 @@ import {
   CardAction,
   CardHeader,
   ConfirmDialog,
-  DropdownMenuItem,
   EmptyState,
   MetaList,
   Page,
@@ -20,6 +21,7 @@ import {
   plural,
   stretchedLinkClassName,
   RowMenu,
+  RowMenuItem,
 } from '@oakestra/ui';
 import { DataList, type DataListSortOption } from '@oakestra/ui/data-table';
 import { useQuery } from '@tanstack/react-query';
@@ -29,16 +31,16 @@ import { Link } from 'react-router';
 
 import { useCreateOrganization, useDeleteOrganization } from '../api/mutations';
 import { OrganizationNameDialog } from '../components/OrganizationNameDialog';
-import { adminCount } from '../members';
+import { deletionBlock } from '../members';
 
 const searchValue = (organization: Organization) => organization.name;
 
 const SORT_OPTIONS: readonly DataListSortOption<Organization>[] = [
-  { id: 'name', label: 'Name', value: (organization) => organization.name },
+  { value: 'name', label: 'Name', sortValue: (organization) => organization.name },
   {
-    id: 'members',
+    value: 'members',
     label: 'Most members',
-    value: (organization) => organization.member.length,
+    sortValue: (organization) => organization.member.length,
     desc: true,
   },
 ];
@@ -77,8 +79,11 @@ export function OrganizationsPage() {
   const api = useOakestraApi();
   const addonPath = useAddonPath();
   const organizations = useQuery(organizationsQuery(api));
-  const [search, setSearch] = useSearchParam('q');
-  const [createOpen, setCreateOpen] = useState(false);
+  const sessionOrganization = useCurrentUser()?.organization;
+  const params = useListParams({ defaultPageSize: 12 });
+  // In the URL so the command palette can link to it.
+  const [newParam, setNewParam] = useSearchParam('new');
+  const setCreateOpen = (open: boolean) => setNewParam(open ? '1' : '');
   const [deleting, setDeleting] = useState<Organization | null>(null);
   const create = useCreateOrganization();
   const remove = useDeleteOrganization();
@@ -108,8 +113,7 @@ export function OrganizationsPage() {
             searchValue={searchValue}
             sortOptions={SORT_OPTIONS}
             searchPlaceholder="Search organizations"
-            globalFilter={search}
-            onGlobalFilterChange={setSearch}
+            {...params.dataList}
             renderItem={(organization) => (
               <OrganizationCard
                 organization={organization}
@@ -118,13 +122,17 @@ export function OrganizationsPage() {
                   // The root organization cannot be deleted (the detail page explains why).
                   organization.name === ROOT_ORGANIZATION_NAME ? null : (
                     <RowMenu label={`Actions for ${organization.name}`}>
-                      <DropdownMenuItem
+                      <RowMenuItem
                         variant="destructive"
+                        disabled={deletionBlock(organization, sessionOrganization) !== null}
+                        disabledReason={
+                          deletionBlock(organization, sessionOrganization) ?? undefined
+                        }
                         onSelect={() => setDeleting(organization)}
                       >
                         <Trash2Icon aria-hidden />
                         Delete organization
-                      </DropdownMenuItem>
+                      </RowMenuItem>
                     </RowMenu>
                   )
                 }
@@ -147,8 +155,10 @@ export function OrganizationsPage() {
         )}
       </QueryState>
 
-      {createOpen ? (
+      {/* A link can open this before the list is there, and the taken names come from the list. */}
+      {newParam !== '' && !organizations.isPending ? (
         <OrganizationNameDialog
+          others={organizations.data ?? []}
           title="Create organization"
           description="Members can be added once it exists."
           submitLabel="Create organization"

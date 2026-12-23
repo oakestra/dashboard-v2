@@ -1,6 +1,7 @@
 import { http, HttpResponse } from '@oakestra/mocks';
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { uiAddonsQueryKey } from '../../../core/addons/ui-addons';
 import { mockAddons, mockServer, TEST_MARKETPLACE_URL } from '../../../test/msw';
@@ -12,6 +13,8 @@ vi.mock('../api/polling', () => ({
   INSTALLED_POLL_MS: 40,
   INSTALLED_IDLE_POLL_MS: 60_000,
   STUCK_AFTER_MS: 60_000,
+  CRASH_WATCH_MS: 60_000,
+  OPERATION_MAX_AGE_MS: 60_000,
   REVIEW_POLL_MS: 40,
   REVIEW_IDLE_POLL_MS: 60_000,
   REVIEW_SLOW_AFTER_MS: 60_000,
@@ -24,6 +27,8 @@ function renderMarketplace(options: Partial<Parameters<typeof renderApp>[0]> = {
     ...options,
   });
 }
+
+afterEach(() => window.sessionStorage.clear());
 
 const card = (name: string) => screen.findByTestId(`marketplace-card-${name}`);
 
@@ -48,6 +53,22 @@ describe('<MarketplacePage>', () => {
     // Only approved definitions are listed.
     expect(screen.queryByTestId('marketplace-card-community-tool')).not.toBeInTheDocument();
     expect(screen.getByTestId('breadcrumbs')).toHaveTextContent('HomeAddonsMarketplace');
+  });
+
+  it('keeps the list when a refetch fails', async () => {
+    const { services } = renderMarketplace();
+    await card('flops');
+    mockServer.use(http.get(TEST_MARKETPLACE_URL, () => new HttpResponse(null, { status: 502 })));
+
+    await act(() =>
+      services.queryClient.refetchQueries({ queryKey: addonManagerKeys.marketplace() }),
+    );
+
+    expect(services.queryClient.getQueryState(addonManagerKeys.marketplace())?.status).toBe(
+      'error',
+    );
+    expect(screen.getByTestId('marketplace-card-flops')).toBeVisible();
+    expect(screen.queryByTestId('marketplace-error')).not.toBeInTheDocument();
   });
 
   it('filters by name, description and image', async () => {
@@ -80,6 +101,43 @@ describe('<MarketplacePage>', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: uiAddonsQueryKey });
   });
 
+  const flopsId = () => mockAddons.state.installed.find((a) => a.name === 'flops')!._id;
+
+  it('announces the outcome of an install after the user left the addon manager', async () => {
+    mockAddons.setDelays({ installDelayMs: 60_000 });
+    const { user, router, services } = renderMarketplace();
+    await user.click(await screen.findByRole('button', { name: 'Install flops' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/addon-manager/installed'));
+
+    await act(() => router.navigate('/'));
+    const invalidate = vi.spyOn(services.queryClient, 'invalidateQueries');
+    mockAddons.forceStatus(flopsId(), 'active');
+
+    await waitFor(() => expect(screen.getByText('flops is active')).toBeVisible());
+    expect(router.state.location.pathname).toBe('/');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: uiAddonsQueryKey });
+  });
+
+  it('announces it after a reload too', async () => {
+    mockAddons.setDelays({ installDelayMs: 60_000 });
+    const { user, router, unmount } = renderMarketplace();
+    await user.click(await screen.findByRole('button', { name: 'Install flops' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/addon-manager/installed'));
+    unmount();
+    mockAddons.forceStatus(flopsId(), 'failed');
+
+    renderMarketplace({ route: '/' });
+    await waitFor(() => expect(screen.getByText('flops failed')).toBeVisible());
+  });
+
+  it('does not poll the installed addons elsewhere while nothing is open', async () => {
+    const list = vi.spyOn(mockAddons.manager, 'list');
+    renderMarketplace({ route: '/' });
+    await screen.findByTestId('user-menu');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(list).not.toHaveBeenCalled();
+  });
+
   it('cannot install an addon twice', async () => {
     const { user } = renderMarketplace();
     await screen.findByRole('link', { name: 'Manage example' });
@@ -103,7 +161,7 @@ describe('<MarketplacePage>', () => {
 
     await user.click(button);
 
-    expect(await screen.findByText('Could not install the addon')).toBeVisible();
+    await waitFor(() => expect(screen.getByText('Could not install the addon')).toBeVisible());
     expect(mockAddons.state.installed.filter((a) => a.name === 'flops')).toHaveLength(1);
   });
 
@@ -130,7 +188,7 @@ describe('<MarketplacePage>', () => {
     await user.click(input);
     await user.paste('{ nope');
     await user.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
-    expect(await within(dialog).findByTestId('register-errors')).toHaveTextContent(
+    expect(await within(dialog).findByText(/This is not valid JSON|is required/)).toHaveTextContent(
       'This is not valid JSON',
     );
 
@@ -144,7 +202,7 @@ describe('<MarketplacePage>', () => {
       }),
     );
     await user.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
-    const errors = await within(dialog).findByTestId('register-errors');
+    const errors = await within(dialog).findByText(/This is not valid JSON|is required/);
     expect(errors).toHaveTextContent('name: Name is required');
     expect(errors).toHaveTextContent('services[0].image: Image is required');
     expect(errors).toHaveTextContent('ui.sdk: Not a valid semver range');
@@ -164,7 +222,7 @@ describe('<MarketplacePage>', () => {
     await user.paste('{\n  "env": "sk-live-SECRET-1234",\n  oops');
     await user.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
 
-    const errors = await within(dialog).findByTestId('register-errors');
+    const errors = await within(dialog).findByText(/This is not valid JSON|is required/);
     expect(errors).toHaveTextContent(/^This is not valid JSON( \(line 3, column \d+\))?\.$/);
     expect(errors).not.toHaveTextContent('SECRET');
     expect(errors).not.toHaveTextContent('oops');
@@ -265,7 +323,7 @@ describe('<MarketplacePage>', () => {
       ),
     );
     await user.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
-    expect(await within(dialog).findByTestId('register-errors')).toHaveTextContent(
+    expect(await within(dialog).findByText(/This is not valid JSON|is required/)).toHaveTextContent(
       'At least one service is required',
     );
   });
@@ -283,10 +341,37 @@ describe('<MarketplacePage>', () => {
     await user.paste(JSON.stringify({ name: 'x', services: [{ service_name: 'a', image: 'b' }] }));
     await user.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
 
-    expect(await within(dialog).findByTestId('register-error')).toHaveTextContent(
-      'Name already taken',
-    );
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('The marketplace refused the definition');
+    expect(alert).toHaveTextContent('Name already taken');
     expect(dialog).toBeVisible();
+  });
+
+  it('keeps a pasted definition when the dialog is dismissed by accident', async () => {
+    let refuse = () => {};
+    mockServer.use(
+      http.post(`${TEST_MARKETPLACE_URL}/`, async () => {
+        await new Promise<void>((resolve) => (refuse = resolve));
+        return HttpResponse.json({ message: 'Name already taken' }, { status: 400 });
+      }),
+    );
+    const { user } = renderMarketplace();
+    await user.click(await screen.findByRole('button', { name: 'Register addon' }));
+    const dialog = await screen.findByRole('dialog');
+    const input = within(dialog).getByLabelText('Definition (JSON)');
+    expect(input).toHaveFocus();
+    const text = JSON.stringify({ name: 'x', services: [{ service_name: 'a', image: 'b' }] });
+    await user.paste(text);
+
+    await user.keyboard('{Escape}');
+    expect(input).toHaveValue(text);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
+    await within(dialog).findByRole('button', { name: 'Submitting...' });
+    await user.keyboard('{Escape}');
+    refuse();
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Name already taken');
+    expect(input).toHaveValue(text);
   });
 
   it('explains the real marketplace 422 for an unknown field', async () => {
@@ -317,7 +402,7 @@ describe('<MarketplacePage>', () => {
     );
     await user.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
 
-    const alert = await within(dialog).findByTestId('register-error');
+    const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('ui: Unknown field. services[0].restart: Unknown field.');
   });
 

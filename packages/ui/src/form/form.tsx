@@ -22,6 +22,7 @@ import { createContext, useContext, useEffect, useId, useMemo, useRef } from 're
 import type * as React from 'react';
 import { FormProvider, useFormState, type FieldValues } from 'react-hook-form';
 
+import { useLastWhileOpen } from '../lib/use-last-while-open';
 import { countDirty, countErrors, focusFirstInvalid, type SchemaForm } from './schema-form';
 
 /** How a bound field lays itself out when it is not told. */
@@ -58,14 +59,16 @@ interface FormProps extends Omit<React.ComponentProps<'form'>, 'onSubmit'> {
 }
 
 /**
- * The form element for a `useSchemaForm` form. After a failed submit it moves focus to the first
- * invalid control, once sections that were closed have opened around it.
+ * The form element for a `useSchemaForm` form. After a failed submit it opens the sections with an
+ * invalid field and moves focus to the first one. It is inert while a save runs, because an edit
+ * made then would look saved without having been sent.
  */
 function Form({
   form,
   guard = true,
   layout = 'stack',
   readOnly = false,
+  inert = false,
   children,
   ...props
 }: FormProps) {
@@ -79,10 +82,21 @@ function Form({
     if (submitCount === handled.current) return;
     handled.current = submitCount;
     if (errorCount === 0) return;
-    // One frame later: collapsible sections open in this render, their fields show in the next.
+    // One frame later, because opening the closed sections cannot happen inside an effect.
     const frame = requestAnimationFrame(() => focusFirstInvalid(root.current));
     return () => cancelAnimationFrame(frame);
   }, [submitCount, errorCount]);
+
+  // An inert form loses the focus. Give it back, unless a failure has already moved it.
+  const focusedAtSubmit = useRef<Element | null>(null);
+  useEffect(() => {
+    if (isSubmitting) return;
+    const element = focusedAtSubmit.current;
+    focusedAtSubmit.current = null;
+    if (element instanceof HTMLElement && document.activeElement === document.body) {
+      element.focus({ preventScroll: true });
+    }
+  }, [isSubmitting]);
 
   const ui = useMemo<FormUi>(
     () => ({ form: form as SchemaForm, formId, layout, readOnly, root }),
@@ -92,10 +106,16 @@ function Form({
   return (
     <FormProvider {...(form as SchemaForm)}>
       <FormUiContext.Provider value={ui}>
+        {/* Outside the form: `inert` also hides the save bar and the pending button from screen
+            readers. Before it, so the form stays the last child, which `Page fill` stretches. */}
+        <span role="status" className="sr-only">
+          {isSubmitting ? 'Saving...' : null}
+        </span>
         <form
           ref={root}
           noValidate
           data-slot="form"
+          inert={inert || isSubmitting}
           onSubmit={(event) => {
             // A dialog's form sits inside the page's React tree; its submit must not reach a
             // form around the dialog trigger.
@@ -104,6 +124,7 @@ function Form({
               event.preventDefault();
               return;
             }
+            focusedAtSubmit.current = document.activeElement;
             void form.submit(event);
           }}
           {...props}
@@ -227,23 +248,25 @@ interface FormDialogProps<TInput extends FieldValues = FieldValues, TOutput = TI
  * A dialog that is a form: title on top, the fields scroll, the buttons stay at the bottom. While
  * there are unsaved edits or a save is running, Escape and clicks outside do not close it, so
  * nothing typed is lost by accident; Cancel always works. Closing puts the form back to its
- * starting values.
+ * starting values, and its text does not change while it fades out.
  */
 function FormDialog<TInput extends FieldValues = FieldValues, TOutput = TInput>({
   open,
   onOpenChange,
   form,
-  title,
-  description,
-  size = 'md',
-  errorTitle = 'Could not save',
-  submitLabel = 'Save changes',
-  pendingLabel = 'Saving...',
-  cancelLabel = 'Cancel',
-  children,
+  ...content
 }: FormDialogProps<TInput, TOutput>) {
+  const {
+    title,
+    description,
+    size = 'md',
+    errorTitle = 'Could not save',
+    submitLabel = 'Save changes',
+    pendingLabel = 'Saving...',
+    cancelLabel = 'Cancel',
+    children,
+  } = useLastWhileOpen(open, content);
   const { isDirty, isSubmitting } = useFormState({ control: form.control });
-  const locked = isDirty || isSubmitting;
 
   const close = () => {
     if (isSubmitting) return;
@@ -259,17 +282,9 @@ function FormDialog<TInput extends FieldValues = FieldValues, TOutput = TInput>(
         else close();
       }}
     >
-      <DialogContent
-        size={size}
-        onEscapeKeyDown={(event) => {
-          if (locked) event.preventDefault();
-        }}
-        onInteractOutside={(event) => {
-          if (locked) event.preventDefault();
-        }}
-      >
+      <DialogContent size={size} dismissible={!isDirty && !isSubmitting}>
         {/* `contents`: header, body and footer lay out as children of the dialog itself. */}
-        <Form form={form} guard={false} className="contents">
+        <Form form={form} guard={false} inert={!open} className="contents">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}

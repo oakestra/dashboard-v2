@@ -18,7 +18,6 @@ const ClustersTile = lazy(() =>
 );
 
 export default defineAddon({
-  id: 'infrastructure',
   // Also the first breadcrumb, so the list route needs no crumb of its own.
   label: 'Infrastructure',
   routes: [

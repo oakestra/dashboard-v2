@@ -1,4 +1,7 @@
+import type { z } from 'zod';
+
 import { ApiError } from '../errors.ts';
+import type { JsonClient } from '../json-client.ts';
 import {
   installedAddonSchema,
   marketplaceAddonSchema,
@@ -9,8 +12,7 @@ import {
   type RegisterAddonInput,
 } from '../models/addon.ts';
 import { lenientArray } from '../models/common.ts';
-import type { AddonsClient } from './addons-client.ts';
-import { parse, type Call, type RequestOptions } from './request.ts';
+import type { RequestOptions } from './request.ts';
 
 const installedList = lenientArray(installedAddonSchema, 'installed addons');
 const marketplaceList = lenientArray(marketplaceAddonSchema, 'marketplace addons');
@@ -45,87 +47,63 @@ export interface MarketplaceEndpoints {
 const segment = (id: string) => encodeURIComponent(id);
 
 /** Endpoints of the addons-manager (`/api/v1/addons`, proxied as `addonsManagerUrl`). */
-export function createAddonsManagerApi(client: AddonsClient): AddonsManagerEndpoints {
+export function createAddonsManagerApi(client: JsonClient): AddonsManagerEndpoints {
+  const schema = installedAddonSchema;
   return {
-    async list({ status, signal } = {}) {
-      const call = { method: 'GET', path: '/' };
-      const { body } = await client.request({
-        method: 'GET',
-        path: '/',
-        query: { status },
-        signal,
-      });
-      return parse(installedList, body, call);
+    list({ status, signal } = {}) {
+      return client.get('/', { schema: installedList, query: { status }, signal });
     },
-    async get(id, { signal } = {}) {
-      const call = { method: 'GET', path: `/${segment(id)}` };
-      const { body } = await client.request({ method: 'GET', path: call.path, signal });
-      return parse(installedAddonSchema, body, call);
+    get(id, { signal } = {}) {
+      return client.get(`/${segment(id)}`, { schema, signal });
     },
-    async install(marketplaceId, { signal } = {}) {
-      const call = { method: 'POST', path: '/' };
-      const { body } = await client.request({
-        method: 'POST',
-        path: '/',
-        body: { marketplace_id: marketplaceId },
-        signal,
-      });
-      return parse(installedAddonSchema, body, call);
+    install(marketplaceId, { signal } = {}) {
+      return client.post('/', { schema, body: { marketplace_id: marketplaceId }, signal });
     },
-    async setStatus(id, status, { signal } = {}) {
-      const call = { method: 'PATCH', path: `/${segment(id)}` };
-      const { body } = await client.request({
-        method: 'PATCH',
-        path: call.path,
-        body: { status },
-        signal,
-      });
-      return parse(installedAddonSchema, body, call);
+    setStatus(id, status, { signal } = {}) {
+      return client.patch(`/${segment(id)}`, { schema, body: { status }, signal });
     },
     async remove(id, { signal } = {}) {
-      const call = { method: 'DELETE', path: `/${segment(id)}` };
-      const { status, body } = await client.request({ method: 'DELETE', path: call.path, signal });
-      if (status === 204) return { kind: 'removed' };
-      return { kind: 'disabling', addon: parse(installedAddonSchema, body, call) };
+      const { status, body } = await client.send('DELETE', `/${segment(id)}`, { schema, signal });
+      return status === 204 ? { kind: 'removed' } : { kind: 'disabling', addon: body };
     },
   };
 }
 
+function fieldErrorsFromIssues(issues: readonly z.core.$ZodIssue[]): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const issue of issues) (out[issue.path.join('.')] ??= []).push(issue.message);
+  return out;
+}
+
 /** Endpoints of the marketplace-manager (`/api/v1/marketplace/addons`, `marketplaceUrl`). */
-export function createMarketplaceApi(client: AddonsClient): MarketplaceEndpoints {
+export function createMarketplaceApi(client: JsonClient): MarketplaceEndpoints {
+  const schema = marketplaceAddonSchema;
   return {
-    async list({ name, signal } = {}) {
-      const call = { method: 'GET', path: '/' };
-      const { body } = await client.request({ method: 'GET', path: '/', query: { name }, signal });
-      return parse(marketplaceList, body, call);
+    list({ name, signal } = {}) {
+      return client.get('/', { schema: marketplaceList, query: { name }, signal });
     },
-    async get(id, { signal } = {}) {
-      const call = { method: 'GET', path: `/${segment(id)}` };
-      const { body } = await client.request({ method: 'GET', path: call.path, signal });
-      return parse(marketplaceAddonSchema, body, call);
+    get(id, { signal } = {}) {
+      return client.get(`/${segment(id)}`, { schema, signal });
     },
     async register(input, { signal } = {}) {
-      const call: Call = { method: 'POST', path: '/' };
       const checked = registerAddonInputSchema.safeParse(input);
       if (!checked.success) {
-        throw new ApiError(checked.error.issues[0]?.message ?? 'The addon definition is invalid.', {
+        const { issues } = checked.error;
+        throw new ApiError(issues[0]?.message ?? 'The addon definition is invalid.', {
           kind: 'http',
           status: 422,
-          ...call,
-          body: checked.error.issues,
+          method: 'POST',
+          path: '/',
+          body: issues,
+          service: client.service,
+          fieldErrors: fieldErrorsFromIssues(issues),
           cause: checked.error,
         });
       }
-      const { body } = await client.request({
-        method: 'POST',
-        path: '/',
-        body: checked.data,
-        signal,
-      });
-      return parse(marketplaceAddonSchema, body, call);
+      return client.post('/', { schema, body: checked.data, signal });
     },
     async remove(id, { signal } = {}) {
-      await client.request({ method: 'DELETE', path: `/${segment(id)}`, signal });
+      await client.delete(`/${segment(id)}`, { signal });
     },
   };
 }

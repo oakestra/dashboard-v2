@@ -1,7 +1,7 @@
 import { defineAddon, organizationsQuery, useOakestraApi } from '@oakestra/dashboard-sdk';
 import type { AddonCrumbProps } from '@oakestra/dashboard-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { BuildingIcon } from 'lucide-react';
+import { BuildingIcon, PlusIcon } from 'lucide-react';
 import { lazy } from 'react';
 
 const OrganizationsPage = lazy(() =>
@@ -26,7 +26,6 @@ function OrganizationCrumb({ params }: AddonCrumbProps) {
 }
 
 export default defineAddon({
-  id: 'organizations',
   // The first crumb, linking to the list, so the index route needs none.
   label: 'Organizations',
   routes: [
@@ -50,6 +49,25 @@ export default defineAddon({
         // See the Management ordering note in modules/infrastructure/src/index.ts.
         order: 30,
         roles: ['Admin'],
+      },
+    ],
+    'command.actions': [
+      {
+        id: 'create-organization',
+        label: 'Create organization',
+        keywords: ['new', 'add'],
+        path: '?new=1',
+        icon: PlusIcon,
+        roles: ['Admin'],
+      },
+    ],
+    'command.sources': [
+      {
+        id: 'organizations',
+        label: 'Organizations',
+        roles: ['Admin'],
+        search: (query, ctx) =>
+          import('./search').then(({ searchOrganizations }) => searchOrganizations(query, ctx)),
       },
     ],
   },

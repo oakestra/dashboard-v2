@@ -35,7 +35,7 @@ export const USAGE = `Usage: pnpm create:addon <name> [--template full|minimal] 
   name        addon name, lowercase letters, digits and "-" (the name in /ui-addons)
   --template  full (default): a list and a detail page, a settings page saved to the addon's
               backend, a home widget and tests against a fake backend
-              minimal: one page and one test
+              minimal: one page and its tests
   --prefix    Tailwind class prefix, letters a-z only (default: the letters of the name)
   --label     display name in the sidebar and breadcrumbs (default: the name in title case)
   --port      dev server port (default: derived from the name, 5200 to 5999, as

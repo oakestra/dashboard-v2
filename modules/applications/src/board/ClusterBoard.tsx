@@ -1,5 +1,5 @@
 import { clusterCpuPercent, clusterStateLabel } from '@oakestra/api';
-import { useAddonPath, useFeatureEnabled, usePermissions } from '@oakestra/dashboard-sdk';
+import { useAddonPath, usePermissions, usePlatformPath } from '@oakestra/dashboard-sdk';
 import {
   captionClassName,
   Card,
@@ -33,6 +33,9 @@ import { Mark } from './Mark';
 import { PlacedRow, UnplacedRow } from './ServiceRows';
 
 const linkClassName = cn('rounded-sm hover:underline', focusRingClassName);
+
+/** Links into the infrastructure pages, absent for a viewer who may not open them. */
+type ClusterPath = NonNullable<ReturnType<typeof usePlatformPath>>;
 
 function clusterSubline({ state, cluster }: ClusterLane): string {
   if (state === 'never-reported') return 'Registered, no report yet';
@@ -84,12 +87,12 @@ const ClusterCard = memo(function ClusterCard({
   lane,
   groups,
   lens,
-  linkToCluster,
+  clusterPath,
 }: {
   lane: ClusterLane;
   groups: readonly ApplicationRow[];
   lens: Lens;
-  linkToCluster: boolean;
+  clusterPath: ClusterPath | undefined;
 }) {
   const reporting = lane.state === 'reporting';
   return (
@@ -101,7 +104,7 @@ const ClusterCard = memo(function ClusterCard({
       <div className="px-5 py-3.5">
         <div className="flex items-center justify-between gap-3">
           <h2 className={cn('min-w-0 truncate', sectionTitleClassName)}>
-            <ClusterName lane={lane} link={linkToCluster} />
+            <ClusterName lane={lane} path={clusterPath} />
           </h2>
           <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-xs">
             <Mark tone={reporting ? 'success' : 'neutral'} stale={!reporting} />
@@ -128,6 +131,12 @@ const ClusterCard = memo(function ClusterCard({
   );
 });
 
+const EMPTY_GROUP_TEXT = {
+  loading: 'Loading the services...',
+  failed: 'Could not load the services',
+  none: 'No services',
+};
+
 const UnplacedCard = memo(function UnplacedCard({ groups }: { groups: readonly ApplicationRow[] }) {
   const count = groups.reduce((total, group) => total + group.services.length, 0);
   return (
@@ -153,7 +162,7 @@ const UnplacedCard = memo(function UnplacedCard({ groups }: { groups: readonly A
           <Group key={group.application._id} group={group}>
             {group.services.length === 0 ? (
               <p className="text-muted-foreground px-3 py-1 text-sm">
-                {group.servicesUnavailable ? 'Could not load the services' : 'No services'}
+                {EMPTY_GROUP_TEXT[group.missing ?? 'none']}
               </p>
             ) : (
               // The same columns as the cards below, so the band fills its width instead of
@@ -173,17 +182,23 @@ const UnplacedCard = memo(function UnplacedCard({ groups }: { groups: readonly A
   );
 });
 
-function ClusterName({ lane, link }: { lane: ClusterLane; link: boolean }) {
-  if (!link) return lane.name;
+function ClusterName({ lane, path }: { lane: ClusterLane; path: ClusterPath | undefined }) {
+  if (!path) return lane.name;
   return (
-    <Link to={`/infrastructure/clusters/${encodeURIComponent(lane.id)}`} className={linkClassName}>
+    <Link to={path('clusters', lane.id)} className={linkClassName}>
       {lane.name}
     </Link>
   );
 }
 
 /** The clusters without a card of their own, so a long cluster list does not bury the board. */
-function IdleClusters({ lanes, link }: { lanes: readonly ClusterLane[]; link: boolean }) {
+function IdleClusters({
+  lanes,
+  clusterPath,
+}: {
+  lanes: readonly ClusterLane[];
+  clusterPath: ClusterPath | undefined;
+}) {
   const idle = describeIdleClusters(lanes);
   if (!idle) return null;
   return (
@@ -194,7 +209,7 @@ function IdleClusters({ lanes, link }: { lanes: readonly ClusterLane[]; link: bo
         return (
           <Fragment key={lane.id}>
             {index > 0 ? ', ' : null}
-            <ClusterName lane={lane} link={link} />
+            <ClusterName lane={lane} path={clusterPath} />
             {note ? ` (${note})` : null}
           </Fragment>
         );
@@ -228,9 +243,9 @@ export const ClusterBoard = memo(function ClusterBoard({
   lens,
   filtering,
 }: ClusterBoardProps) {
-  const infrastructureEnabled = useFeatureEnabled('infrastructure');
+  const infrastructurePath = usePlatformPath('infrastructure');
   const permissions = usePermissions();
-  const linkToCluster = infrastructureEnabled && permissions.hasAnyRole(INFRASTRUCTURE_ROLES);
+  const clusterPath = permissions.hasAnyRole(INFRASTRUCTURE_ROLES) ? infrastructurePath : undefined;
   const unplaced = useMemo(() => unplacedGroups(rows), [rows]);
   const cards = useMemo(
     () =>
@@ -253,11 +268,11 @@ export const ClusterBoard = memo(function ClusterBoard({
         ) : null}
         {cards.map(({ lane, groups }) => (
           <li key={lane.id} className="min-w-0">
-            <ClusterCard lane={lane} groups={groups} lens={lens} linkToCluster={linkToCluster} />
+            <ClusterCard lane={lane} groups={groups} lens={lens} clusterPath={clusterPath} />
           </li>
         ))}
       </ul>
-      {filtering ? null : <IdleClusters lanes={board.idleLanes} link={linkToCluster} />}
+      {filtering ? null : <IdleClusters lanes={board.idleLanes} clusterPath={clusterPath} />}
     </Stack>
   );
 });

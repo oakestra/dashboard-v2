@@ -4,11 +4,327 @@
 
 ```ts
 
+import { Component } from 'react';
+import { ComponentType } from 'react';
+import { ErrorInfo } from 'react';
 import { MutationCache } from '@tanstack/react-query';
+import { OakestraEndpoints } from '@oakestra/api';
 import { QueryCache } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
+import { ReactNode } from 'react';
+import { RouteMatch } from 'react-router';
+import { RouteObject } from 'react-router';
+import { z } from 'zod';
+
+// @public
+export interface AddonCrumb {
+    // (undocumented)
+    readonly crumb: NonNullable<AddonRoute['crumb']>;
+    readonly fallback: string;
+    readonly index: number;
+    // (undocumented)
+    readonly params: Readonly<Record<string, string | undefined>>;
+    // (undocumented)
+    readonly to: string;
+}
+
+// @public
+interface AddonCrumbProps {
+    readonly params: Readonly<Record<string, string | undefined>>;
+}
+
+// @public
+export function addonCrumbTrail(matches: readonly RouteMatch[], base: string, user: CurrentUser | null): AddonCrumb[];
+
+// @public
+interface AddonDefinition {
+    // (undocumented)
+    contributions?: Contributions;
+    label?: string;
+    // (undocumented)
+    routes?: readonly AddonRoute[];
+    settings?: AddonSettings;
+}
+
+// @public (undocumented)
+export class AddonDefinitionError extends Error {
+    // (undocumented)
+    name: string;
+}
+
+// @public (undocumented)
+export interface AddonDefinitionReading {
+    // (undocumented)
+    readonly definition: AddonDefinition;
+    readonly ignored: readonly string[];
+}
+
+// @public
+type AddonPathArgs = readonly (string | number)[] | readonly [...segments: (string | number)[], options: AddonPathOptions];
+
+// @public
+interface AddonPathOptions {
+    hash?: string;
+    search?: string | URLSearchParams | Readonly<Record<string, string | number | boolean | null | undefined>>;
+}
+
+// @public
+export type AddonRoleGate = (roles: readonly Role[], content: ReactNode) => ReactNode;
+
+// @public
+interface AddonRoute {
+    // (undocumented)
+    children?: readonly AddonRoute[];
+    // (undocumented)
+    Component?: ComponentType;
+    crumb?: string | ComponentType<AddonCrumbProps>;
+    // (undocumented)
+    index?: boolean;
+    path?: string;
+    roles?: readonly Role[];
+}
+
+// @public
+export function addonRouteObjects(routes: readonly AddonRoute[], gate: AddonRoleGate): RouteObject[];
+
+// @public
+interface AddonSettings {
+    description?: string;
+    label?: string;
+    path: string;
+    roles?: readonly Role[];
+}
+
+// @public (undocumented)
+interface ApplicationContext {
+    // (undocumented)
+    applicationId: string;
+}
+
+// @public
+export function assertAppPath(path: string): void;
+
+// @public (undocumented)
+export const callable: z.ZodCustom<(...args: never[]) => unknown, (...args: never[]) => unknown>;
+
+// @public (undocumented)
+interface ClusterContext {
+    // (undocumented)
+    clusterId: string;
+}
+
+// @public
+type CommandAction = ContributionBase & CommandDisplay & {
+    keywords?: readonly string[];
+} & CommandTarget;
+
+// @public
+interface CommandAddon {
+    // (undocumented)
+    readonly addonId: string;
+    readonly basePath: string;
+    readonly path: (...args: AddonPathArgs) => string;
+}
+
+// @public
+interface CommandContext {
+    readonly addon?: CommandAddon;
+    // (undocumented)
+    readonly api: OakestraApi;
+    readonly isFeatureEnabled: (id: string) => boolean;
+    readonly navigate: (path: string) => void;
+    // (undocumented)
+    readonly notify: Notify;
+    readonly queryClient: QueryClient;
+    readonly user: CurrentUser;
+}
+
+// @public
+interface CommandDisplay {
+    description?: string;
+    // (undocumented)
+    icon?: ComponentType<IconProps>;
+    label: string;
+}
+
+// @public
+type CommandResult = CommandDisplay & {
+    id: string;
+    tone?: CommandResultTone;
+} & CommandTarget;
+
+// @public
+type CommandResultTone = 'warning' | 'destructive';
+
+// @public
+interface CommandSource extends ContributionBase {
+    label: string;
+    minQueryLength?: number;
+    search: (query: string, ctx: CommandContext, signal: AbortSignal) => Promise<readonly CommandResult[]>;
+}
+
+// @public
+type CommandTarget = {
+    path: string;
+    run?: never;
+} | {
+    run: (ctx: CommandContext) => void | Promise<void>;
+    path?: never;
+};
+
+// @public
+export function compareOrder(a: number | undefined, b: number | undefined): number;
+
+// @public (undocumented)
+interface ContributionBase {
+    id: string;
+    order?: number;
+    roles?: readonly Role[];
+}
+
+// @public
+export function contributionLabel(item: object): string;
+
+// @public (undocumented)
+type Contributions = { readonly [P in ExtensionPointId]?: readonly ExtensionPoints[P][]; };
 
 // @public
 export function createQueryCaches(notify: Notify): QueryCaches;
+
+// @public (undocumented)
+interface CurrentUser {
+    readonly organization: string | null;
+    readonly organizationName?: string;
+    // (undocumented)
+    readonly roles: readonly Role[];
+    readonly username: string;
+}
+
+// @public
+type DetailAction<C extends object> = ContributionBase & {
+    label: string;
+    icon?: ComponentType<IconProps>;
+    destructive?: boolean;
+    visible?: (context: Readonly<C>, user: CurrentUser | null) => boolean;
+    disabledReason?: (context: Readonly<C>) => string | undefined;
+} & ({
+    path: string;
+    run?: never;
+} | {
+    run: (ctx: DetailActionContext<C>) => void | Promise<void>;
+    path?: never;
+});
+
+// @public
+type DetailActionContext<C extends object> = CommandContext & Readonly<C>;
+
+// @public
+type EmptyContext = Record<never, never>;
+
+// @public (undocumented)
+export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+    // (undocumented)
+    componentDidCatch(error: Error, info: ErrorInfo): void;
+    // (undocumented)
+    componentDidUpdate(previousProps: ErrorBoundaryProps, previousState: ErrorBoundaryState): void;
+    // (undocumented)
+    static getDerivedStateFromError(error: unknown): ErrorBoundaryState;
+    // (undocumented)
+    render(): ReactNode;
+    // (undocumented)
+    state: ErrorBoundaryState;
+}
+
+// @public (undocumented)
+export interface ErrorBoundaryProps {
+    // (undocumented)
+    children: ReactNode;
+    fallback: (error: Error, reset: () => void) => ReactNode;
+    // (undocumented)
+    onError?: (error: Error, info: ErrorInfo) => void;
+    resetKey?: unknown;
+}
+
+// @public (undocumented)
+interface ErrorBoundaryState {
+    // (undocumented)
+    error: Error | null;
+}
+
+// @public (undocumented)
+type ExtensionPointId = keyof ExtensionPoints;
+
+// @public
+interface ExtensionPoints {
+    'application.detail.actions': DetailAction<ApplicationContext>;
+    // (undocumented)
+    'application.detail.tabs': Tab<ApplicationContext>;
+    'cluster.detail.actions': DetailAction<ClusterContext>;
+    // (undocumented)
+    'cluster.widgets': Widget<ClusterContext>;
+    'command.actions': CommandAction;
+    'command.sources': CommandSource;
+    // (undocumented)
+    'home.widgets': Widget;
+    // (undocumented)
+    'nav.items': NavItem;
+    'service.detail.actions': DetailAction<ServiceContext>;
+    // (undocumented)
+    'service.detail.tabs': Tab<ServiceContext>;
+}
+
+// @public (undocumented)
+interface IconProps {
+    // (undocumented)
+    className?: string;
+}
+
+// @public
+export function isContributionVisible(point: ExtensionPointId, item: ContributionBase, user: CurrentUser | null, context?: object): boolean;
+
+// @public
+export function joinAddonPath(basePath: string, relative: string): string;
+
+// @public
+type KnownRole = 'Admin' | 'Organization_Admin' | 'Application_Provider' | 'Infrastructure_Provider';
+
+// @public
+export function matchAddonRoutes(routes: RouteObject[], base: string, pathname: string): RouteMatch[];
+
+// @public
+type NavGroup = 'main' | 'management' | 'addons' | 'footer';
+
+// @public (undocumented)
+export const navGroupSchema: z.ZodEnum<{
+    addons: "addons";
+    footer: "footer";
+    main: "main";
+    management: "management";
+}>;
+
+// @public (undocumented)
+interface NavItem extends ContributionBase {
+    badge?: ComponentType;
+    children?: readonly NavSubItem[];
+    // (undocumented)
+    group?: NavGroup;
+    // (undocumented)
+    icon?: ComponentType<IconProps>;
+    // (undocumented)
+    label: string;
+    path: string;
+    visible?: (user: CurrentUser | null) => boolean;
+}
+
+// @public
+interface NavSubItem extends ContributionBase {
+    badge?: ComponentType;
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    path: string;
+    visible?: (user: CurrentUser | null) => boolean;
+}
 
 // @public (undocumented)
 interface Notify {
@@ -29,6 +345,29 @@ interface NotifyOptions {
     id?: string;
 }
 
+// @public
+interface OakestraApi extends OakestraEndpoints {
+    readonly baseUrl: string;
+    fetch(path: string, init?: RequestInit): Promise<Response>;
+}
+
+// @public
+export function parseAddonDefinition(module: unknown, addonName: string): AddonDefinition;
+
+// @public
+export function parseAppPath(value: string): string | null;
+
+// @public
+export const QUERY_CLIENT_DEFAULTS: {
+    readonly queries: {
+        readonly networkMode: "always";
+        readonly refetchOnReconnect: true;
+    };
+    readonly mutations: {
+        readonly networkMode: "always";
+    };
+};
+
 // @public (undocumented)
 export interface QueryCaches {
     // (undocumented)
@@ -36,6 +375,85 @@ export interface QueryCaches {
     // (undocumented)
     readonly queryCache: QueryCache;
 }
+
+// @public (undocumented)
+export const reactComponent: z.ZodCustom<NonNullable<ComponentType | undefined>, NonNullable<ComponentType | undefined>>;
+
+// @public
+export function readAddonDefinition(module: unknown): AddonDefinitionReading;
+
+// @public
+export interface RegisteredContributions<S extends SlotSource = SlotSource> {
+    // (undocumented)
+    contributions: Contributions;
+    sequence: number;
+    // (undocumented)
+    source: S;
+}
+
+// @public
+export function relativeAddonPath(path: string): string;
+
+// @public (undocumented)
+interface RenderableContribution<C extends object> extends ContributionBase {
+    // (undocumented)
+    component: ComponentType<C>;
+    visible?: (context: C, user: CurrentUser | null) => boolean;
+}
+
+// @public
+export function resolveAddonContributions(definition: AddonDefinition, basePath: string): Contributions;
+
+// @public (undocumented)
+export interface ResolvedContribution<P extends ExtensionPointId, S extends SlotSource = SlotSource> {
+    // (undocumented)
+    item: ExtensionPoints[P];
+    // (undocumented)
+    source: S;
+}
+
+// @public (undocumented)
+type Role = KnownRole | (string & {});
+
+// @public
+export function selectContributions<P extends ExtensionPointId, S extends SlotSource>(sources: Readonly<Record<string, RegisteredContributions<S>>>, point: P, user: CurrentUser | null, context?: object): ResolvedContribution<P, S>[];
+
+// @public (undocumented)
+interface ServiceContext {
+    // (undocumented)
+    applicationId: string;
+    // (undocumented)
+    serviceId: string;
+}
+
+// @public
+interface SlotSource {
+    displayName?: string;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    kind: 'core' | 'addon';
+    // (undocumented)
+    label: string;
+    remote?: boolean;
+    version?: string;
+}
+
+// @public (undocumented)
+interface Tab<C extends object> extends RenderableContribution<C> {
+    // (undocumented)
+    label: string;
+}
+
+// @public (undocumented)
+interface Widget<C extends object = EmptyContext> extends RenderableContribution<C> {
+    size?: WidgetSize;
+    // (undocumented)
+    title: string;
+}
+
+// @public
+type WidgetSize = 'stat' | 'card' | 'wide';
 
 // (No @packageDocumentation comment for this package)
 

@@ -12,5 +12,4 @@ export {
   type FlowMeter,
   type FlowNode,
   type FlowNodeKind,
-  type FlowTone,
 } from './components/flow-graph';

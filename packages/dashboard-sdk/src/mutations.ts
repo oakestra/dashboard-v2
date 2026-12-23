@@ -5,7 +5,9 @@ import {
   type UseMutationOptions,
   type UseMutationResult,
 } from '@tanstack/react-query';
+import { useRef } from 'react';
 
+import { useAddonClient, type AddonClient } from './addon-client';
 import { useNotify } from './hooks';
 
 /** What the shell's error policy reads from a query's `meta`. */
@@ -35,8 +37,14 @@ declare module '@tanstack/react-query' {
 
 export interface AddonMutationOptions<TData, TVariables, TContext> extends Omit<
   UseMutationOptions<TData, Error, TVariables, TContext>,
-  'meta'
+  'meta' | 'mutationFn'
 > {
+  /**
+   * Sends the request. `client` is the one of `useAddonClient()`, so a component that only
+   * mutates does not have to call that hook. (TanStack Query passes a context there whose `client`
+   * is the `QueryClient`; use `invalidate` for that.)
+   */
+  mutationFn: (variables: TVariables, client: AddonClient) => Promise<TData>;
   /**
    * Title of the toast when the mutation fails ("Could not delete the pool"); the error's own
    * message becomes its description. `false` for no toast at all, when the component shows the
@@ -52,6 +60,13 @@ export interface AddonMutationOptions<TData, TVariables, TContext> extends Omit<
    * success closes over fresh data.
    */
   invalidate?: readonly QueryKey[] | ((data: TData, variables: TVariables) => readonly QueryKey[]);
+  /**
+   * For variables or results that are secrets (a password, a one-time token). They are dropped as
+   * soon as the mutation has settled instead of staying in the shared mutation cache for minutes.
+   * `data`, `error` and `variables` of the returned mutation are cleared with them, so take the
+   * result from `onSuccess` or `mutateAsync`.
+   */
+  sensitive?: boolean;
 }
 
 /**
@@ -60,21 +75,40 @@ export interface AddonMutationOptions<TData, TVariables, TContext> extends Omit<
  *
  * ```ts
  * const remove = useAddonMutation({
- *   mutationFn: (id: string) => client.delete(`/pools/${encodeURIComponent(id)}`),
+ *   mutationFn: (id: string, client) => client.delete(['pools', id]),
  *   errorMessage: 'Could not delete the pool',
  *   success: 'Pool deleted',
- *   invalidate: [addonQueryKey(ADDON_ID, 'pools')],
+ *   invalidate: [poolKey('pools')], // const poolKey = useAddonQueryKey();
  * });
  * ```
  */
 export function useAddonMutation<TData = unknown, TVariables = void, TContext = unknown>(
   options: AddonMutationOptions<TData, TVariables, TContext>,
 ): UseMutationResult<TData, Error, TVariables, TContext> {
-  const { errorMessage, success, invalidate, onSuccess, ...rest } = options;
+  const {
+    mutationFn,
+    errorMessage,
+    success,
+    invalidate,
+    sensitive = false,
+    onMutate,
+    onSuccess,
+    onSettled,
+    ...rest
+  } = options;
+  const client = useAddonClient();
   const queryClient = useQueryClient();
   const notify = useNotify();
-  return useMutation<TData, Error, TVariables, TContext>({
+  const latestCall = useRef<object>(null);
+  const mutation = useMutation<TData, Error, TVariables, TContext>({
     ...rest,
+    ...(sensitive && { gcTime: 0 }),
+    mutationFn: (variables) => mutationFn(variables, client),
+    // Runs once per call, unlike `mutationFn`, and gets the same context object as `onSettled`.
+    onMutate: (variables, context) => {
+      latestCall.current = context;
+      return onMutate?.(variables, context) as TContext | Promise<TContext>;
+    },
     meta: errorMessage === false ? { silent: true } : { errorMessage },
     onSuccess: async (data, variables, ...more) => {
       const keys = typeof invalidate === 'function' ? invalidate(data, variables) : invalidate;
@@ -85,5 +119,16 @@ export function useAddonMutation<TData = unknown, TVariables = void, TContext = 
         notify.success(typeof success === 'function' ? success(data, variables) : success);
       await onSuccess?.(data, variables, ...more);
     },
+    onSettled: async (...args) => {
+      await onSettled?.(...args);
+      if (!sensitive) return;
+      const context = args[4];
+      // The callbacks of `mutate()` run after this returns, so wait for them. `reset` drops the
+      // latest call, so an older one that ends must not call it.
+      setTimeout(() => {
+        if (latestCall.current === context) mutation.reset();
+      });
+    },
   });
+  return mutation;
 }

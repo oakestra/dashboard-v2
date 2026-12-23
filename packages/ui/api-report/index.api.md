@@ -185,7 +185,7 @@ export function Button(input: ButtonProps): React_2.JSX.Element;
 export interface ButtonProps extends React_2.ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
     // (undocumented)
     asChild?: boolean;
-    loading?: boolean;
+    pending?: boolean;
 }
 
 // @public (undocumented)
@@ -233,30 +233,19 @@ export function CardTitle(input: React_2.ComponentProps<'div'>): React_2.JSX.Ele
 export function Checkbox(input: React_2.ComponentProps<typeof Checkbox_2.Root>): React_2.JSX.Element;
 
 // @public
-export function CheckboxGroup(input: CheckboxGroupProps): JSX.Element;
+export function CheckboxGroup<Value extends string = string>(input: CheckboxGroupProps<Value>): React_2.JSX.Element;
 
 // @public (undocumented)
-export interface CheckboxGroupOption {
+export interface CheckboxGroupProps<Value extends string = string> extends Omit<React_2.ComponentProps<'fieldset'>, 'children' | 'defaultValue' | 'onChange' | 'ref'> {
+    legend?: string;
     // (undocumented)
-    description?: string;
+    onValueChange: (value: Value[]) => void;
     // (undocumented)
-    label: string;
+    options: readonly Option_2<Value>[];
+    orientation?: 'vertical' | 'horizontal';
+    ref?: React_2.Ref<HTMLButtonElement>;
     // (undocumented)
-    value: string;
-}
-
-// @public (undocumented)
-export interface CheckboxGroupProps {
-    // (undocumented)
-    disabled?: boolean;
-    // (undocumented)
-    legend: string;
-    // (undocumented)
-    onChange: (value: string[]) => void;
-    // (undocumented)
-    options: readonly CheckboxGroupOption[];
-    // (undocumented)
-    value: readonly string[];
+    value: readonly Value[];
 }
 
 // @public (undocumented)
@@ -297,7 +286,7 @@ export interface CollectionSearchProps {
     // (undocumented)
     label: string;
     // (undocumented)
-    onChange: (value: string) => void;
+    onValueChange: (value: string) => void;
     // (undocumented)
     placeholder: string;
     // (undocumented)
@@ -351,6 +340,9 @@ export interface CopyButtonProps {
 }
 
 // @public
+export function copyText(text: string): Promise<boolean>;
+
+// @public
 export function CrashState(input: CrashStateProps): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -364,6 +356,9 @@ export function createToneMap<S extends string>(map: Record<S, StatusTone>, fall
 
 // @public (undocumented)
 type DataOf<Q extends readonly QueryLike<unknown>[]> = { -readonly [K in keyof Q]: Q[K] extends QueryLike<infer T> ? T : never; };
+
+// @public
+type DateInput = Date | string | number | null | undefined;
 
 // @public
 export const DEFAULT_MAP_STYLES: MapStyleUrls;
@@ -382,6 +377,7 @@ export function DialogContent(input: DialogContentProps): React_2.JSX.Element;
 
 // @public (undocumented)
 export interface DialogContentProps extends React_2.ComponentProps<typeof Dialog_2.Content> {
+    dismissible?: boolean;
     // (undocumented)
     showCloseButton?: boolean;
     // (undocumented)
@@ -600,38 +596,34 @@ const fieldVariants: (props?: ({
     orientation?: "horizontal" | "responsive" | "vertical" | null | undefined;
 } & ClassProp) | undefined) => string;
 
-// @public (undocumented)
-export interface FilterChipOption {
+// @public
+export interface FilterChipOption<Value extends string = string> extends Omit<Option_2<Value>, 'description'> {
     // (undocumented)
     count?: number;
-    // (undocumented)
-    label: string;
-    // (undocumented)
-    value: string;
 }
 
 // @public (undocumented)
-export function FilterChips(input: FilterChipsProps): JSX.Element;
+export function FilterChips<Value extends string = string>(input: FilterChipsProps<Value>): JSX.Element;
 
 // @public (undocumented)
-export interface FilterChipsProps {
+export interface FilterChipsProps<Value extends string = string> {
     // (undocumented)
     allLabel?: string;
     // (undocumented)
     className?: string;
     label: string;
     // (undocumented)
-    onValueChange: (value: string | null) => void;
+    onValueChange: (value: Value | null) => void;
     // (undocumented)
-    options: readonly FilterChipOption[];
-    value: string | null;
+    options: readonly FilterChipOption<Value>[];
+    value: Value | null;
 }
 
 // @public
-export const focusRingClassName = "outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+export const focusRingClassName = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 // @public
-export const focusRingInsetClassName = "outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset";
+export const focusRingInsetClassName = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
 // @public
 export function ForbiddenState(input: ForbiddenStateProps): React_2.JSX.Element;
@@ -652,7 +644,7 @@ export interface FormAlertProps extends Omit<React_2.ComponentProps<typeof Alert
 }
 
 // @public
-export function formatAge(date: Date | string | number | null | undefined, now?: Date | number): string;
+export function formatAge(date: DateInput, now?: Date | number): string;
 
 // @public
 export function formatBytes(bytes: number | null | undefined, fractionDigits?: number): string;
@@ -661,10 +653,10 @@ export function formatBytes(bytes: number | null | undefined, fractionDigits?: n
 export function formatCount(count: number | null | undefined): string;
 
 // @public
-export function formatDate(date: Date): string;
+export function formatDate(date: DateInput): string;
 
 // @public
-export function formatDateTime(date: Date): string;
+export function formatDateTime(date: DateInput): string;
 
 // @public
 export function formatDuration(ms: number | null | undefined): string;
@@ -679,7 +671,7 @@ export function formatMegabytes(mb: number | null | undefined, fractionDigits?: 
 export function formatPercent(value: number | null | undefined, fractionDigits?: number): string;
 
 // @public
-export function formatRelativeTime(date: Date | string | number | null | undefined, now?: Date | number): string;
+export function formatRelativeTime(date: DateInput, now?: Date | number): string;
 
 // @public
 export function FormGrid(input: FormGridProps): React_2.JSX.Element;
@@ -849,7 +841,7 @@ export interface JsonViewerProps {
     // (undocumented)
     defaultOpen?: boolean;
     downloadAs?: string;
-    maxHeightClassName?: string;
+    maxHeight?: string | number;
     // (undocumented)
     title?: string;
 }
@@ -879,8 +871,7 @@ export interface LinkListItemProps {
     href: string;
     icon?: React_2.ReactNode;
     leading?: React_2.ReactNode;
-    // (undocumented)
-    leadingClassName?: string;
+    leadingWidth?: string;
     // (undocumented)
     title: React_2.ReactNode;
     trailing?: React_2.ReactNode;
@@ -889,6 +880,27 @@ export interface LinkListItemProps {
 // @public (undocumented)
 export interface LinkListProps extends React_2.ComponentProps<'ul'> {
     flush?: boolean;
+}
+
+// @public
+export function LogViewer(input: LogViewerProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface LogViewerProps {
+    // (undocumented)
+    className?: string;
+    defaultFollow?: boolean;
+    defaultWrap?: boolean;
+    downloadAs?: string;
+    // (undocumented)
+    emptyDescription?: React_2.ReactNode;
+    // (undocumented)
+    emptyTitle?: React_2.ReactNode;
+    label?: string;
+    maxHeight?: string | number;
+    maxLines?: number;
+    text: string | null | undefined;
+    updatedAt?: React_2.ComponentProps<typeof RelativeTime>['value'];
 }
 
 // @public
@@ -947,46 +959,44 @@ export interface OneTimeSecretProps extends Omit<React_2.ComponentProps<'div'>, 
     value: string;
 }
 
-// @public (undocumented)
-export function OptionSelect(input: OptionSelectProps): JSX.Element;
-
-// @public (undocumented)
-export interface OptionSelectOption {
+// @public
+interface Option_2<Value extends string = string> {
+    description?: React_2.ReactNode;
     // (undocumented)
     disabled?: boolean;
-    // (undocumented)
     label: string;
     // (undocumented)
-    value: string;
+    value: Value;
 }
+export { Option_2 as Option }
 
 // @public (undocumented)
-export interface OptionSelectProps {
-    // (undocumented)
-    'aria-describedby'?: string;
-    // (undocumented)
-    'aria-invalid'?: boolean;
-    // (undocumented)
-    'aria-label'?: string;
-    // (undocumented)
-    'aria-labelledby'?: string;
-    // (undocumented)
-    className?: string;
-    // (undocumented)
+export function OptionSelect<Value extends string = string>(input: OptionSelectProps<Value>): React_2.JSX.Element;
+
+// @public (undocumented)
+export type OptionSelectProps<Value extends string = string> = {
+    options: readonly Option_2<Value>[];
+    value: Value | '';
+    placeholder?: string;
+    id?: string;
+    name?: string;
     disabled?: boolean;
-    emptyOption?: {
+    className?: string;
+    onBlur?: React_2.FocusEventHandler<HTMLButtonElement>;
+    ref?: React_2.Ref<HTMLButtonElement>;
+    label?: string;
+    'aria-labelledby'?: string;
+    'aria-describedby'?: string;
+    'aria-invalid'?: boolean;
+} & ({
+    emptyOption: {
         label: string;
     };
-    // (undocumented)
-    id?: string;
-    // (undocumented)
-    onValueChange: (value: string) => void;
-    // (undocumented)
-    options: readonly OptionSelectOption[];
-    // (undocumented)
-    placeholder?: string;
-    value: string;
-}
+    onValueChange: (value: Value | '') => void;
+} | {
+    emptyOption?: undefined;
+    onValueChange: (value: Value) => void;
+});
 
 // @public
 export const overlayTitleClassName = "text-lg leading-6 font-semibold tracking-tight";
@@ -996,8 +1006,11 @@ export function Page(input: PageProps): React_2.JSX.Element;
 
 // @public (undocumented)
 export interface PageChrome {
+    focusFallback?: () => HTMLElement | null;
     Link?: React_2.ComponentType<PageLinkProps>;
-    setTitle?: (owner: string, title: string | null) => void;
+    setTitle?: (owner: string, title: string | null, state?: {
+        loading: boolean;
+    }) => void;
     UnsavedChangesGuard?: React_2.ComponentType<{
         when: boolean;
     }>;
@@ -1062,8 +1075,8 @@ export interface PageProps extends Omit<React_2.ComponentProps<'div'>, 'title'> 
     documentTitle?: string;
     fallbackTitle?: string;
     fill?: boolean;
+    loading?: boolean;
     meta?: React_2.ReactNode;
-    pending?: boolean;
     tabs?: React_2.ReactNode;
     title: React_2.ReactNode | undefined;
     // (undocumented)
@@ -1166,7 +1179,7 @@ export interface QueryErrorAlertProps extends Omit<ComponentProps<typeof Alert>,
     error: unknown;
     // (undocumented)
     onRetry: () => void;
-    retrying?: boolean;
+    pending?: boolean;
     // (undocumented)
     title: ReactNode;
 }
@@ -1177,6 +1190,7 @@ export interface QueryLike<T> {
     data: T | undefined;
     // (undocumented)
     error: unknown;
+    isFetching?: boolean;
     // (undocumented)
     refetch: () => unknown;
     // (undocumented)
@@ -1196,10 +1210,12 @@ export function QueryState<const Q extends readonly QueryLike<unknown>[]>(props:
 export interface QueryStateOptions {
     errorTitle: string;
     isNotFound?: (error: unknown) => boolean;
+    keepOnError?: boolean;
     notFound?: NotFoundOption;
     placeholder?: React_2.ReactNode;
     scope?: 'page' | 'section';
     skeleton?: SkeletonPreset;
+    staleNotice?: boolean;
 }
 
 // @public (undocumented)
@@ -1213,6 +1229,7 @@ export function RelativeTime(input: RelativeTimeProps): JSX.Element;
 
 // @public (undocumented)
 export interface RelativeTimeProps {
+    allowFuture?: boolean;
     // (undocumented)
     className?: string;
     fallback?: string;
@@ -1346,7 +1363,12 @@ export function SelectContent(input: React_2.ComponentProps<typeof Select_2.Cont
 export function SelectGroup(input: React_2.ComponentProps<typeof Select_2.Group>): React_2.JSX.Element;
 
 // @public (undocumented)
-export function SelectItem(input: React_2.ComponentProps<typeof Select_2.Item>): React_2.JSX.Element;
+export function SelectItem(input: SelectItemProps): React_2.JSX.Element;
+
+// @public (undocumented)
+export interface SelectItemProps extends React_2.ComponentProps<typeof Select_2.Item> {
+    description?: React_2.ReactNode;
+}
 
 // @public (undocumented)
 export function SelectLabel(input: React_2.ComponentProps<typeof Select_2.Label>): React_2.JSX.Element;
@@ -1408,6 +1430,7 @@ export interface SettingRowProps extends Omit<React_2.ComponentProps<'div'>, 'ch
     disabled?: boolean;
     // (undocumented)
     error?: React_2.ReactNode;
+    invalid?: boolean;
     // (undocumented)
     label: React_2.ReactNode;
     meta?: React_2.ReactNode;
@@ -1468,7 +1491,7 @@ export type SheetVariant = 'floating' | 'flush';
 // @public (undocumented)
 export function Sidebar(input: SidebarProps): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function SidebarContent(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -1482,13 +1505,13 @@ type SidebarContextProps = {
     toggleSidebar: () => void;
 };
 
-// @public (undocumented)
+// @public
 export function SidebarFooter(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function SidebarGroup(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function SidebarGroupAction(input: SidebarGroupActionProps): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -1497,10 +1520,10 @@ export interface SidebarGroupActionProps extends React_2.ComponentProps<'button'
     asChild?: boolean;
 }
 
-// @public (undocumented)
+// @public
 export function SidebarGroupContent(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function SidebarGroupLabel(input: SidebarGroupLabelProps): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -1509,19 +1532,19 @@ export interface SidebarGroupLabelProps extends React_2.ComponentProps<'div'> {
     asChild?: boolean;
 }
 
-// @public (undocumented)
+// @public
 export function SidebarHeader(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function SidebarInput(input: React_2.ComponentProps<typeof Input>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function SidebarInset(input: React_2.ComponentProps<'main'>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function SidebarMenu(input: React_2.ComponentProps<'ul'>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function SidebarMenuAction(input: SidebarMenuActionProps): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -1532,10 +1555,10 @@ export interface SidebarMenuActionProps extends React_2.ComponentProps<'button'>
     showOnHover?: boolean;
 }
 
-// @public (undocumented)
+// @public
 export function SidebarMenuBadge(input: React_2.ComponentProps<'div'>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function SidebarMenuButton(input: SidebarMenuButtonProps): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -1554,10 +1577,10 @@ const sidebarMenuButtonVariants: (props?: ({
     size?: "default" | "lg" | "sm" | null | undefined;
 } & ClassProp) | undefined) => string;
 
-// @public (undocumented)
+// @public
 export function SidebarMenuItem(input: React_2.ComponentProps<'li'>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function SidebarMenuSkeleton(input: SidebarMenuSkeletonProps): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -1566,10 +1589,10 @@ export interface SidebarMenuSkeletonProps extends React_2.ComponentProps<'div'> 
     showIcon?: boolean;
 }
 
-// @public (undocumented)
+// @public
 export function SidebarMenuSub(input: React_2.ComponentProps<'ul'>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function SidebarMenuSubButton(input: SidebarMenuSubButtonProps): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -1582,7 +1605,7 @@ export interface SidebarMenuSubButtonProps extends React_2.ComponentProps<'a'> {
     size?: 'sm' | 'md';
 }
 
-// @public (undocumented)
+// @public
 export function SidebarMenuSubItem(input: React_2.ComponentProps<'li'>): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -1595,7 +1618,7 @@ export interface SidebarProps extends React_2.ComponentProps<'div'> {
     variant?: 'sidebar' | 'floating' | 'inset';
 }
 
-// @public (undocumented)
+// @public
 export function SidebarProvider(input: SidebarProviderProps): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -1608,13 +1631,13 @@ export interface SidebarProviderProps extends React_2.ComponentProps<'div'> {
     open?: boolean;
 }
 
-// @public (undocumented)
+// @public
 export function SidebarRail(input: React_2.ComponentProps<'button'>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function SidebarSeparator(input: React_2.ComponentProps<typeof Separator>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function SidebarTrigger(input: SidebarTriggerProps): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -1689,7 +1712,7 @@ export interface StatCardProps {
     label: React_2.ReactNode;
     loading?: boolean;
     onClick?: React_2.MouseEventHandler<HTMLElement>;
-    tone?: StatusTone | 'default';
+    tone?: StatusTone;
     // (undocumented)
     value: React_2.ReactNode;
 }
@@ -1735,6 +1758,8 @@ export interface StepSliderProps {
     // (undocumented)
     'aria-describedby'?: string;
     // (undocumented)
+    'aria-invalid'?: React_2.AriaAttributes['aria-invalid'];
+    // (undocumented)
     className?: string;
     // (undocumented)
     disabled?: boolean;
@@ -1756,17 +1781,18 @@ export interface StepSliderProps {
 export function StoredSecretInput(input: StoredSecretInputProps): React_2.JSX.Element;
 
 // @public (undocumented)
-export interface StoredSecretInputProps extends Omit<SecretInputProps, 'value' | 'onChange'> {
+export interface StoredSecretInputProps extends Omit<SecretInputProps, 'value' | 'onChange' | 'ref'> {
     clearable?: boolean;
     // (undocumented)
     onValueChange: (change: SecretChange) => void;
+    ref?: React_2.Ref<HTMLElement>;
     stored: boolean;
     // (undocumented)
     value: SecretChange;
 }
 
 // @public
-export const stretchedLinkClassName = "underline-offset-4 outline-none hover:underline after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-ring/50";
+export const stretchedLinkClassName = "underline-offset-4 outline-none hover:underline after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-ring";
 
 // @public
 export function SubmitButton(input: SubmitButtonProps): React_2.JSX.Element;
@@ -1833,8 +1859,8 @@ export interface TabNavLinkProps extends PageLinkProps {
 }
 
 // @public (undocumented)
-export interface TabNavProps extends React_2.ComponentProps<'nav'> {
-    'aria-label': string;
+export interface TabNavProps extends Omit<React_2.ComponentProps<'nav'>, 'aria-label'> {
+    label: string;
 }
 
 // @public (undocumented)
@@ -1863,7 +1889,7 @@ export function Textarea(input: React_2.ComponentProps<'textarea'>): React_2.JSX
 
 export { toast }
 
-// @public (undocumented)
+// @public
 export const Toaster: (input: ToasterProps) => React_2.JSX.Element;
 
 export { ToasterProps }
@@ -1913,7 +1939,9 @@ export function UnsavedChangesGuard(input: {
 export function useColorScheme(): ColorScheme;
 
 // @public
-export function useDocumentTitle(title: string | undefined): void;
+export function useDocumentTitle(title: string | undefined, input?: {
+    loading?: boolean;
+}): void;
 
 // @public
 export function useFieldStatus(key: string, state: {
@@ -1926,7 +1954,7 @@ export function useIsMobile(): boolean;
 // @public
 export function useSearchText(controlled: string, onChange: (value: string) => void): readonly [string, (value: string) => void];
 
-// @public (undocumented)
+// @public
 export function useSidebar(): SidebarContextProps;
 
 // @public

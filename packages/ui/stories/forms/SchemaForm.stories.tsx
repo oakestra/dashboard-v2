@@ -7,6 +7,7 @@ import {
   CheckboxField,
   CheckboxGroupField,
   ChoiceField,
+  ComboboxField,
   Form,
   FormDialog,
   FormSaveBar,
@@ -34,6 +35,7 @@ const settingsSchema = z.object({
   triage: z.enum(['off', 'suggest', 'apply']),
   dryRun: z.boolean(),
   cluster: z.string(),
+  owner: z.string(),
   auth: z.enum(['app', 'token']),
   token: z.object({ action: z.enum(['keep', 'replace', 'clear']), value: z.string().optional() }),
   image: z.string().min(1, 'An image is required.'),
@@ -50,6 +52,7 @@ const savedSettings: z.infer<typeof settingsSchema> = {
   triage: 'suggest',
   dryRun: false,
   cluster: '',
+  owner: 'u2',
   auth: 'app',
   token: { action: 'keep' },
   image: 'ghcr.io/oakestra/runner:1.4',
@@ -99,6 +102,16 @@ function SettingsPage({ readOnly = false, fail = false }: { readOnly?: boolean; 
               { value: 'garching', label: 'Garching' },
             ]}
             emptyOption={{ label: 'Any cluster' }}
+          />
+          <ComboboxField
+            name="owner"
+            label="Owner"
+            description="Who hears about failed jobs."
+            options={[
+              { value: '', label: 'Nobody' },
+              { value: 'u1', label: 'Alice Archer', description: 'Edge team' },
+              { value: 'u2', label: 'Bob Baker', description: 'Cloud team' },
+            ]}
           />
         </FormSection>
         <FormSection id="automation" title="Automation">

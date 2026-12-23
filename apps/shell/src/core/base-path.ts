@@ -11,6 +11,16 @@ export function sitePath(path: string): string {
   return `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`;
 }
 
+/**
+ * The path as routes and links name it. The router's `location` and a loader's `request.url`
+ * include the basename, while `navigate()` and `redirect()` add it again.
+ */
+export function withoutBasename(pathname: string): string {
+  const base = routerBasename();
+  if (!base || (pathname !== base && !pathname.startsWith(`${base}/`))) return pathname;
+  return pathname.slice(base.length) || '/';
+}
+
 /** The router's basename: the base path without its trailing slash, undefined at the root. */
 export function routerBasename(): string | undefined {
   const trimmed = import.meta.env.BASE_URL.replace(/\/$/, '');

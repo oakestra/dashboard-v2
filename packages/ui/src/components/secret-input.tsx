@@ -1,10 +1,10 @@
-import { DownloadIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { CheckIcon, CopyIcon, DownloadIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type * as React from 'react';
+import { copyText } from '../lib/clipboard';
 import { downloadText } from '../lib/download';
 import { cn } from '../lib/utils';
 import { Button } from './button';
-import { CopyButton } from './copy-button';
 import { Input } from './input';
 
 type RevealInputProps = Omit<React.ComponentProps<typeof Input>, 'type'>;
@@ -69,7 +69,9 @@ function PasswordInput(props: PasswordInputProps) {
 /** What to do with a secret the backend keeps and never sends back. */
 type SecretChange = { action: 'keep' } | { action: 'replace'; value: string } | { action: 'clear' };
 
-interface StoredSecretInputProps extends Omit<SecretInputProps, 'value' | 'onChange'> {
+interface StoredSecretInputProps extends Omit<SecretInputProps, 'value' | 'onChange' | 'ref'> {
+  /** Gets the input, or while there is none the button in its place. */
+  ref?: React.Ref<HTMLElement>;
   /** The backend holds a value. Without one this is a plain secret input. */
   stored: boolean;
   value: SecretChange;
@@ -82,6 +84,10 @@ interface StoredSecretInputProps extends Omit<SecretInputProps, 'value' | 'onCha
  * A secret that can be written but not read back. While a value is stored it says so and offers
  * to replace (or remove) it, instead of an empty field that leaves open whether empty means
  * "keep" or "delete".
+ *
+ * While there is no input for a `<label for>`, the buttons are named after `aria-label`,
+ * `aria-labelledby` or the element with the id `<id>-label`, which `SettingRow` and the bound
+ * fields render.
  */
 function StoredSecretInput({
   stored,
@@ -89,21 +95,52 @@ function StoredSecretInput({
   onValueChange,
   clearable = false,
   disabled,
+  ref,
   ...props
 }: StoredSecretInputProps) {
-  const input = useRef<HTMLInputElement>(null);
-  // Set by "Replace": the field that appears in its place takes the focus the button had.
-  const focusInput = useRef(false);
+  const generatedId = useId();
+  const groupId = props.id ?? generatedId;
+  const ariaLabel = props['aria-label'];
+  const labelId =
+    props['aria-labelledby'] ?? (ariaLabel || !props.id ? undefined : `${props.id}-label`);
+  const nameId = labelId ?? (ariaLabel ? groupId : undefined);
+  const group = {
+    role: 'group',
+    id: groupId,
+    'aria-label': ariaLabel,
+    'aria-labelledby': labelId,
+    'aria-describedby': props['aria-describedby'],
+  } as const;
+  /** "Replace" on screen, "Replace API key" for a screen reader. */
+  const named = (action: string) => {
+    const id = `${generatedId}-${action}`;
+    return { id, 'aria-labelledby': nameId ? `${id} ${nameId}` : undefined };
+  };
+
+  const main = useRef<HTMLElement | null>(null);
+  const setMain = useCallback(
+    (element: HTMLElement | null) => {
+      main.current = element;
+      if (typeof ref === 'function') ref(element);
+      else if (ref) ref.current = element;
+    },
+    [ref],
+  );
+  // Every button here disappears when pressed, so its replacement gets the focus.
+  const moveFocus = useRef(false);
   useEffect(() => {
-    if (focusInput.current && value.action === 'replace') {
-      focusInput.current = false;
-      input.current?.focus();
-    }
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    main.current?.focus();
   }, [value.action]);
+  const change = (next: SecretChange) => {
+    moveFocus.current = true;
+    onValueChange(next);
+  };
 
   if (stored && value.action === 'keep') {
     return (
-      <div data-slot="stored-secret" className="flex flex-wrap items-center gap-2">
+      <div {...group} data-slot="stored-secret" className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-sm text-muted-foreground" aria-hidden>
           ••••••••
         </span>
@@ -112,11 +149,10 @@ function StoredSecretInput({
           type="button"
           variant="outline"
           size="sm"
+          ref={setMain}
+          {...named('replace')}
           disabled={disabled}
-          onClick={() => {
-            focusInput.current = true;
-            onValueChange({ action: 'replace', value: '' });
-          }}
+          onClick={() => change({ action: 'replace', value: '' })}
         >
           Replace
         </Button>
@@ -125,8 +161,9 @@ function StoredSecretInput({
             type="button"
             variant="ghost"
             size="sm"
+            {...named('remove')}
             disabled={disabled}
-            onClick={() => onValueChange({ action: 'clear' })}
+            onClick={() => change({ action: 'clear' })}
           >
             Remove
           </Button>
@@ -136,14 +173,16 @@ function StoredSecretInput({
   }
   if (stored && value.action === 'clear') {
     return (
-      <div data-slot="stored-secret" className="flex flex-wrap items-center gap-2">
+      <div {...group} data-slot="stored-secret" className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">Will be removed when you save</span>
         <Button
           type="button"
           variant="ghost"
           size="sm"
+          ref={setMain}
+          {...named('keep')}
           disabled={disabled}
-          onClick={() => onValueChange({ action: 'keep' })}
+          onClick={() => change({ action: 'keep' })}
         >
           Keep current
         </Button>
@@ -154,11 +193,12 @@ function StoredSecretInput({
     <div data-slot="stored-secret" className="flex items-center gap-2">
       <div className="min-w-0 flex-1">
         <SecretInput
-          ref={input}
+          ref={setMain}
           disabled={disabled}
           value={value.action === 'replace' ? value.value : ''}
           onChange={(event) => onValueChange({ action: 'replace', value: event.target.value })}
           {...props}
+          id={groupId}
         />
       </div>
       {stored ? (
@@ -166,8 +206,9 @@ function StoredSecretInput({
           type="button"
           variant="ghost"
           size="sm"
+          {...named('keep')}
           disabled={disabled}
-          onClick={() => onValueChange({ action: 'keep' })}
+          onClick={() => change({ action: 'keep' })}
         >
           Keep current
         </Button>
@@ -188,7 +229,10 @@ interface OneTimeSecretProps extends Omit<React.ComponentProps<'div'>, 'children
   onSecured?: () => void;
 }
 
-/** A freshly created secret, shown exactly once with a way to copy it. */
+/**
+ * A freshly created secret, shown once with a copy button. If the browser refuses to copy, the
+ * value is selected so the user can copy it with the keyboard.
+ */
 function OneTimeSecret({
   label,
   value,
@@ -198,12 +242,43 @@ function OneTimeSecret({
   className,
   ...props
 }: OneTimeSecretProps) {
+  const code = useRef<HTMLElement>(null);
+  const [copy, setCopy] = useState<'copied' | 'refused'>();
+  const copyValue = async () => {
+    if (await copyText(value)) {
+      setCopy('copied');
+      onSecured?.();
+      return;
+    }
+    setCopy('refused');
+    if (code.current) window.getSelection()?.selectAllChildren(code.current);
+  };
   return (
     <div data-slot="one-time-secret" className={cn('space-y-2', className)} {...props}>
       <p className="text-sm font-medium">{label}</p>
       <div className="flex items-start gap-1 rounded-md border bg-muted/50 py-1 pr-1 pl-3">
-        <code className="min-w-0 flex-1 py-1.5 font-mono text-sm break-all">{value}</code>
-        <CopyButton value={value} label={`Copy ${label}`} onCopied={onSecured} />
+        <code
+          ref={code}
+          onCopy={() => {
+            // Copying only part of the value does not count.
+            if (window.getSelection()?.toString().trim() !== value) return;
+            setCopy('copied');
+            onSecured?.();
+          }}
+          className="min-w-0 flex-1 py-1.5 font-mono text-sm break-all select-all"
+        >
+          {value}
+        </code>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Copy ${label}`}
+          title={`Copy ${label}`}
+          onClick={() => void copyValue()}
+        >
+          {copy === 'copied' ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+        </Button>
         {downloadAs ? (
           <Button
             type="button"
@@ -221,6 +296,12 @@ function OneTimeSecret({
         ) : null}
       </div>
       <p className="text-sm text-pretty text-muted-foreground">{description}</p>
+      <p role="status" className="text-sm text-pretty empty:hidden">
+        {copy === 'copied' ? 'Copied.' : null}
+        {copy === 'refused'
+          ? 'The browser does not allow copying here. The value is selected: press Ctrl+C or Cmd+C.'
+          : null}
+      </p>
     </div>
   );
 }

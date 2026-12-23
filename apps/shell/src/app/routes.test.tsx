@@ -159,7 +159,6 @@ describe('preset routes', () => {
           basePath: acme.mount,
           state: 'loaded',
           definition: {
-            id: acme.name,
             label: 'Acme infrastructure',
             routes: [
               { index: true, Component: Clusters },

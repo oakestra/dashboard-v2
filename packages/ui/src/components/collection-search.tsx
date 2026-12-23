@@ -7,7 +7,7 @@ interface CollectionSearchProps {
   label: string;
   placeholder: string;
   value: string;
-  onChange: (value: string) => void;
+  onValueChange: (value: string) => void;
 }
 
 /**
@@ -41,7 +41,12 @@ export function useSearchText(controlled: string, onChange: (value: string) => v
 }
 
 /** The search box of a `DataTable` or `DataList`. */
-export function CollectionSearch({ label, placeholder, value, onChange }: CollectionSearchProps) {
+export function CollectionSearch({
+  label,
+  placeholder,
+  value,
+  onValueChange,
+}: CollectionSearchProps) {
   return (
     <div className="relative w-full sm:max-w-xs">
       <SearchIcon
@@ -54,7 +59,11 @@ export function CollectionSearch({ label, placeholder, value, onChange }: Collec
         placeholder={placeholder}
         className="pl-9"
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => onValueChange(event.target.value)}
+        // The list filters while typing. Inside a form Enter would submit the form.
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.preventDefault();
+        }}
       />
     </div>
   );

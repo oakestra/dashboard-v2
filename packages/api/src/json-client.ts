@@ -7,8 +7,16 @@ import {
   apiErrorFromResponse,
   defaultServiceLabel,
   isApiError,
+  isMarkedSessionAlive,
   networkErrorMessage,
 } from './errors.ts';
+import {
+  createServerEventParser,
+  type EventsResumeState,
+  type ServerEvent,
+} from './server-events.ts';
+
+export type { EventsResumeState, ServerEvent } from './server-events.ts';
 
 export type JsonClientMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -27,6 +35,13 @@ export interface JsonClientOptions {
   /** Names the backend in fallback messages; defaults to one derived from `service`. */
   serviceLabel?: string;
 }
+
+/**
+ * A path below the base URL: a string that is used as it is, or a list of segments that are each
+ * URI-encoded, so `['pools', id]` is safe for any id. An empty segment, `.` and `..` are refused:
+ * they would turn the request into one for another resource.
+ */
+export type JsonPath = string | readonly (string | number)[];
 
 /** Repeated keys come from arrays. `undefined`, `null` and `''` are left out. */
 export type JsonQuery = Record<
@@ -65,6 +80,26 @@ export interface StreamOptions extends JsonRequestOptions {
   method?: JsonClientMethod;
 }
 
+export interface EventsOptions<T> extends StreamOptions {
+  /**
+   * How to read the `data` of an event. `json` (the default) parses it and keeps data that is not JSON
+   * as text. Use `text` for a stream of plain text, where a chunk like `1.0` or `true` would
+   * otherwise arrive as a number or a boolean.
+   */
+  parse?: 'json' | 'text';
+  /** Any Standard Schema, checked against the `data` of every event. */
+  schema?: StandardSchemaV1<unknown, T>;
+  /** Resumes after this event (`Last-Event-ID`), if the server supports it. */
+  lastEventId?: string;
+  /** Called once the server has accepted the stream, before the first event. */
+  onOpen?: () => void;
+  /**
+   * Called as the stream is read, after the events received so far were handed out, with what is
+   * needed to continue it later. Servers may send `id:` and `retry:` without an event.
+   */
+  onResumeState?: (state: EventsResumeState) => void;
+}
+
 interface Call {
   method: string;
   path: string;
@@ -83,23 +118,23 @@ export interface JsonClient {
   readonly serviceLabel: string;
   request<Schema extends StandardSchemaV1>(
     method: JsonClientMethod,
-    path: string,
+    path: JsonPath,
     options: JsonSchemaOptions<Schema>,
   ): Promise<Output<Schema>>;
   request<T = unknown>(
     method: JsonClientMethod,
-    path: string,
+    path: JsonPath,
     options?: JsonRequestOptions,
   ): Promise<T>;
   /** Like `request`, but with the status and headers (a DELETE that answers 200 or 204). */
   send<Schema extends StandardSchemaV1>(
     method: JsonClientMethod,
-    path: string,
+    path: JsonPath,
     options: JsonSchemaOptions<Schema>,
   ): Promise<JsonResponse<Output<Schema>>>;
   send<T = unknown>(
     method: JsonClientMethod,
-    path: string,
+    path: JsonPath,
     options?: JsonRequestOptions,
   ): Promise<JsonResponse<T>>;
   get: Shorthand;
@@ -112,15 +147,32 @@ export interface JsonClient {
    * answer is read and thrown as an `ApiError` like in `request`. No Accept header is set unless
    * given.
    */
-  stream(path: string, options?: StreamOptions): Promise<Response>;
+  stream(path: JsonPath, options?: StreamOptions): Promise<Response>;
+  /**
+   * The server-sent events of one connection. The request goes out when the iteration starts and
+   * is cancelled when it stops (`break`) or `signal` aborts. The loop ends when the server closes
+   * the stream, at once for a 204; a refused, broken or invalid stream throws an `ApiError`.
+   *
+   * ```ts
+   * const reply = client.events('/chat', { method: 'POST', body, signal, parse: 'text' });
+   * for await (const { data } of reply) {
+   *   if (data !== '[DONE]') append(data);
+   * }
+   * ```
+   */
+  events<T = string>(
+    path: JsonPath,
+    options: EventsOptions<T> & { parse: 'text' },
+  ): AsyncGenerator<ServerEvent<T>>;
+  events<T = unknown>(path: JsonPath, options?: EventsOptions<T>): AsyncGenerator<ServerEvent<T>>;
 }
 
 interface Shorthand {
   <Schema extends StandardSchemaV1>(
-    path: string,
+    path: JsonPath,
     options: JsonSchemaOptions<Schema>,
   ): Promise<Output<Schema>>;
-  <T = unknown>(path: string, options?: JsonRequestOptions): Promise<T>;
+  <T = unknown>(path: JsonPath, options?: JsonRequestOptions): Promise<T>;
 }
 
 /**
@@ -130,6 +182,14 @@ interface Shorthand {
  */
 function parseBody(text: string): unknown {
   if (text.trim() === '') return undefined;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
+  }
+}
+
+function parseEventData(text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
   } catch {
@@ -162,6 +222,27 @@ function searchFrom(query: JsonQuery | undefined): string {
   return search.size > 0 ? `?${search.toString()}` : '';
 }
 
+function pathFrom(path: JsonPath): string {
+  if (typeof path === 'string') return path === '' || path.startsWith('/') ? path : `/${path}`;
+  return path
+    .map((segment) => {
+      const text = String(segment);
+      // `DELETE /pools/` for a missing id could empty the collection, and the URL parser resolves
+      // dots even when they are escaped.
+      if (text === '' || text === '.' || text === '..') {
+        throw new Error(`"${text}" cannot be a path segment (in ${JSON.stringify(path)}).`);
+      }
+      return `/${encodeURIComponent(text)}`;
+    })
+    .join('');
+}
+
+// Header values are bytes; an id may hold any character, so it goes out as UTF-8 like EventSource
+// sends it.
+function headerBytes(text: string): string {
+  return Array.from(new TextEncoder().encode(text), (byte) => String.fromCharCode(byte)).join('');
+}
+
 function isAbort(error: unknown, signal: AbortSignal | undefined): boolean {
   // An abort with a custom reason rejects with that reason, not with an AbortError.
   if (signal?.aborted) return true;
@@ -180,11 +261,11 @@ export function createJsonClient(options: JsonClientOptions): JsonClient {
 
   function build(
     method: string,
-    path: string,
+    path: JsonPath,
     init: JsonRequestOptions,
     accept: string | undefined,
   ): { request: Request; call: Call } {
-    const relative = path === '' || path.startsWith('/') ? path : `/${path}`;
+    const relative = pathFrom(path);
     const suffix = searchFrom(init.query);
     const headers = new Headers();
     if (accept) headers.set('Accept', accept);
@@ -228,7 +309,7 @@ export function createJsonClient(options: JsonClientOptions): JsonClient {
 
   async function exchange(
     method: string,
-    path: string,
+    path: JsonPath,
     init: JsonRequestOptions,
     accept: string | undefined,
     readBody: boolean,
@@ -249,6 +330,7 @@ export function createJsonClient(options: JsonClientOptions): JsonClient {
         body,
         service,
         serviceLabel,
+        sessionAlive: isMarkedSessionAlive(response) || undefined,
       });
     }
     return { response, body, call };
@@ -275,7 +357,7 @@ export function createJsonClient(options: JsonClientOptions): JsonClient {
 
   async function send(
     method: JsonClientMethod,
-    path: string,
+    path: JsonPath,
     init: JsonRequestOptions & { schema?: StandardSchemaV1 } = {},
   ): Promise<JsonResponse> {
     const { response, body, call } = await exchange(method, path, init, 'application/json', true);
@@ -289,15 +371,69 @@ export function createJsonClient(options: JsonClientOptions): JsonClient {
 
   async function request(
     method: JsonClientMethod,
-    path: string,
+    path: JsonPath,
     init?: JsonRequestOptions & { schema?: StandardSchemaV1 },
   ): Promise<unknown> {
     return (await send(method, path, init)).body;
   }
 
+  async function* events<T>(
+    path: JsonPath,
+    init: EventsOptions<T> = {},
+  ): AsyncGenerator<ServerEvent<T>> {
+    const { signal, schema, parse = 'json', lastEventId, onOpen, onResumeState } = init;
+    const headers = new Headers(init.headers);
+    if (lastEventId) headers.set('Last-Event-ID', headerBytes(lastEventId));
+    const { response, call } = await exchange(
+      init.method ?? 'GET',
+      path,
+      { ...init, headers },
+      'text/event-stream',
+      false,
+    );
+    if (response.status === 204 || !response.body) return;
+    const reader = response.body.getReader();
+    // Not every fetch wrapper ties the body to the signal, and a pending read would never settle.
+    const cancel = () => void reader.cancel().catch(() => undefined);
+    signal?.addEventListener('abort', cancel);
+    try {
+      signal?.throwIfAborted();
+      // A proxy's HTML page or a JSON answer would otherwise read as a stream without events.
+      if (!/^text\/event-stream\b/i.test(response.headers.get('Content-Type') ?? '')) {
+        throw new ApiError(`The ${serviceLabel} did not answer with an event stream.`, {
+          kind: 'invalid-response',
+          status: response.status,
+          ...call,
+          service,
+          code: INVALID_RESPONSE_CODE,
+        });
+      }
+      onOpen?.();
+      const parser = createServerEventParser(lastEventId);
+      const decoder = new TextDecoder();
+      for (;;) {
+        const chunk = await reader.read().catch((error: unknown) => {
+          throw failed(error, signal, call);
+        });
+        signal?.throwIfAborted();
+        if (chunk.done) return;
+        for (const event of parser.push(decoder.decode(chunk.value, { stream: true }))) {
+          let data = parse === 'text' ? event.data : parseEventData(event.data);
+          if (schema) data = await validate(schema, data, response.status, call);
+          signal?.throwIfAborted();
+          yield { ...event, data: data as T };
+        }
+        onResumeState?.(parser.resumeState());
+      }
+    } finally {
+      signal?.removeEventListener('abort', cancel);
+      cancel();
+    }
+  }
+
   const shorthand =
     (method: JsonClientMethod): Shorthand =>
-    (path: string, init?: JsonRequestOptions & { schema?: StandardSchemaV1 }) =>
+    (path: JsonPath, init?: JsonRequestOptions & { schema?: StandardSchemaV1 }) =>
       request(method, path, init) as never;
 
   return {
@@ -315,5 +451,6 @@ export function createJsonClient(options: JsonClientOptions): JsonClient {
       const { response } = await exchange(init.method ?? 'GET', path, init, undefined, false);
       return response;
     },
+    events,
   };
 }

@@ -60,7 +60,7 @@ function GeoMap({ prefix }: { prefix: Prefix }) {
   const radius = Number(threshold);
   return (
     <LocationMap
-      ariaLabel="Preferred location"
+      label="Preferred location"
       className="h-56 w-full"
       locations={[
         {

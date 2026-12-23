@@ -1,4 +1,4 @@
-import type { Service, SlaMicroservice } from '@oakestra/api';
+import { SERVICE_RUNTIME_KEYS, type Service, type SlaMicroservice } from '@oakestra/api';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -9,7 +9,12 @@ import {
   toSlaMicroservice,
 } from './convert';
 import { buildSla, importSla, type SlaContext } from './document';
-import { defaultConstraint, defaultServiceValues, serviceFormSchema } from './schema';
+import {
+  defaultConstraint,
+  defaultServiceValues,
+  serviceFormSchema,
+  uniqueServiceSchema,
+} from './schema';
 
 const context: SlaContext = {
   customerId: 'org1',
@@ -25,13 +30,14 @@ const full: SlaMicroservice = {
   memory: 256,
   vcpus: 2,
   vgpus: 1,
+  vram: 8000.5,
   storage: 10,
   bandwidth_in: 100,
   bandwidth_out: 200,
   port: '8081:80/tcp;53:53/udp',
-  cmd: ['/bin/sh', '-c'],
-  args: ['echo hi'],
-  environment: ['MODE=prod', 'URL=http://x/?a=b'],
+  cmd: ['/bin/sh', '-c', ''],
+  args: [' echo hi ', '', 'x'],
+  environment: ['MODE=prod', 'URL=http://x/?a=b', 'EMPTY=', 'BARE'],
   one_shot: true,
   added_files: ['http://files/a.txt'],
   addresses: {
@@ -40,19 +46,31 @@ const full: SlaMicroservice = {
     instances: [{ from: '10.30.1.1', to: '10.30.1.9', start: '10.30.1.1' }],
   },
   constraints: [
-    { type: 'latency', area: 'munich-1', threshold: 30, rigidness: 0.9, convergence_time: 300 },
+    {
+      type: 'latency',
+      area: 'munich-1',
+      threshold: 30,
+      rigidness: 0.9,
+      convergence_time: 300,
+      needs: ['x'],
+    },
     { type: 'geo', location: '(11.58,48.14)', threshold: 50, rigidness: 1, convergence_time: 60 },
     { type: 'clusters', allowed: ['c1', 'c2'] },
-    { type: 'direct', cluster: 'c1', node: 'node-a' },
+    { type: 'direct', cluster: 'c1', node: 'node-a', note: 'n' },
     { type: 'addons', needs: ['gpu'] },
   ],
   connectivity: [
     {
       target_microservice_id: 'abc',
-      con_constraints: [{ type: 'latency', threshold: 20, rigidness: 0.9, convergence_time: 300 }],
+      note: 'n',
+      con_constraints: [
+        { type: 'latency', threshold: 20, rigidness: 0.9, convergence_time: 300 },
+        { type: 'jitter', threshold: 5, rigidness: 0.5, convergence_time: 60, window: 10 },
+      ],
     },
   ],
   volumes: [{ volume_id: 'v1', csi_driver: 'nfs' }],
+  future: 1,
 };
 
 describe('service form schema', () => {
@@ -91,6 +109,18 @@ describe('service form schema', () => {
     ).toBe(false);
   });
 
+  it('rejects a name another service of the namespace has', () => {
+    const schema = uniqueServiceSchema([
+      { microservice_name: 'nginx', microservice_namespace: 'shop' },
+    ]);
+    const at = (namespace: string) =>
+      schema.safeParse({ ...defaultServiceValues(namespace), name: 'nginx', code: 'nginx' });
+    expect(at('shop').error?.issues).toMatchObject([
+      { path: ['name'], message: 'A service nginx.shop already exists in this application' },
+    ]);
+    expect(at('other').success).toBe(true);
+  });
+
   it('rejects malformed addresses and ports', () => {
     const base = { ...defaultServiceValues(), name: 'web', code: 'nginx' };
     expect(
@@ -114,6 +144,28 @@ describe('SLA conversion', () => {
     const parsed = serviceFormSchema.safeParse(values);
     expect(parsed.success).toBe(true);
     expect(toSlaMicroservice(values)).toEqual(full);
+  });
+
+  it('drops empty rows the user added at the end of a command, but no other blank', () => {
+    const values = fromSlaMicroservice({ ...full, cmd: ['sh', '-c', ''] });
+    expect(toSlaMicroservice({ ...values, cmd: [...values.cmd, '', ' '] }).cmd).toEqual([
+      'sh',
+      '-c',
+      '',
+    ]);
+    const fresh = { ...defaultServiceValues(), cmd: ['sh', '', '-x', ''] };
+    expect(toSlaMicroservice(fresh).cmd).toEqual(['sh', '', '-x']);
+  });
+
+  it.each([
+    ['docker', 'container'],
+    ['container', 'container'],
+    ['crosvm', 'crosvm'],
+    ['vm', 'crosvm'],
+    ['runc', 'runc'],
+    ['unikernel', 'unikernel'],
+  ])('reads the runtime %s as %s', (virtualization, expected) => {
+    expect(fromSlaMicroservice({ ...full, virtualization }).virtualization).toBe(expected);
   });
 
   it('never exports empty values or a microserviceID', () => {
@@ -149,7 +201,7 @@ describe('SLA conversion', () => {
       constraints: [],
       connectivity: [],
     } as unknown as Service;
-    const values = fromService(service);
+    const values = fromService(service, []);
     expect(values.name).toBe('frontendcopy');
     expect(values.virtualization).toBe('container');
     expect(values.ports).toEqual([{ host: '8081', container: '80', protocol: 'tcp' }]);
@@ -172,7 +224,7 @@ describe('SLA conversion', () => {
         closest_ip: '10.30.1.1',
       },
     } as unknown as Service;
-    const values = fromService(service);
+    const values = fromService(service, []);
     expect(values.addresses).toMatchObject({ rr_ip: '', rr_ip_v6: '', closest_ip: '10.30.1.1' });
     const body = toSlaMicroservice(values);
     expect(JSON.stringify(body)).not.toMatch(/10\.30\.0\.5|fdff::5/);
@@ -188,19 +240,36 @@ describe('SLA conversion', () => {
       code: 'nginx',
       volumes,
     } as unknown as Service;
-    const values = fromService(service);
+    const values = fromService(service, []);
     expect(values.extra).toEqual({ volumes });
     expect(toSlaMicroservice(values).volumes).toEqual(volumes);
   });
 
-  it('keeps a long duplicate name within 32 characters', () => {
-    const service = {
-      _id: 's1',
-      microservice_name: 'a'.repeat(32),
-      microservice_namespace: 'shop',
-      code: 'x',
-    } as unknown as Service;
-    expect(fromService(service).name).toHaveLength(32);
+  it('takes over everything a stored service has except its runtime state', () => {
+    const runtime = Object.fromEntries([...SERVICE_RUNTIME_KEYS].map((key) => [key, 'runtime']));
+    const stored = { ...full, ...runtime, addresses: { closest_ip_v6: '::1' } };
+    const copy = toSlaMicroservice(fromService(stored as unknown as Service, []));
+    expect(copy).toEqual({
+      ...full,
+      microservice_name: 'apicopy',
+      addresses: { closest_ip_v6: '::1' },
+    });
+  });
+
+  it('gives a copy the first free name of at most 32 characters', () => {
+    const named = (microservice_name: string, microservice_namespace = 'shop') =>
+      ({ _id: 's', microservice_name, microservice_namespace, code: 'x' }) as unknown as Service;
+    const nginx = named('nginx');
+    expect(fromService(nginx, [nginx]).name).toBe('nginxcopy');
+    expect(fromService(nginx, [nginx, named('nginxcopy')]).name).toBe('nginxcopy2');
+    expect(fromService(named('nginxcopy'), [nginx, named('nginxcopy')]).name).toBe('nginxcopy2');
+    expect(fromService(nginx, [named('nginxcopy', 'other')]).name).toBe('nginxcopy');
+    const long = 'a'.repeat(32);
+    const first = fromService(named(long), []).name;
+    expect(first).toHaveLength(32);
+    const second = fromService(named(long), [named(first)]).name;
+    expect(second).toHaveLength(32);
+    expect(second).toMatch(/copy2$/);
   });
 });
 
@@ -236,7 +305,7 @@ describe('unikernel architecture', () => {
     expect(fromSlaMicroservice(unikernel).arch).toEqual(['amd64']);
     expect(toSlaMicroservice(fromSlaMicroservice(unikernel)).arch).toEqual(['amd64']);
     const stored = { ...unikernel, _id: 's1', instance_list: [] } as unknown as Service;
-    expect(fromService(stored).arch).toEqual(['amd64']);
+    expect(fromService(stored, []).arch).toEqual(['amd64']);
   });
 
   it('is not sent for containers, whatever an imported file carried', () => {
@@ -291,6 +360,17 @@ describe('SLA documents', () => {
     expect(built.applications[0]?.applicationID).toBe('app1');
   });
 
+  it('changes the runtime "vm", which no cluster offers, and says so', () => {
+    const result = importSla(
+      v2({}, { microservices: [{ ...full, virtualization: 'vm' }] }),
+      context,
+    );
+    expect(result.ok && result.microservices[0]?.virtualization).toBe('crosvm');
+    expect(result.ok && result.warnings).toEqual([
+      'No cluster offers the runtime "vm" of api. It was changed to "crosvm".',
+    ]);
+  });
+
   it('explains broken files', () => {
     const bad = importSla('{nope', context);
     expect(!bad.ok && bad.error).toMatch(/not valid JSON/);
@@ -320,7 +400,12 @@ describe('server field errors', () => {
   it('puts errors of the one service on the control that edits the value', () => {
     expect(formFieldOfSlaPath(at('microservice_name'))).toBe('name');
     expect(formFieldOfSlaPath(at('memory'))).toBe('memory');
-    expect(formFieldOfSlaPath(at('cmd.1'))).toBe('cmd');
+    expect(formFieldOfSlaPath(at('cmd'))).toBe('cmd');
+    expect(formFieldOfSlaPath(at('cmd.1'))).toBe('cmd.1');
+    expect(formFieldOfSlaPath(at('added_files.0'))).toBe('added_files.0');
+    // The empty first row was not sent, so the backend's first file is the second row.
+    expect(formFieldOfSlaPath(at('added_files.0'), ['', '/etc/a'])).toBe('added_files.1');
+    expect(formFieldOfSlaPath(at('arch.0'))).toBe('arch');
     expect(formFieldOfSlaPath(at('addresses.rr_ip'))).toBe('addresses.rr_ip');
     expect(formFieldOfSlaPath(at('constraints.2.area'))).toBe('constraints.2.area');
   });

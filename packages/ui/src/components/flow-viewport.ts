@@ -27,6 +27,24 @@ export interface ViewportFit {
 // zoom controls still go further out, down to React Flow's own minZoom.
 export const MIN_READABLE_ZOOM = 0.8;
 
+export type FrameSide = 'left' | 'right' | 'top' | 'bottom';
+
+/** The sides of the frame where part of the graph is cut off. */
+export function hiddenSides(
+  size: { width: number; height: number },
+  { x, y, zoom }: { x: number; y: number; zoom: number },
+  frame: { width: number; height: number },
+): FrameSide[] {
+  // Not measured yet. The 1px tolerance below is for rounding.
+  if (frame.width === 0) return [];
+  const sides: FrameSide[] = [];
+  if (x < -1) sides.push('left');
+  if (x + size.width * zoom > frame.width + 1) sides.push('right');
+  if (y < -1) sides.push('top');
+  if (y + size.height * zoom > frame.height + 1) sides.push('bottom');
+  return sides;
+}
+
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
 /**

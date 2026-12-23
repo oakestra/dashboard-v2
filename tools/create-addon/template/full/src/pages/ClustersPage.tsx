@@ -1,4 +1,4 @@
-import { clustersQuery, useAddonPath, useOakestraApi } from '@oakestra/dashboard-sdk';
+import { clustersQuery, useAddonPath, useOakestraApi, type Cluster } from '@oakestra/dashboard-sdk';
 import {
   EmptyState,
   Item,
@@ -15,8 +15,6 @@ import { DataList } from '@oakestra/ui/data-table';
 import { useQuery } from '@tanstack/react-query';
 import { ServerIcon } from 'lucide-react';
 import { Link } from 'react-router';
-
-import type { Cluster } from '../queries';
 
 // Module scope: DataList rebuilds its row model when this function changes.
 const searchValue = (cluster: Cluster) => `${cluster.cluster_name} ${cluster._id}`;

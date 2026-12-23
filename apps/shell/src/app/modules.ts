@@ -28,11 +28,11 @@ export const coreModules: readonly CoreModule[] = [
  * same name replaces the linked one under its mount. The mount is a public URL, like a core route.
  */
 export const linkedAddons: readonly LinkedAddon[] = [
-  { definition: applications, mount: '/applications' },
-  { definition: help, mount: '/help' },
-  { definition: users, mount: '/users' },
-  { definition: organizations, mount: '/organizations' },
-  { definition: infrastructure, mount: '/infrastructure' },
+  { name: 'applications', definition: applications, mount: '/applications' },
+  { name: 'help', definition: help, mount: '/help' },
+  { name: 'users', definition: users, mount: '/users' },
+  { name: 'organizations', definition: organizations, mount: '/organizations' },
+  { name: 'infrastructure', definition: infrastructure, mount: '/infrastructure' },
 ];
 
 /** Modules a preset cannot switch off: without `auth` nobody could log in. */
@@ -54,7 +54,5 @@ export function selectLinkedAddons(
   preset: Pick<Preset, 'modules' | 'addons'>,
 ): LinkedAddon[] {
   const replaced = new Set(preset.addons.map((addon) => addon.name));
-  return linked.filter(
-    ({ definition: { id } }) => !replaced.has(id) && isModuleSelected(preset, id),
-  );
+  return linked.filter(({ name }) => !replaced.has(name) && isModuleSelected(preset, name));
 }

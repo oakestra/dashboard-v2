@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import type * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { EmptyState } from './empty-state';
@@ -21,7 +22,7 @@ describe('Page', () => {
 
   it('keeps the header while the title loads and hides the actions', () => {
     render(
-      <Page title={undefined} fallbackTitle="Application" pending actions={<button>Delete</button>}>
+      <Page title={undefined} fallbackTitle="Application" loading actions={<button>Delete</button>}>
         body
       </Page>,
     );
@@ -47,15 +48,38 @@ describe('Page', () => {
         </Page>
       </PageChromeProvider>,
     );
-    expect(setTitle).toHaveBeenLastCalledWith(expect.any(String), 'Service');
+    expect(setTitle).toHaveBeenLastCalledWith(expect.any(String), 'Service', {
+      loading: false,
+    });
     rerender(
       <PageChromeProvider setTitle={setTitle}>
         <Page title="frontend">body</Page>
       </PageChromeProvider>,
     );
-    expect(setTitle).toHaveBeenLastCalledWith(expect.any(String), 'frontend');
+    expect(setTitle).toHaveBeenLastCalledWith(expect.any(String), 'frontend', {
+      loading: false,
+    });
     unmount();
     expect(setTitle).toHaveBeenLastCalledWith(expect.any(String), null);
+  });
+
+  it('tells the host whether the title is final or stands in for one that is loading', () => {
+    const setTitle = vi.fn();
+    const page = (props: Partial<React.ComponentProps<typeof Page>>) => (
+      <PageChromeProvider setTitle={setTitle}>
+        <Page title={undefined} fallbackTitle="Service" {...props}>
+          body
+        </Page>
+      </PageChromeProvider>
+    );
+    const { rerender } = render(page({ loading: true }));
+    expect(setTitle).toHaveBeenLastCalledWith(expect.any(String), 'Service', { loading: true });
+    // Loading ended without a name (an error, not found): the same words are now the title.
+    rerender(page({ loading: false }));
+    expect(setTitle).toHaveBeenLastCalledWith(expect.any(String), 'Service', { loading: false });
+    // A title known early is final, whatever else of the page still loads.
+    rerender(page({ loading: true, title: 'frontend' }));
+    expect(setTitle).toHaveBeenLastCalledWith(expect.any(String), 'frontend', { loading: false });
   });
 
   it('numbers headings from the page down', () => {

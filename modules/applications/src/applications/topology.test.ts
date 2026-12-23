@@ -52,7 +52,7 @@ describe('buildApplicationTopology', () => {
     ]);
     expect(nodes[0]).toMatchObject({ label: 'alpha', description: '1 service' });
     expect(nodes.find((n) => n.id === 'placement:s1:c1')).toMatchObject({
-      description: '1/2 running',
+      description: '1/2 running, 1 failed',
       tone: 'destructive',
     });
     expect(nodes.find((n) => n.id === 'placement:s2:c2')?.description).toBe('2/2 running');
@@ -215,6 +215,47 @@ describe('buildApplicationTopology', () => {
     );
     expect(nodes.find((n) => n.id === 'placement:s1:c1')?.pulse).toBe(true);
     expect(nodes.some((n) => n.href !== undefined)).toBe(false);
+  });
+
+  it('shows the instance that found no place next to the running ones', () => {
+    const partly = service('s1', 'wide', {
+      status: 'NO_WORKER_CAPACITY',
+      connectivity: calls('s2'),
+      instance_list: [instance('RUNNING', 'c1'), instance('NO_WORKER_CAPACITY', 'c2')],
+    });
+    const { nodes, edges } = buildApplicationTopology(
+      [partly, service('s2', 'b', { instance_list: [instance('RUNNING', 'c1')] })],
+      [cluster('c1', 'edge'), cluster('c2', 'full')],
+    );
+    expect(nodes.find((n) => n.id === 'placement:s1:c1')?.description).toBe('1/1 running');
+    expect(nodes.find((n) => n.id === 'placement:s1:none')).toMatchObject({
+      group: UNPLACED_GROUP_ID,
+      tone: 'warning',
+      description: '1 instance not placed',
+    });
+    // Calls start where the service runs, not at the part that is missing.
+    expect(pairs(edges)).toEqual(['placement:s1:c1>placement:s2:c1']);
+  });
+
+  it('shows a request the root scheduler turned down next to running instances', () => {
+    const { nodes } = buildApplicationTopology(
+      [
+        service('s1', 'a', {
+          status: 'NoActiveClusterWithCapacity',
+          instance_list: [instance('RUNNING', 'c1')],
+        }),
+      ],
+      [cluster('c1', 'edge')],
+    );
+    expect(nodes.find((n) => n.id === 'placement:s1:none')?.description).toBe('No capacity');
+  });
+
+  it('calls an undeployed service that, whatever status it was left with', () => {
+    const { nodes } = buildApplicationTopology([service('s1', 'a', { status: 'RUNNING' })], []);
+    expect(nodes.find((n) => n.id === 'placement:s1:none')).toMatchObject({
+      description: 'Not deployed',
+      tone: 'neutral',
+    });
   });
 
   it('keeps an instance the cluster found no worker for out of that cluster', () => {

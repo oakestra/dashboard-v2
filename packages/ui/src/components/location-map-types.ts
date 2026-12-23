@@ -1,3 +1,5 @@
+import type { StatusTone } from './status-badge';
+
 /**
  * Structurally the `ClusterLocation` of @oakestra/api (this package cannot import it), so the
  * result of `parseClusterLocation()` can be passed in directly.
@@ -16,12 +18,11 @@ export interface MapLocation {
   radiusKm?: number;
   label: string;
   /** Marker and circle color. `warning` flags a location that needs a look (inactive cluster). */
-  tone?: MapLocationTone;
+  /** A status; a place without one is drawn in the primary colour. */
+  tone?: StatusTone;
   /** Makes the marker a link, e.g. to the detail page of what sits there. */
   href?: string;
 }
-
-export type MapLocationTone = 'default' | 'warning' | 'muted';
 
 /**
  * Converts a parsed `cluster_location` (`parseClusterLocation` from @oakestra/api) into a map location. Returns null when the cluster has no

@@ -52,15 +52,19 @@ describe('useListParams', () => {
   });
 
   it('removes a part from the URL when it returns to its default', () => {
-    const { result } = renderList('/x?sort=newest&page=2', { defaultSort: 'name' });
-    act(() => result.current.list.dataList.onSortChange('name'));
-    expect(result.current.location.search).toBe('?page=2');
+    const { result } = renderList('/x?page=2&sort=newest', { defaultSort: 'name' });
     act(() => result.current.list.dataList.onPaginationChange({ pageIndex: 0, pageSize: 25 }));
+    expect(result.current.location.search).toBe('?sort=newest');
+    act(() => result.current.list.dataList.onSortChange('name'));
     expect(result.current.location.search).toBe('');
   });
 
-  it('goes back to the first page when the search or a filter changes', () => {
+  it('goes back to the first page when the search, a filter or the sort changes', () => {
     const { result } = renderList('/x?page=4', { filters: ['status'] });
+    act(() => result.current.list.dataList.onSortChange('newest'));
+    expect(result.current.location.search).toBe('?sort=newest');
+    act(() => result.current.list.dataList.onSortChange(''));
+
     act(() => result.current.list.filters.status.onValueChange('failed'));
     expect(result.current.location.search).toBe('?status=failed');
 

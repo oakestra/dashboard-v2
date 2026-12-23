@@ -16,7 +16,7 @@ const meta = {
     },
   },
   args: {
-    ariaLabel: 'Example graph',
+    label: 'Example graph',
     direction: 'LR',
     nodes: [
       { id: 'app', label: 'web-shop', kind: 'primary', description: '3 services' },
@@ -90,7 +90,7 @@ const topologyEdges: FlowEdge[] = [
 
 /** Selection lives in the caller: click a node or press Enter on it. */
 export const Topology: Story = {
-  args: { ariaLabel: 'Application topology', nodes: topologyNodes, edges: topologyEdges },
+  args: { label: 'Application topology', nodes: topologyNodes, edges: topologyEdges },
   render: function Render(args) {
     const [selected, setSelected] = useState<string | null>(null);
     return (
@@ -110,7 +110,7 @@ export const Topology: Story = {
  */
 export const HoverAndSelection: Story = {
   args: {
-    ariaLabel: 'Application topology',
+    label: 'Application topology',
     nodes: topologyNodes.map(({ href: _href, ...node }) => node),
     edges: topologyEdges,
   },
@@ -152,7 +152,7 @@ const blockers: Record<string, string | undefined> = {
  */
 export const Placement: Story = {
   args: {
-    ariaLabel: 'Placement of api',
+    label: 'Placement of api',
     nodes: [
       { id: 'service', label: 'api', kind: 'primary', tone: 'destructive' },
       ...clusters.map((name): FlowNode => ({
@@ -183,7 +183,7 @@ export const Placement: Story = {
  */
 export const ItemMeters: Story = {
   args: {
-    ariaLabel: 'Cluster load',
+    label: 'Cluster load',
     nodes: [
       {
         id: 'root',
@@ -224,7 +224,7 @@ export const ItemMeters: Story = {
 
 /** Top to bottom, as for a fleet of clusters and their workers. */
 export const TopToBottom: Story = {
-  args: { ...Topology.args, direction: 'TB', ariaLabel: 'Fleet' },
+  args: { ...Topology.args, direction: 'TB', label: 'Fleet' },
 };
 
 /**
@@ -233,7 +233,7 @@ export const TopToBottom: Story = {
  */
 export const ReducedMotion: Story = {
   args: {
-    ariaLabel: 'Animated edges',
+    label: 'Animated edges',
     nodes: [
       { id: 'a', label: 'producer', tone: 'info', pulse: true },
       { id: 'b', label: 'consumer', tone: 'success' },

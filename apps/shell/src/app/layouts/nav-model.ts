@@ -1,15 +1,9 @@
-import {
-  hasAnyRole,
-  type CurrentUser,
-  type NavGroup,
-  type NavItem,
-  type NavSubItem,
-} from '@oakestra/dashboard-sdk';
+import type { CurrentUser, NavGroup, NavItem, NavSubItem } from '@oakestra/dashboard-sdk';
+import { compareOrder, isContributionVisible } from '@oakestra/dashboard-sdk/host';
 
 import { addonLabel, type AddonEntry } from '../../core/addons/addon-registry';
 import type { Preset } from '../../core/config/preset';
 import {
-  compareOrder,
   navItemKey,
   sourceKey,
   type ContributionSource,
@@ -31,7 +25,7 @@ export interface NavEntry {
 
 /**
  * Attaches the visible, sorted sub-items to each nav item. Top-level items were already filtered
- * and sorted by the registry; sub-items follow the same rules (`roles`, then `order`, then
+ * and sorted by the registry; sub-items follow the same rules (`roles` and `visible`, then `order`, then
  * declaration order).
  */
 export function buildNavEntries(
@@ -41,7 +35,7 @@ export function buildNavEntries(
   return items.map(({ item, source }) => {
     const key = navItemKey(source, item.id);
     const children = (item.children ?? [])
-      .filter((child) => hasAnyRole(user, child.roles))
+      .filter((child) => isContributionVisible('nav.items', child, user))
       .sort((a, b) => compareOrder(a.order, b.order))
       .map((child) => ({ key: `${key}/${child.id}`, item: child }));
     return { key, item, source, children };

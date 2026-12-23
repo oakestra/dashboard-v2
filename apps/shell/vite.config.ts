@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 import { msw } from 'msw/vite';
 import { defineConfig, type Connect, type Plugin, type ProxyOptions } from 'vite';
 
-import { isolated } from './dev-proxy.ts';
+import { isolated, overriddenAddonBackends } from './dev-proxy.ts';
 
 const addonsManagerUrl = process.env.ADDONS_MANAGER_URL ?? 'http://localhost:11101';
 const marketplaceUrl = process.env.MARKETPLACE_URL ?? 'http://localhost:11102';
@@ -17,8 +17,9 @@ const addonAssets = (process.env.ADDON_ASSETS ?? '').split(',').flatMap((pair) =
 
 /**
  * Mirrors the nginx `/addon-assets/<name>/` proxy for local runs, e.g.
- * `ADDON_ASSETS=example=http://localhost:5174 pnpm dev`. Usually the dev override is simpler, this
- * is for checking production addon builds (`vite preview`) without Docker.
+ * `ADDON_ASSETS=example=http://localhost:5174 pnpm dev`. For checking production addon builds
+ * (`vite preview`) without Docker; developing an addon only needs the dev override, which also
+ * takes the addon's backend along (overriddenAddonBackends).
  */
 function addonAssetProxies(): Record<string, ProxyOptions> {
   const proxies: Record<string, ProxyOptions> = {};
@@ -31,7 +32,7 @@ function addonAssetProxies(): Record<string, ProxyOptions> {
     };
     // The addon's backend gets the same sandbox headers as in nginx. Vite tries the keys in
     // insertion order, so this one has to come first.
-    proxies[`${prefix}/api/`] = isolated(options);
+    proxies[`${prefix}/api/`] = isolated({ ...options, ws: true });
     proxies[`${prefix}/`] = options;
   }
   return proxies;
@@ -53,7 +54,8 @@ function addonAssetsNotFound(known: string[]): Plugin {
     res.statusCode = 404;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.end(
-      `No proxy for addon ${name} in this dev server; start it with ADDON_ASSETS=${name}=<url>\n`,
+      `This dev server does not know addon ${name}. Open the dashboard with ` +
+        `?addon-override=${name}=<manifest URL>, or start it with ADDON_ASSETS=${name}=<url>.\n`,
     );
   };
   return {
@@ -63,6 +65,21 @@ function addonAssetsNotFound(known: string[]): Plugin {
     },
     configurePreviewServer(server) {
       server.middlewares.use(middleware);
+    },
+  };
+}
+
+/**
+ * Zod's entry exports every translation of its messages as `z.locales`. A shared module keeps all
+ * its exports, because addons may use any of them, so about 200 KB of languages would load with
+ * the first page. The dashboard is English, so only that one is kept.
+ */
+function englishZodOnly(): Plugin {
+  return {
+    name: 'oakestra:english-zod-only',
+    load: {
+      filter: { id: /\/zod\/v4\/locales\/index\.js$/ },
+      handler: () => `export { default as en } from './en.js';`,
     },
   };
 }
@@ -98,10 +115,12 @@ export default defineConfig(({ mode }) => ({
   // it never leaves MSW in dist/, which the image is built from.
   build: { target: 'esnext', outDir: mode === 'demo' ? 'dist-demo' : 'dist' },
   plugins: [
+    overriddenAddonBackends(),
     addonAssetsNotFound(addonAssets.map((entry) => entry.name)),
     // `pnpm dev:mock` (mode "mock") serves MSW's worker script and the demo build emits it. Never
     // added otherwise: in a production build the plugin would emit the worker into dist/.
     mode === 'mock' || mode === 'demo' ? msw({ mode: 'worker-only' }) : null,
+    englishZodOnly(),
     react(),
     tailwindcss(),
     federation({

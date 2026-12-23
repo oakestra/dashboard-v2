@@ -38,6 +38,7 @@
             "minLength": 1
           },
           "sdk": {
+            "description": "SDK range the addon needs. Optional: the build's own manifest decides, this only saves the download.",
             "type": "string"
           },
           "entry": {
@@ -53,7 +54,6 @@
         "required": [
           "name",
           "version",
-          "sdk",
           "entry"
         ],
         "additionalProperties": false

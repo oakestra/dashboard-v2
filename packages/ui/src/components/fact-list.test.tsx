@@ -41,7 +41,6 @@ describe('FactList', () => {
 
   it.each([
     ['sm', '7rem minmax(0px, 1fr)'],
-    ['lg', '12rem minmax(0px, 1fr)'],
     ['auto', 'max-content minmax(0px, 1fr)'],
   ] as const)('takes the label width %s in the rows layout', (labelWidth, columns) => {
     const { container } = render(
@@ -52,6 +51,25 @@ describe('FactList', () => {
     const list = container.querySelector('dl');
     expect(list?.style.gridTemplateColumns).toBe(columns);
     expect(list?.className).not.toContain('grid-cols-[auto_minmax(0,1fr)]');
+  });
+
+  it.each([
+    ['md', '10rem'],
+    ['lg', '12rem'],
+  ] as const)('leaves the wide label column %s to a container query', (labelWidth, track) => {
+    const { container } = render(
+      <FactList labelWidth={labelWidth}>
+        <Fact label="Name">edge</Fact>
+      </FactList>,
+    );
+    const list = container.querySelector('dl');
+    // An inline template would hold on a phone too, where the column leaves no room for values.
+    expect(list?.style.gridTemplateColumns).toBe('');
+    expect(list?.style.getPropertyValue('--fact-label')).toBe(track);
+    expect(list).toHaveClass('@container');
+    expect(screen.getByText('edge').parentElement).toHaveClass(
+      '@md:grid-cols-[var(--fact-label)_minmax(0,1fr)]',
+    );
   });
 
   it('keeps rich values in the value cell', () => {

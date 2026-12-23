@@ -10,7 +10,7 @@ const meta = {
     label: 'clusters',
     placeholder: 'Search clusters',
     value: '',
-    onChange: () => {},
+    onValueChange: () => {},
   },
 } satisfies Meta<typeof CollectionSearch>;
 
@@ -20,7 +20,7 @@ type Story = StoryObj<typeof meta>;
 export const Playground: Story = {
   render: function Render(args) {
     const [value, setValue] = useState(args.value);
-    return <CollectionSearch {...args} value={value} onChange={setValue} />;
+    return <CollectionSearch {...args} value={value} onValueChange={setValue} />;
   },
 };
 
@@ -36,7 +36,7 @@ export const BoundToUrl: Story = {
     });
     return (
       <div className="flex flex-col gap-2">
-        <CollectionSearch {...args} value={text} onChange={setText} />
+        <CollectionSearch {...args} value={text} onValueChange={setText} />
         <p className="text-xs text-muted-foreground">
           ?q=<span className="font-mono">{query}</span>
         </p>

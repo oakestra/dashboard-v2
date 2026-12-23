@@ -1,4 +1,4 @@
-import { useAddonClient, useAddonMutation } from '@oakestra/dashboard-sdk';
+import { useAddonClient, useAddonMutation, useAddonQueryKey } from '@oakestra/dashboard-sdk';
 import { FormSection, Page, QueryState } from '@oakestra/ui';
 import {
   PresetField,
@@ -9,14 +9,16 @@ import {
 } from '@oakestra/ui/form';
 import { useQuery } from '@tanstack/react-query';
 
-import { settingsKey, settingsQuery, settingsSchema, type Settings } from '../queries';
+import { settingsQuery, settingsSchema, type Settings } from '../queries';
 
 // Admins only: the route declares `roles: ['Admin']`.
 export function SettingsPage() {
   const client = useAddonClient();
-  const settings = useQuery(settingsQuery(client));
+  // The shell and all addons share one QueryClient; this puts the addon's name into the key.
+  const settingsKey = useAddonQueryKey()('settings');
+  const settings = useQuery(settingsQuery(client, settingsKey));
   const save = useAddonMutation({
-    mutationFn: (values: Settings) =>
+    mutationFn: (values: Settings, client) =>
       client.put('/settings', { body: values, schema: settingsSchema }),
     // The form shows a failure itself, on the field the backend named or above the sections.
     errorMessage: false,
@@ -26,7 +28,13 @@ export function SettingsPage() {
 
   return (
     <Page title="Settings" description="How __LABEL__ shows the clusters.">
-      <QueryState query={settings} errorTitle="Could not load the settings" skeleton="form">
+      <QueryState
+        query={settings}
+        errorTitle="Could not load the settings"
+        skeleton="form"
+        // Without it a failed refetch can replace the form and lose unsaved changes.
+        keepOnError
+      >
         {(saved) => <SettingsBody saved={saved} save={save.mutateAsync} />}
       </QueryState>
     </Page>

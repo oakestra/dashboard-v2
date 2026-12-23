@@ -1,7 +1,6 @@
 import { createFakeBackend, json, renderInHost } from '@oakestra/dashboard-sdk/testing';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 import { describe, expect, it } from 'vitest';
 
 import type { Settings } from '../queries';
@@ -14,7 +13,6 @@ const saved: Settings = { refreshSeconds: 30, highlightInactive: false, contact:
 function setup(backend = createFakeBackend({ 'GET /settings': () => json(saved) })) {
   const events = userEvent.setup();
   const host = renderInHost(<SettingsPage />, {
-    addon: { addonId: ADDON_ID },
     user: { username: 'admin', roles: ['Admin'] },
     backend,
   });
@@ -60,9 +58,7 @@ describe('SettingsPage', () => {
       'PUT /settings': () =>
         json(
           { message: 'Invalid settings', fieldErrors: { contact: 'Not a valid contact.' } },
-          {
-            status: 422,
-          },
+          { status: 422 },
         ),
     });
     await events.type(await screen.findByLabelText('Operator contact'), 'ops');

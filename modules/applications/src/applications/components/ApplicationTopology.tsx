@@ -1,4 +1,4 @@
-import type { Application } from '@oakestra/api';
+import type { Application, Cluster, Service } from '@oakestra/api';
 import {
   clustersQuery,
   servicesByApplicationQuery,
@@ -12,7 +12,7 @@ import {
   cn,
   EmptyState,
   focusRingClassName,
-  QueryErrorAlert,
+  QueryState,
   Skeleton,
   Stack,
   StatusDot,
@@ -61,57 +61,56 @@ function ProblemSummary({
 }
 
 /**
- * The application's services grouped by the cluster that runs them. It shares the cache entries of the
- * services list and the cluster queries, so opening the tab costs no request of its own. The
- * selected node lives in `?node=`, so a link restores the panel.
+ * The application's services grouped by the cluster that runs them. It shares the cache entries
+ * of the services list and the cluster queries, so opening the tab costs no request of its own.
  */
 export function ApplicationTopology({ application }: { application: Application }) {
   const api = useOakestraApi();
-  const addonPath = useAddonPath();
   const services = useQuery(servicesByApplicationQuery(api, application._id));
   const clusters = useQuery(clustersQuery(api));
+  return (
+    <QueryState
+      queries={[services, clusters]}
+      scope="section"
+      errorTitle="Could not load the topology"
+      placeholder={
+        // The shape of the graph frame and its caption, so the tab does not jump when it arrives.
+        <Stack gap="sm" data-testid="topology-loading">
+          <Skeleton className="h-40 w-full rounded-lg" />
+          <Skeleton className="h-4 w-80 max-w-full" />
+        </Stack>
+      }
+    >
+      {(serviceList, clusterList) => (
+        <TopologyView application={application} services={serviceList} clusters={clusterList} />
+      )}
+    </QueryState>
+  );
+}
+
+/** The selected node lives in `?node=`, so a link restores the panel. */
+function TopologyView({
+  application,
+  services,
+  clusters,
+}: {
+  application: Application;
+  services: readonly Service[];
+  clusters: readonly Cluster[];
+}) {
+  const addonPath = useAddonPath();
   const [nodeId, setNodeId] = useSearchParam('node', '');
   const clearSelection = useCallback(() => setNodeId(''), [setNodeId]);
 
-  const graph = useMemo(() => {
-    if (!services.data || !clusters.data) return undefined;
-    return buildApplicationTopology(services.data, clusters.data);
-  }, [services.data, clusters.data]);
-
-  const problems = useMemo(
-    () => (services.data && clusters.data ? topologyProblems(services.data, clusters.data) : []),
-    [services.data, clusters.data],
-  );
-
+  const graph = useMemo(() => buildApplicationTopology(services, clusters), [services, clusters]);
+  const problems = useMemo(() => topologyProblems(services, clusters), [services, clusters]);
   // Resolved against the data, not just the graph: a stale id in the URL gets no panel.
   const selection = useMemo(
-    () =>
-      nodeId && services.data && clusters.data
-        ? resolveTopologyNode(nodeId, services.data, clusters.data)
-        : undefined,
-    [nodeId, services.data, clusters.data],
+    () => (nodeId ? resolveTopologyNode(nodeId, services, clusters) : undefined),
+    [nodeId, services, clusters],
   );
 
-  const failed = services.isError ? services : clusters.isError ? clusters : undefined;
-  if (failed) {
-    return (
-      <QueryErrorAlert
-        title="Could not load the topology"
-        error={failed.error}
-        onRetry={() => void failed.refetch()}
-      />
-    );
-  }
-  if (!graph || !services.data || !clusters.data) {
-    // The shape of the graph frame and its caption, so the tab does not jump when it arrives.
-    return (
-      <Stack gap="sm" data-testid="topology-loading">
-        <Skeleton className="h-40 w-full rounded-lg" />
-        <Skeleton className="h-4 w-80 max-w-full" />
-      </Stack>
-    );
-  }
-  if (services.data.length === 0) {
+  if (services.length === 0) {
     return (
       <EmptyState
         icon={<NetworkIcon />}
@@ -127,14 +126,12 @@ export function ApplicationTopology({ application }: { application: Application 
       />
     );
   }
-  const { data: serviceList } = services;
-  const { data: clusterList } = clusters;
 
   return (
     <Stack gap="sm">
       <ProblemSummary problems={problems} onSelect={setNodeId} />
       <FlowGraph
-        ariaLabel={`Topology of ${application.application_name}`}
+        label={`Topology of ${application.application_name}`}
         nodes={graph.nodes}
         edges={graph.edges}
         direction="LR"
@@ -142,7 +139,7 @@ export function ApplicationTopology({ application }: { application: Application 
         onNodeClick={(node) => setNodeId(node.id)}
         onBackgroundClick={clearSelection}
         renderHoverCard={(node) => {
-          const hovered = resolveTopologyNode(node.id, serviceList, clusterList);
+          const hovered = resolveTopologyNode(node.id, services, clusters);
           return hovered ? <TopologyHoverCard selection={hovered} /> : null;
         }}
         inspector={
@@ -150,7 +147,7 @@ export function ApplicationTopology({ application }: { application: Application 
             <TopologyInspector
               selection={selection}
               application={application}
-              clusters={clusterList}
+              clusters={clusters}
               onSelect={setNodeId}
               onClose={clearSelection}
             />

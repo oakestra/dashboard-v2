@@ -13,8 +13,10 @@
 
 /* Components ship as source, so Tailwind has to scan them from here. */
 @source '../components';
+@source '../form';
 @source '../lib/stretched-link.ts';
 @source '../lib/recipes.ts';
+@source '../lib/chart-height.ts';
 
 /*
  * Self-hosted, because a dashboard running next to an edge cluster may have no route to a font CDN.
@@ -57,6 +59,10 @@
  * Status colors stay readable as text on the card surface and on their own soft tint (at least
  * 4.5:1 in both themes). The -foreground variants are for text on the solid color.
  *
+ * `--control` draws what identifies a control by itself: the box of a checkbox or radio, the track
+ * of a switch that is off. It keeps 3:1 against every surface, like `--ring` and the chart colors
+ * (contrast.test.ts). `--input` is lighter; a text field is also recognized by its label and fill.
+ *
  * The chart palette starts with the brand, then the leaf green of the logo, then hues far enough
  * apart to tell five series apart; 6 to 8 fill the gaps (teal, magenta, olive) without nearing
  * `warning` (hue 62) or `destructive` (hue 30).
@@ -89,10 +95,11 @@
   --info-foreground: oklch(0.985 0.004 230);
   --border: oklch(0.925 0.004 230);
   --input: oklch(0.9 0.005 230);
+  --control: oklch(0.64 0.01 230);
   --ring: oklch(0.6 0.06 225);
   --chart-1: oklch(0.52 0.08 225);
   --chart-2: oklch(0.64 0.12 150);
-  --chart-3: oklch(0.74 0.12 80);
+  --chart-3: oklch(0.66 0.12 80);
   --chart-4: oklch(0.56 0.11 290);
   --chart-5: oklch(0.64 0.14 35);
   --chart-6: oklch(0.62 0.1 195);
@@ -135,6 +142,7 @@
   --info-foreground: oklch(0.2 0.03 250);
   --border: oklch(0.9 0.01 235 / 10%);
   --input: oklch(0.9 0.01 235 / 16%);
+  --control: oklch(0.9 0.01 235 / 40%);
   --ring: oklch(0.64 0.06 222);
   --chart-1: oklch(0.72 0.08 225);
   --chart-2: oklch(0.74 0.12 155);
@@ -156,7 +164,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-sm text-foreground antialiased;
@@ -224,7 +232,7 @@
     @apply outline-none!;
   }
   .react-flow__node:focus-visible > [data-slot='flow-node'] {
-    @apply ring-2 ring-ring/50;
+    @apply ring-2 ring-ring;
   }
   .react-flow__controls {
     @apply overflow-hidden! rounded-md! border! bg-background! shadow-xs!;
@@ -250,7 +258,7 @@
   }
   /* Inset: the controls frame clips. */
   .react-flow__controls-button:focus-visible {
-    @apply ring-2 ring-ring/50 ring-inset outline-none!;
+    @apply ring-2 ring-ring ring-inset outline-none!;
   }
   /* Stays visible: React Flow is MIT licensed and asks for the credit, so it is made small instead. */
   .react-flow__attribution {

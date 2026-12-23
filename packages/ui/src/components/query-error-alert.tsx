@@ -15,7 +15,7 @@ interface QueryErrorAlertProps extends Omit<ComponentProps<typeof Alert>, 'title
   error: unknown;
   onRetry: () => void;
   /** The retry is running: the button shows a spinner and cannot be pressed twice. */
-  retrying?: boolean;
+  pending?: boolean;
   /** Extra text after the error message, e.g. that the data below may be out of date. */
   children?: ReactNode;
 }
@@ -25,7 +25,7 @@ export function QueryErrorAlert({
   title,
   error,
   onRetry,
-  retrying = false,
+  pending = false,
   children,
   ...props
 }: QueryErrorAlertProps) {
@@ -42,7 +42,7 @@ export function QueryErrorAlert({
           size="sm"
           variant="outline"
           className="mt-2"
-          loading={retrying}
+          pending={pending}
           onClick={onRetry}
         >
           Try again

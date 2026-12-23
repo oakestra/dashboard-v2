@@ -69,7 +69,7 @@ export const Default: Story = {};
 
 /** The header keeps its place while the data that names the page loads. */
 export const Loading: Story = {
-  args: { title: undefined, fallbackTitle: 'Application', pending: true },
+  args: { title: undefined, fallbackTitle: 'Application', loading: true },
   render: (args) => (
     <Page {...args}>
       <BodySkeleton preset="detail" />
@@ -113,7 +113,7 @@ export const WithRouteTabs: Story = {
     description: undefined,
     meta: undefined,
     tabs: (
-      <TabNav aria-label="Addon sections">
+      <TabNav label="Addon sections">
         <TabNavLink href="#" current>
           Installed
         </TabNavLink>

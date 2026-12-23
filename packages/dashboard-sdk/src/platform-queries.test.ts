@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 import {
   allApplicationsQuery,
   allServicesQuery,
+  applicationQuery,
   applicationsQuery,
   clustersQuery,
   platformQueryKeys,
   profileQuery,
+  serviceQuery,
   servicesByApplicationQuery,
 } from './platform-queries';
 import { seedFromLists } from './seed-from-lists';
@@ -64,10 +66,16 @@ describe('platform queries', () => {
   it('fetch through the API facade', async () => {
     const api = createMockApi({
       clusters: { list: () => Promise.resolve([]) },
+      applications: { get: (id: string) => Promise.resolve({ _id: id } as never) },
+      services: { get: (id: string) => Promise.resolve({ _id: id } as never) },
       users: { get: (name: string) => Promise.resolve({ _id: 'u-1', name } as never) },
     });
     const client = new QueryClient();
     await expect(client.fetchQuery(clustersQuery(api))).resolves.toEqual([]);
+    await client.fetchQuery(applicationQuery(api, 'a-1'));
+    await client.fetchQuery(serviceQuery(api, 's-1'));
+    expect(client.getQueryData(platformQueryKeys.application('a-1'))).toEqual({ _id: 'a-1' });
+    expect(client.getQueryData(platformQueryKeys.service('s-1'))).toEqual({ _id: 's-1' });
     await expect(client.fetchQuery(profileQuery(api, 'alice'))).resolves.toMatchObject({
       _id: 'u-1',
     });

@@ -37,7 +37,6 @@ describe('import boundaries', () => {
       'addons/example/vitest.config.ts',
       "import { oakestraAddon } from '@oakestra/dashboard-sdk/vite';",
     ],
-    ['addons/example/src/x.ts', "import { ADDON_ID } from 'virtual:oakestra-addon';"],
     ['addons/example/src/x.ts', "import { ExamplePage } from './pages/ExamplePage';"],
     ['addons/example/src/x.ts', "import type { Paths } from '@oakestra/api';"],
     // A shared singleton since it carries the JSON client, so runtime imports cost nothing.
@@ -79,6 +78,10 @@ describe('import boundaries', () => {
     ['addons/example/src/x.ts', "import { FlowGraph } from '@oakestra/ui/flow';"],
     ['modules/help/src/x.ts', "import { SettingsForm } from '@oakestra/ui/form';"],
     ['addons/example/src/x.ts', "import { SettingsForm } from '@oakestra/ui/form';"],
+    ['modules/help/src/x.ts', "import { Combobox } from '@oakestra/ui/combobox';"],
+    ['addons/example/src/x.ts', "import { Combobox } from '@oakestra/ui/combobox';"],
+    ['modules/help/src/x.ts', "import { Line } from '@oakestra/ui/chart-primitives';"],
+    ['addons/example/src/x.ts', "import { Line } from '@oakestra/ui/chart-primitives';"],
     ['modules/help/src/x.ts', "import type { Cluster } from '@oakestra/api';"],
     ['modules/help/src/x.ts', "import { parseClusterLocation } from '@oakestra/api';"],
     ['modules/help/src/x.ts', "import { HelpPage } from './pages/HelpPage';"],
@@ -135,7 +138,7 @@ describe('import boundaries', () => {
     ],
     [
       'modules/help/src/x.ts',
-      "import { ADDON_ID } from 'virtual:oakestra-addon';",
+      "import { sharedDeps } from '@oakestra/dashboard-sdk/federation';",
       '@typescript-eslint/no-restricted-imports',
     ],
     [

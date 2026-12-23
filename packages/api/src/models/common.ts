@@ -69,10 +69,19 @@ export function lenientArray<T extends z.ZodType>(item: T, label: string) {
   });
 }
 
-/** Metric history; unparseable points are dropped rather than failing the whole entity. */
-export const historySchema = lenientArray(historyPointSchema, 'history points')
-  .optional()
-  .transform((points) => points ?? []);
+/**
+ * A list nested in an entity where a malformed entry is dropped and anything but a list reads as
+ * empty, so only the entity's own identity can hide it. Not for lists the dashboard sends back
+ * (organization members): saving would delete the entries that were dropped here.
+ */
+export function lenientList<T extends z.ZodType>(item: T, label: string) {
+  return lenientArray(item, label)
+    .nullish()
+    .transform((items): z.output<T>[] => items ?? [])
+    .catch([]);
+}
+
+export const historySchema = lenientList(historyPointSchema, 'history points');
 
 /** Missing, null and empty lists all mean "nothing here". */
 export function list<T extends z.ZodType>(item: T) {
@@ -82,8 +91,14 @@ export function list<T extends z.ZodType>(item: T) {
     .transform((items): z.output<T>[] => items ?? []);
 }
 
-/** The backend sometimes sends `null` for strings it has no value for. */
-export const optionalString = z
-  .string()
+/** Text the backend may also send as a bare number or boolean, e.g. an entry of `cmd`. */
+export const text = z.union([z.string(), z.number(), z.boolean()]).transform(String);
+
+/**
+ * The backend sometimes sends `null` for strings it has no value for. Like `optionalNumber`, a
+ * malformed value becomes `undefined` instead of failing the entity.
+ */
+export const optionalString = text
   .nullish()
-  .transform((value) => value ?? undefined);
+  .transform((value) => value ?? undefined)
+  .catch(undefined);

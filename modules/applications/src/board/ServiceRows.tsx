@@ -29,8 +29,8 @@ function HealthMarks({ instances }: { instances: readonly BoardInstance[] }) {
   const extra = sorted.length - MAX_MARKS;
   return (
     <>
-      {sorted.slice(0, MAX_MARKS).map(({ key, status, stale }) => (
-        <Mark key={key} tone={status.tone} stale={stale} pulse={status.pulse} />
+      {sorted.slice(0, MAX_MARKS).map(({ key, status }) => (
+        <Mark key={key} tone={status.tone} stale={status.stale} pulse={status.pulse} />
       ))}
       {extra > 0 ? (
         <span className="text-muted-foreground text-xs tabular-nums">+{extra}</span>

@@ -1,5 +1,6 @@
 import type * as React from 'react';
 import { focusRingClassName, overlayTitleClassName } from '../lib/recipes';
+import { useReturnFocus } from '../lib/use-return-focus';
 import { cn } from '../lib/utils';
 import { XIcon } from 'lucide-react';
 import { Dialog as SheetPrimitive } from 'radix-ui';
@@ -95,8 +96,10 @@ function SheetContent({
   size = 'sm',
   variant = 'floating',
   onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: SheetContentProps) {
+  const returnFocus = useReturnFocus(onCloseAutoFocus);
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -111,6 +114,7 @@ function SheetContent({
           event.preventDefault();
           (event.currentTarget as HTMLElement).focus();
         }}
+        onCloseAutoFocus={returnFocus.onCloseAutoFocus}
         className={cn(
           'fixed z-50 flex flex-col gap-4 bg-popover shadow-lg ease-out outline-none data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:animate-in data-[state=open]:duration-300',
           variant === 'floating' && 'overflow-hidden rounded-xl border',
@@ -124,6 +128,7 @@ function SheetContent({
         )}
         {...props}
       >
+        {returnFocus.recorder}
         {children}
         {showCloseButton && (
           <SheetPrimitive.Close

@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router';
 import { useAddonsAdminApi } from '../../../core/addons/addons-admin';
 import { addonManagerKeys } from '../keys';
 import { MARKETPLACE_PATH } from '../paths';
-import { pendingReviewsFor, usePendingReviews } from './pending-reviews';
+import { useAddonOperations, useAddonOperationStore } from './operations';
 import { definitionReviewQuery } from './queries';
 
 export type ReviewOutcome = 'approved' | 'verification_failed';
@@ -18,7 +18,7 @@ export function reviewOutcome(status: MarketplaceAddonStatus | undefined): Revie
 }
 
 /**
- * Polls the definitions this page registered until their review is done, then refetches the
+ * Polls the definitions this user registered until their review is done, then refetches the
  * marketplace and toasts the result. The list only has approved definitions, so it can't tell a
  * review that is still running from one that failed.
  */
@@ -26,22 +26,22 @@ export function useReviewOutcomes(): void {
   const api = useAddonsAdminApi();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const pending = usePendingReviews(api);
+  const operations = useAddonOperationStore();
+  const pending = useAddonOperations().filter((operation) => operation.kind === 'review');
   const results = useQueries({
     queries: pending.map((review) => definitionReviewQuery(api, review)),
   });
 
   useEffect(() => {
-    const store = pendingReviewsFor(api);
     pending.forEach((review, index) => {
       const { data, error } = results[index] ?? {};
-      // Deleted while under review (by this page or someone else): there is nothing to announce.
+      // Deleted while under review (by this user or someone else): there is nothing to announce.
       if (isApiError(error) && error.status === 404) {
-        store.remove(review.id);
+        operations.finish(review.id);
         return;
       }
       const outcome = reviewOutcome(data?.status);
-      if (!outcome || !store.remove(review.id)) return;
+      if (!outcome || !operations.finish(review.id)) return;
 
       if (outcome === 'approved') {
         void queryClient.invalidateQueries({ queryKey: addonManagerKeys.marketplace() });
@@ -54,5 +54,5 @@ export function useReviewOutcomes(): void {
         });
       }
     });
-  }, [api, pending, results, queryClient, navigate]);
+  }, [operations, pending, results, queryClient, navigate]);
 }

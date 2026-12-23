@@ -22,6 +22,16 @@ const CONSTRAINT_TYPES = [
   { value: 'bandwidth', label: 'Bandwidth (kbit/s)' },
 ];
 
+function ConstraintType({ name }: { name: `connectivity.${number}.constraints.${number}.type` }) {
+  const current = useWatch<ServiceFormValues, typeof name>({ name });
+  // An imported type this form does not know stays visible.
+  const options =
+    !current || CONSTRAINT_TYPES.some((type) => type.value === current)
+      ? CONSTRAINT_TYPES
+      : [...CONSTRAINT_TYPES, { value: current, label: current }];
+  return <SelectField name={name} label="Type" options={options} />;
+}
+
 function ConnectivityConstraints({ linkIndex }: { linkIndex: number }) {
   const { control } = useFormContext<ServiceFormValues>();
   const { fields, append, remove } = useFieldArray({
@@ -34,6 +44,7 @@ function ConnectivityConstraints({ linkIndex }: { linkIndex: number }) {
       addLabel="Add constraint"
       onAdd={() =>
         append({
+          extra: {},
           type: 'latency',
           threshold: '',
           rigidness: DEFAULT_RIGIDNESS,
@@ -52,7 +63,7 @@ function ConnectivityConstraints({ linkIndex }: { linkIndex: number }) {
             labelled
           >
             <div className="w-44">
-              <SelectField name={`${prefix}.type`} label="Type" options={CONSTRAINT_TYPES} />
+              <ConstraintType name={`${prefix}.type`} />
             </div>
             <div className="w-32">
               <TextField name={`${prefix}.threshold`} label="Threshold" inputMode="decimal" />
@@ -132,7 +143,7 @@ export function ConnectivitySection({ applicationId }: { applicationId: string }
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => append({ target: '', constraints: [] })}
+          onClick={() => append({ extra: {}, target: '', constraints: [] })}
         >
           <Plus aria-hidden /> Add connection
         </Button>

@@ -119,8 +119,9 @@ Click **Reload** to load the new version.
 
 ### Experiment 3: Build against an SDK the shell does not have
 
-Every addon says which versions of the dashboard SDK it works with, as a semver range. The shell
-checks that range before it downloads any addon code.
+Every addon says which versions of the dashboard SDK it works with, as a semver range. It is part of
+the addon's build, and the addons manager can report it too. The shell checks it before it runs any
+addon code.
 
 ```sh
 curl -X PUT http://localhost:11101/__test/addons/example \
@@ -129,7 +130,7 @@ curl -X PUT http://localhost:11101/__test/addons/example \
 
 Reload the page. The example addon is gone from the sidebar, `/addons/example` explains that the
 addon needs SDK `^9.0.0`, and **Addons > Installed** shows it as incompatible. Set it back with
-`-d '{"sdk": "^0.1.0"}'` and reload.
+`-d '{"sdk": "*"}'` and reload.
 
 ### Experiment 4: An addon whose UI cannot be reached
 
@@ -140,8 +141,8 @@ curl -X PUT http://localhost:11101/__test/addons/ghost \
   -H 'Content-Type: application/json' -d '{"enabled": true}'
 ```
 
-Open <http://localhost:8080/addons/ghost>. The shell shows that `ghost` failed to load and keeps
-retrying in the background. Everything else, including the example addon, keeps working.
+Open <http://localhost:8080/addons/ghost>. The shell shows that `ghost` failed to load, offers
+**Try again** and keeps trying in the background, less and less often. Everything else, including the example addon, keeps working.
 
 ### Experiment 5: A widget that crashes
 
@@ -155,7 +156,7 @@ localStorage.setItem('oakestra.example.throw', '1');
 
 Reload the Overview page. Only the **Crash test** card changes: it shows a short inline message
 ("... failed to render. The rest of this page keeps working.") with a **Try again** button and
-collapsed **Error details**. Reload retries the component, which fails again until you remove
+collapsed **Error details**. **Try again** renders the component again, which fails again until you remove
 the flag. Remove the flag with
 `localStorage.removeItem('oakestra.example.throw')`.
 
@@ -233,7 +234,7 @@ environment of its service in `compose.dev.yml`); without it the seed is the sma
 count on.
 
 Press Ctrl K (Cmd K on a Mac) anywhere to open "Find or run anything": pages, actions, and a
-search over applications, services and clusters. With the addon loaded it also lists the
+search over applications, services, clusters, users and organizations. With the addon loaded it also lists the
 example's action and its "Example items" group.
 
 The override is saved in `localStorage`, so it stays when you navigate or reload. Remove it with
@@ -289,7 +290,7 @@ the repository needs Settings > Pages > Source set to "GitHub Actions" once.
 - **Port already in use.** Something else runs on 5173, 5174, 8080, 10010 or 11101. Stop it, or
   for the Docker stack set the port variables shown above. An old Vite server on 5173 can serve a
   stale build: stop it before you run `pnpm dev:mock`.
-- **No "Example" entry in the Docker stack.** Check that all four containers run
+- **No "Example" entry in the Docker stack.** Check that all containers run
   (`docker compose -f compose.dev.yml ps`) and reset the mock with
   `curl -X POST http://localhost:11101/__test/reset`.
 - **No "Example" entry without Docker.** Check that the addon dev server runs on port 5174 and

@@ -32,6 +32,7 @@ type SidebarContextProps = {
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function useSidebar() {
   const context = React.useContext(SidebarContext);
   if (!context) {
@@ -47,6 +48,7 @@ interface SidebarProviderProps extends React.ComponentProps<'div'> {
   onOpenChange?: (open: boolean) => void;
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarProvider({
   defaultOpen = true,
   open: openProp,
@@ -189,8 +191,8 @@ function Sidebar({
           variant="flush"
         >
           <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+            <SheetTitle>Navigation</SheetTitle>
+            <SheetDescription>The pages of the dashboard.</SheetDescription>
           </SheetHeader>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
@@ -254,6 +256,7 @@ interface SidebarTriggerProps extends React.ComponentProps<typeof Button> {
   shortcutHint?: string;
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarTrigger({ className, onClick, shortcutHint, ...props }: SidebarTriggerProps) {
   const { toggleSidebar } = useSidebar();
 
@@ -288,6 +291,7 @@ function SidebarTrigger({ className, onClick, shortcutHint, ...props }: SidebarT
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarRail({ className, ...props }: React.ComponentProps<'button'>) {
   const { toggleSidebar } = useSidebar();
 
@@ -313,6 +317,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<'button'>) {
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarInset({ className, ...props }: React.ComponentProps<'main'>) {
   return (
     <main
@@ -329,6 +334,7 @@ function SidebarInset({ className, ...props }: React.ComponentProps<'main'>) {
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarInput({ className, ...props }: React.ComponentProps<typeof Input>) {
   return (
     <Input
@@ -340,6 +346,7 @@ function SidebarInput({ className, ...props }: React.ComponentProps<typeof Input
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -351,6 +358,7 @@ function SidebarHeader({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarFooter({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -362,6 +370,7 @@ function SidebarFooter({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarSeparator({ className, ...props }: React.ComponentProps<typeof Separator>) {
   return (
     <Separator
@@ -373,6 +382,7 @@ function SidebarSeparator({ className, ...props }: React.ComponentProps<typeof S
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarContent({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -387,6 +397,7 @@ function SidebarContent({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarGroup({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -402,6 +413,7 @@ interface SidebarGroupLabelProps extends React.ComponentProps<'div'> {
   asChild?: boolean;
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarGroupLabel({ className, asChild = false, ...props }: SidebarGroupLabelProps) {
   const Comp = asChild ? Slot.Root : 'div';
 
@@ -410,7 +422,7 @@ function SidebarGroupLabel({ className, asChild = false, ...props }: SidebarGrou
       data-slot="sidebar-group-label"
       data-sidebar="group-label"
       className={cn(
-        'flex h-7 shrink-0 items-center rounded-md px-2 text-xs font-medium text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-out focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0',
+        'flex h-7 shrink-0 items-center rounded-md px-2 text-xs font-medium text-sidebar-foreground/80 ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-out focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0',
         'group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0',
         className,
       )}
@@ -423,6 +435,7 @@ interface SidebarGroupActionProps extends React.ComponentProps<'button'> {
   asChild?: boolean;
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarGroupAction({ className, asChild = false, ...props }: SidebarGroupActionProps) {
   const Comp = asChild ? Slot.Root : 'button';
 
@@ -443,6 +456,7 @@ function SidebarGroupAction({ className, asChild = false, ...props }: SidebarGro
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarGroupContent({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -454,6 +468,7 @@ function SidebarGroupContent({ className, ...props }: React.ComponentProps<'div'
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarMenu({ className, ...props }: React.ComponentProps<'ul'>) {
   return (
     <ul
@@ -465,6 +480,7 @@ function SidebarMenu({ className, ...props }: React.ComponentProps<'ul'>) {
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarMenuItem({ className, ...props }: React.ComponentProps<'li'>) {
   return (
     <li
@@ -505,6 +521,7 @@ interface SidebarMenuButtonProps
   tooltip?: string | React.ComponentProps<typeof TooltipContent>;
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarMenuButton({
   asChild = false,
   isActive = false,
@@ -556,6 +573,7 @@ interface SidebarMenuActionProps extends React.ComponentProps<'button'> {
   showOnHover?: boolean;
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarMenuAction({
   className,
   asChild = false,
@@ -586,6 +604,7 @@ function SidebarMenuAction({
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarMenuBadge({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -609,6 +628,7 @@ interface SidebarMenuSkeletonProps extends React.ComponentProps<'div'> {
   showIcon?: boolean;
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarMenuSkeleton({ className, showIcon = false, ...props }: SidebarMenuSkeletonProps) {
   // Random width between 50 to 90%, picked once per mount so it does not jump on re-render.
   const [width] = React.useState(() => `${Math.floor(Math.random() * 40) + 50}%`);
@@ -634,6 +654,7 @@ function SidebarMenuSkeleton({ className, showIcon = false, ...props }: SidebarM
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarMenuSub({ className, ...props }: React.ComponentProps<'ul'>) {
   return (
     <ul
@@ -649,6 +670,7 @@ function SidebarMenuSub({ className, ...props }: React.ComponentProps<'ul'>) {
   );
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarMenuSubItem({ className, ...props }: React.ComponentProps<'li'>) {
   return (
     <li
@@ -666,6 +688,7 @@ interface SidebarMenuSubButtonProps extends React.ComponentProps<'a'> {
   isActive?: boolean;
 }
 
+/** Host only: part of the dashboard's own navigation, which an addon joins with `nav.items`. */
 function SidebarMenuSubButton({
   asChild = false,
   size = 'md',

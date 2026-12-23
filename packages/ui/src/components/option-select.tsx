@@ -1,54 +1,69 @@
+import type * as React from 'react';
+
+import type { Option } from '../lib/option';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
 
 // Radix Select cannot have an item with an empty value, so "none" travels as this inside the
 // component and never reaches the caller.
 const EMPTY = '__oakestra_empty__';
 
-interface OptionSelectOption {
-  value: string;
-  label: string;
-  disabled?: boolean;
-}
-
-interface OptionSelectProps {
-  options: readonly OptionSelectOption[];
-  /** An empty string selects the `emptyOption`. */
-  value: string;
-  onValueChange: (value: string) => void;
+type OptionSelectProps<Value extends string = string> = {
+  options: readonly Option<Value>[];
+  /** An empty string selects the `emptyOption`, or shows the placeholder without one. */
+  value: Value | '';
   placeholder?: string;
-  /** Adds a first choice meaning "none", reported as an empty string. */
-  emptyOption?: { label: string };
   id?: string;
+  /** Submits the value with a plain HTML form. */
+  name?: string;
   disabled?: boolean;
   className?: string;
-  'aria-label'?: string;
+  onBlur?: React.FocusEventHandler<HTMLButtonElement>;
+  ref?: React.Ref<HTMLButtonElement>;
+  /** The accessible name, for a select without a visible label. */
+  label?: string;
   'aria-labelledby'?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
-}
+} & (
+  | {
+      /** Adds a first choice meaning "none", reported as an empty string. */
+      emptyOption: { label: string };
+      onValueChange: (value: Value | '') => void;
+    }
+  | { emptyOption?: undefined; onValueChange: (value: Value) => void }
+);
 
-function OptionSelect({
+function OptionSelect<Value extends string = string>({
   options,
   value,
   onValueChange,
   placeholder,
   emptyOption,
+  name,
   disabled,
+  label,
   ...trigger
-}: OptionSelectProps) {
+}: OptionSelectProps<Value>) {
   return (
     <Select
+      name={name}
       disabled={disabled}
       value={value === '' ? (emptyOption ? EMPTY : '') : value}
-      onValueChange={(next) => onValueChange(next === EMPTY ? '' : next)}
+      // '' is only on offer with `emptyOption`, whose handler takes it.
+      onValueChange={(next) => onValueChange((next === EMPTY ? '' : next) as Value)}
     >
-      <SelectTrigger {...trigger}>
+      <SelectTrigger aria-label={label} {...trigger}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
         {emptyOption ? <SelectItem value={EMPTY}>{emptyOption.label}</SelectItem> : null}
         {options.map((option) => (
-          <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
+          <SelectItem
+            key={option.value}
+            value={option.value}
+            disabled={option.disabled}
+            description={option.description}
+          >
             {option.label}
           </SelectItem>
         ))}
@@ -58,4 +73,4 @@ function OptionSelect({
 }
 
 export { OptionSelect };
-export type { OptionSelectOption, OptionSelectProps };
+export type { OptionSelectProps };

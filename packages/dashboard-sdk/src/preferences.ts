@@ -1,11 +1,19 @@
-import { useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 
 import { AddonContext } from './context';
 import { useHostContext } from './hooks';
 
 /**
- * Where preferences are kept. The shell's store is the browser's localStorage; the test host keeps
- * them in memory. Values are strings, `usePreference` does the JSON.
+ * Host only: where preferences are kept. Addons use `usePreference()`. The shell's store is the
+ * browser's localStorage; the test host keeps them in memory. Values are strings, `usePreference`
+ * does the JSON.
  */
 export interface PreferenceStore {
   get: (key: string) => string | null;
@@ -15,7 +23,10 @@ export interface PreferenceStore {
   subscribe: (key: string, onChange: () => void) => () => void;
 }
 
-/** A store that forgets everything on reload: for tests and for hosts without storage. */
+/**
+ * A store that forgets everything on reload: for hosts without storage, and for tests, which import
+ * it from `@oakestra/dashboard-sdk/testing`.
+ */
 export function createMemoryPreferenceStore(initial?: Record<string, string>): PreferenceStore {
   const values = new Map(Object.entries(initial ?? {}));
   const listeners = new Map<string, Set<() => void>>();
@@ -35,7 +46,10 @@ export function createMemoryPreferenceStore(initial?: Record<string, string>): P
   };
 }
 
-/** `<user>:<addon>:<name>`. Scoped so two users on one browser, or two addons, never collide. */
+/**
+ * Host only, and for tests from `@oakestra/dashboard-sdk/testing`: `<user>:<addon>:<name>`. Scoped
+ * so two users on one browser, or two addons, never collide.
+ */
 export function preferenceKey(username: string | undefined, scope: string, name: string): string {
   return [username ?? '', scope, name].map(encodeURIComponent).join(':');
 }
@@ -63,6 +77,11 @@ export function usePreference<T>(
   const key = preferenceKey(host.user?.username, scope, name);
   const store = host.preferences;
   const isValid = options?.isValid;
+  // Usually an inline function, which must not give the setter a new identity on every render.
+  const latestIsValid = useRef(isValid);
+  useLayoutEffect(() => {
+    latestIsValid.current = isValid;
+  });
 
   const raw = useSyncExternalStore(
     useCallback((onChange) => store.subscribe(key, onChange), [store, key]),
@@ -70,45 +89,48 @@ export function usePreference<T>(
     () => null,
   );
   // Parsed once per stored string, so objects keep their identity between renders.
-  const value = useMemo<T>(() => {
-    if (raw === null) return fallback;
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      return isValid && !isValid(parsed) ? fallback : (parsed as T);
-    } catch {
-      return fallback;
-    }
-    // `fallback` is usually a literal; a new object on every render must not defeat the memo.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [raw, isValid]);
+  const parsed = useMemo(() => parseStored(raw), [raw]);
+  const stored = onlyValid(parsed, isValid);
+  // The fallback is usually a literal: a new object with the same content is the same fallback, or
+  // the value would change with every render.
+  const fallbackJson = JSON.stringify(fallback);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stableFallback = useMemo(() => fallback, [fallbackJson]);
 
   const setValue = useCallback<SetPreference<T>>(
     (next) => {
+      const current = onlyValid(parseStored(store.get(key)), latestIsValid.current);
       const resolved =
         typeof next === 'function'
-          ? (next as (current: T) => T)(readStored(store, key, fallback, isValid))
+          ? (next as (current: T) => T)(current ? current.value : stableFallback)
           : next;
       store.set(key, JSON.stringify(resolved));
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store, key, isValid],
+    [store, key, stableFallback],
   );
   const reset = useCallback(() => store.set(key, null), [store, key]);
-  return [value, setValue, reset];
+  return [stored ? stored.value : stableFallback, setValue, reset];
 }
 
-function readStored<T>(
-  store: PreferenceStore,
-  key: string,
-  fallback: T,
-  isValid?: (value: unknown) => value is T,
-): T {
-  const raw = store.get(key);
-  if (raw === null) return fallback;
+/** `null` when nothing usable is stored. Wrapped, because `null` is a value one can store. */
+function parseStored(raw: string | null): { value: unknown } | null {
+  if (raw === null) return null;
   try {
-    const parsed: unknown = JSON.parse(raw);
-    return isValid && !isValid(parsed) ? fallback : (parsed as T);
+    return { value: JSON.parse(raw) as unknown };
   } catch {
-    return fallback;
+    return null;
+  }
+}
+
+function onlyValid<T>(
+  stored: { value: unknown } | null,
+  isValid?: (value: unknown) => value is T,
+): { value: T } | null {
+  if (stored === null) return null;
+  try {
+    return isValid && !isValid(stored.value) ? null : (stored as { value: T });
+  } catch {
+    // A check that reads a property of a stored `null`, for example.
+    return null;
   }
 }

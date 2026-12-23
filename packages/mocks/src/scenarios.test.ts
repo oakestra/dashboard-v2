@@ -64,6 +64,7 @@ describe('withPlacementDemo', () => {
     expect(status('bigmem')).toBe('NoActiveClusterWithCapacity');
     expect(status('wideload')).toBe('NO_WORKER_CAPACITY');
     expect(status('munichgw')).toBe('TargetClusterNotActive');
+    expect(status('gputrain')).toBe('NoGpuCapacity');
     const owner = (name: string) => {
       const service = data.services.find((s) => s.microservice_name === name);
       return data.applications.find((a) => a.applicationID === service?.applicationID)?.userId;

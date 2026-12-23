@@ -13,19 +13,15 @@ export const platformQueryKeys = {
   clusters: () => [...platformQueryKeys.all, 'clusters'] as const,
   user: (username: string) => [...platformQueryKeys.all, 'user', username] as const,
   /**
-   * Prefix of every user list: all users and the members of one organization. Organizations list
-   * their members and users carry organization roles, so mutations on either side invalidate
-   * this and `organizations()`.
+   * Prefix of every user list. Organizations list their members and users carry organization roles,
+   * so mutations on either side invalidate this and `organizations()`.
    */
   users: () => [...platformQueryKeys.all, 'users'] as const,
-  organizationUsers: (organizationId: string) =>
-    [...platformQueryKeys.users(), 'organization', organizationId] as const,
   organizations: () => [...platformQueryKeys.all, 'organizations'] as const,
   /**
    * Prefix of every application query: the lists per user and the detail of one application.
    * Invalidating it refreshes both, which every change to an application (or to its service ids)
-   * needs. The detail key lives here too, although only the applications package fetches it, so
-   * the whole tree has one owner and nobody else builds keys under it.
+   * needs.
    */
   applications: () => [...platformQueryKeys.all, 'applications'] as const,
   application: (applicationId: string) =>
@@ -114,6 +110,25 @@ export function servicesByApplicationQuery(api: OakestraApi, applicationId: stri
   return queryOptions({
     queryKey: platformQueryKeys.servicesByApplication(applicationId),
     queryFn: ({ signal }) => api.services.listForApplication(applicationId, { signal }),
+  });
+}
+
+/**
+ * One application. The backend answers it for its owner only, Admins included; anyone else gets a
+ * 404. A page reached from a list can spread `seedFromLists` over it.
+ */
+export function applicationQuery(api: OakestraApi, applicationId: string) {
+  return queryOptions({
+    queryKey: platformQueryKeys.application(applicationId),
+    queryFn: ({ signal }) => api.applications.get(applicationId, { signal }),
+  });
+}
+
+/** One service with its instances, for its owner only like `applicationQuery`. */
+export function serviceQuery(api: OakestraApi, serviceId: string) {
+  return queryOptions({
+    queryKey: platformQueryKeys.service(serviceId),
+    queryFn: ({ signal }) => api.services.get(serviceId, { signal }),
   });
 }
 

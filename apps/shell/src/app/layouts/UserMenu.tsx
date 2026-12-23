@@ -19,26 +19,13 @@ import {
   useSidebar,
   initials,
 } from '@oakestra/ui';
-import {
-  ChevronsUpDownIcon,
-  LogOutIcon,
-  MonitorIcon,
-  MoonIcon,
-  SunIcon,
-  UserIcon,
-} from 'lucide-react';
+import { ChevronsUpDownIcon, LogOutIcon, UserIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { useModuleEnabled } from '../../core/modules';
-import { useAuthSession } from '../../core/auth/auth-context';
-import type { ThemePreference } from '../../core/theme/theme';
 import { useTheme } from '../../core/theme/theme-context';
-
-const THEME_OPTIONS: readonly { value: ThemePreference; label: string; icon: typeof SunIcon }[] = [
-  { value: 'light', label: 'Light', icon: SunIcon },
-  { value: 'dark', label: 'Dark', icon: MoonIcon },
-  { value: 'system', label: 'System', icon: MonitorIcon },
-];
+import { THEME_OPTIONS } from './theme-options';
+import { useLogout } from './use-logout';
 
 function describeRoles(roles: readonly string[]): string {
   return roles.length > 0 ? roles.map(roleLabel).join(', ') : 'No roles';
@@ -47,7 +34,7 @@ function describeRoles(roles: readonly string[]): string {
 /** The account entry at the bottom of the sidebar. Theme lives here because it is per account. */
 export function UserMenu() {
   const user = useCurrentUser();
-  const auth = useAuthSession();
+  const logout = useLogout();
   const theme = useTheme();
   const profileEnabled = useModuleEnabled('profile');
   const { isMobile } = useSidebar();
@@ -157,7 +144,7 @@ export function UserMenu() {
               </div>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => auth.logout('user')} data-testid="logout">
+            <DropdownMenuItem onSelect={() => void logout()} data-testid="logout">
               <LogOutIcon aria-hidden />
               Log out
             </DropdownMenuItem>

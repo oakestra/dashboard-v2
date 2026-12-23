@@ -15,8 +15,14 @@ import {
 import { ExternalLinkIcon, SquareIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
-import { hasMetrics, instanceHost, instanceProblem } from '../status';
-import { StatusBadge } from './StatusBadge';
+import {
+  instanceHost,
+  instanceProblem,
+  instanceState,
+  isMeasured,
+  type ClusterLookup,
+} from '../status';
+import { InstanceStatusBadge } from './StatusBadge';
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
@@ -30,17 +36,19 @@ function Metric({ label, value }: { label: string; value: string }) {
 export function InstanceItem({
   instance,
   clusterName,
+  clusters,
   href,
   onUndeploy,
 }: {
   instance: Instance;
   clusterName: string | undefined;
+  clusters: ClusterLookup;
   href: string;
   onUndeploy: () => void;
 }) {
   const problem = instanceProblem(instance);
   const host = instanceHost(instance);
-  const metrics = hasMetrics(instance);
+  const metrics = isMeasured(instance, instanceState(instance, clusters));
   return (
     <Item>
       <ItemContent className="basis-64">
@@ -54,7 +62,7 @@ export function InstanceItem({
           </Link>
           {/* Above the stretched link: the badge's title is the only place with the raw status. */}
           <span className="relative z-10 flex">
-            <StatusBadge status={instance.status} detail={problem} />
+            <InstanceStatusBadge instance={instance} clusters={clusters} />
           </span>
         </ItemTitle>
         {problem ? <ItemDescription className="text-xs">{problem}</ItemDescription> : null}

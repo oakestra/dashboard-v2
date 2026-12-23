@@ -33,4 +33,20 @@ describe('RelativeTime', () => {
     expect(screen.getByText('never')).toBeInTheDocument();
     expect(document.querySelector('time')).toBeNull();
   });
+
+  it('shows a value newer than its last refresh as now', () => {
+    const { rerender } = render(<RelativeTime value="2026-01-10T11:55:00Z" />);
+    act(() => {
+      vi.advanceTimersByTime(25_000);
+    });
+    rerender(<RelativeTime value={Date.now()} />);
+    expect(screen.getByText('now')).toBeInTheDocument();
+  });
+
+  it('shows a planned time as the future', () => {
+    const { rerender } = render(<RelativeTime value="2026-01-10T12:00:40Z" allowFuture />);
+    expect(screen.getByText('in 40 seconds')).toBeInTheDocument();
+    rerender(<RelativeTime value="2026-01-10T12:05:00Z" />);
+    expect(screen.getByText('in 5 minutes')).toBeInTheDocument();
+  });
 });

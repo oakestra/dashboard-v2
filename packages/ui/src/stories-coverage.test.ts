@@ -44,6 +44,7 @@ const NO_STORY: Record<string, Record<string, string>> = {
     initials: 'helper',
     createToneMap: 'helper',
     humanizeState: 'helper',
+    copyText: 'helper',
     downloadJson: 'helper',
     downloadText: 'helper',
     BYTES_PER_MB: 'constant',
@@ -61,8 +62,10 @@ const NO_STORY: Record<string, Record<string, string>> = {
     plural: 'helper',
   },
   '@oakestra/ui/chart': {
-    ChartStyle: 'rendered by ChartContainer',
     useChartColors: 'hook',
+  },
+  '@oakestra/ui/chart-primitives': {
+    ChartStyle: 'rendered by ChartContainer',
   },
   '@oakestra/ui/flow': {
     LazyFlowGraph: 'FlowGraph without its own Suspense',

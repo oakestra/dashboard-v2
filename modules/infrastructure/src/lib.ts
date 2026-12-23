@@ -6,7 +6,6 @@ import {
   type ClusterReportState,
 } from '@oakestra/api';
 import { BYTES_PER_MB, type StatusTone } from '@oakestra/ui';
-import type { MapLocationTone } from '@oakestra/ui/location-map';
 
 /**
  * `memory_in_mb` is the memory still AVAILABLE, summed over the workers' `mem.Available`, not the
@@ -45,7 +44,8 @@ export interface ClusterPresentation {
   tone: StatusTone;
   /** Last known state without a recent report. */
   stale: boolean;
-  mapTone: MapLocationTone;
+  /** Unset for a cluster that needs no status colour on the map. */
+  mapTone?: StatusTone;
 }
 
 /**
@@ -56,9 +56,9 @@ export function clusterPresentation(cluster: Cluster): ClusterPresentation {
   const state = clusterReportState(cluster);
   const label = clusterStateLabel(state);
   if (state === 'reporting') {
-    return { state, label, tone: 'success', stale: false, mapTone: 'default' };
+    return { state, label, tone: 'success', stale: false };
   }
-  return { state, label, tone: 'neutral', stale: true, mapTone: 'muted' };
+  return { state, label, tone: 'neutral', stale: true, mapTone: 'neutral' };
 }
 
 export interface ClusterUsage {
