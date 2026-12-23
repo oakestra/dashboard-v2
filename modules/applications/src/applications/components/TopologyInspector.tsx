@@ -1,14 +1,13 @@
 import {
   clusterCpuPercent,
   formatClusterLocation,
-  schedulerDetail,
   shortWorkerId,
   type Application,
   type Cluster,
   type Instance,
   type Service,
 } from '@oakestra/api';
-import { useAddonPath, useFeatureEnabled, usePermissions } from '@oakestra/dashboard-sdk';
+import { useAddonPath, usePermissions, usePlatformPath } from '@oakestra/dashboard-sdk';
 import {
   Button,
   cn,
@@ -32,12 +31,17 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { INFRASTRUCTURE_ROLES } from '../../services/infrastructure-roles';
-import { describeStatus, isAbnormalTone } from '../../services/status';
+import {
+  describeStatus,
+  isAbnormalTone,
+  isMeasured,
+  placementFailureStatus,
+} from '../../services/status';
 import {
   clusterAttention,
   clusterIsReporting,
-  isMeasured,
   lastReportLine,
+  missingReason,
   placementAttention,
   summarizeSelection,
   worstInstance,
@@ -48,8 +52,7 @@ import {
   clusterDisplayName,
   clusterGroupId,
   instancesByCluster,
-  notRunningReason,
-  notRunningTone,
+  missingPart,
   placementNodeId,
 } from '../topology';
 
@@ -114,7 +117,7 @@ function ServiceRows({
       {services.map((service) => {
         const status =
           clusterId === null
-            ? { tone: notRunningTone(service), label: notRunningReason(service), pulse: false }
+            ? (missingPart(service) ?? describeStatus(undefined))
             : describeStatus(
                 worstInstance(instancesByCluster(service).get(clusterId) ?? [])?.status,
               );
@@ -158,7 +161,7 @@ function InstanceRows({
     <ul className="divide-y rounded-lg border">
       {instances.map((instance) => {
         const status = describeStatus(instance.status);
-        const metrics = isMeasured(instance, reporting);
+        const metrics = isMeasured(instance, { ...status, stale: !reporting });
         return (
           <li key={instance.instance_number} className="flex flex-col gap-0.5 px-3 py-2 text-sm">
             <div className="flex items-center gap-2.5">
@@ -342,15 +345,21 @@ function UnplacedServiceBody({
 }: {
   selection: Extract<TopologySelection, { kind: 'unplaced-service' }>;
 }) {
-  const { service } = selection;
-  const detail = schedulerDetail(service.status_detail);
+  const { service, missing } = selection;
   return (
     <>
       <FactList>
-        <Fact label="Scheduler">{detail}</Fact>
+        <Fact label="Scheduler">{missingReason(selection)}</Fact>
       </FactList>
       <p className="text-sm text-muted-foreground">
-        Nothing runs yet. The service page explains what each cluster is missing.
+        {missing.partial
+          ? 'The other instances are placed.'
+          : missing.pulse
+            ? 'The scheduler is looking for a place.'
+            : 'Nothing runs yet.'}
+        {placementFailureStatus(service)
+          ? ' The service page explains what each cluster is missing.'
+          : null}
       </p>
     </>
   );
@@ -420,7 +429,8 @@ function UnplacedBody({
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        These services have no instance on any cluster. Select one to see why.
+        These services have no instance on any cluster, or one that found no place. Select one to
+        see why.
       </p>
       <ServiceRows services={selection.services} clusterId={null} onSelect={onSelect} />
     </>
@@ -438,7 +448,7 @@ interface TopologyInspectorProps {
 /** The way on from the selected node, or `null` when there is none for this kind or viewer. */
 function usePrimaryAction(selection: TopologySelection, application: Application): ReactNode {
   const addonPath = useAddonPath();
-  const infrastructure = useFeatureEnabled('infrastructure');
+  const infrastructurePath = usePlatformPath('infrastructure');
   const permissions = usePermissions();
   switch (selection.kind) {
     case 'placement':
@@ -447,10 +457,8 @@ function usePrimaryAction(selection: TopologySelection, application: Application
         <Link to={addonPath(application._id, 'services', selection.service._id)}>Open service</Link>
       );
     case 'cluster':
-      return infrastructure && permissions.hasAnyRole(INFRASTRUCTURE_ROLES) ? (
-        <Link to={`/infrastructure/clusters/${encodeURIComponent(selection.clusterId)}`}>
-          Open cluster
-        </Link>
+      return infrastructurePath && permissions.hasAnyRole(INFRASTRUCTURE_ROLES) ? (
+        <Link to={infrastructurePath('clusters', selection.clusterId)}>Open cluster</Link>
       ) : null;
     case 'unplaced':
       return null;

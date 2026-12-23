@@ -16,8 +16,17 @@ export const INSTALLED_IDLE_POLL_MS = 10_000;
  */
 export const STUCK_AFTER_MS = 120_000;
 
+/** How long a finished install is still watched for that late crash. */
+export const CRASH_WATCH_MS = 90_000;
+
 /**
- * Poll intervals of a definition this page registered while it is `under_review`. The real
+ * How long an operation is followed at most, reviews included. It keeps every page polling, so one
+ * that never ends (an unreachable backend, a stuck review) must not do that for the tab's life.
+ */
+export const OPERATION_MAX_AGE_MS = 30 * 60_000;
+
+/**
+ * Poll intervals of a definition this user registered while it is `under_review`. The real
  * review pulls every image and can take minutes, so after `REVIEW_SLOW_AFTER_MS` the page keeps
  * asking, just less often.
  */

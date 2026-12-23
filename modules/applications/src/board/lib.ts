@@ -1,19 +1,24 @@
 import {
   clusterReportState,
+  clustersById,
   clusterStateLabel,
   compareTones,
   describeStatus,
-  hasMetrics,
+  instanceState,
   isAbnormalTone,
+  isMeasured,
+  isPlacedInstance,
   isPlacementFailure,
-  isTransitionalStatus,
   serviceAttention,
+  serviceState,
+  unplacedInstances,
   type Application,
   type Cluster,
+  type ClusterLookup,
   type ClusterReportState,
   type Instance,
+  type InstanceState,
   type Service,
-  type StatusDescription,
   type StatusTone,
 } from '@oakestra/api';
 import { formatBytes, formatMegabytes, formatPercent, plural, BYTES_PER_MB } from '@oakestra/ui';
@@ -21,8 +26,8 @@ import { formatBytes, formatMegabytes, formatPercent, plural, BYTES_PER_MB } fro
 export interface BoardEntry {
   application: Application;
   services: readonly Service[];
-  /** The services of this application could not be loaded, so `services` says nothing. */
-  servicesUnavailable?: boolean;
+  /** Why `services` says nothing yet: they are still loading, or could not be loaded. */
+  missing?: 'loading' | 'failed';
 }
 
 export interface BuildBoardInput {
@@ -36,11 +41,10 @@ export interface BoardInstance {
   key: string;
   instance: Instance;
   service: Service;
-  status: StatusDescription;
+  /** `stale` on a silent or never-reported cluster: the last status heard, not a fact. */
+  status: InstanceState;
   /** The cluster it sits on, undefined when it is in Unplaced. */
   clusterId: string | undefined;
-  /** On a silent or never-reported cluster: the status is the last one heard, not a fact. */
-  stale: boolean;
 }
 
 /** Why a service, or one of its instances, has no place on a cluster. */
@@ -84,7 +88,7 @@ export interface ApplicationRow {
   /** Narrowed by `filterRows`, so `serviceCount` is what the application really has. */
   services: readonly ServiceRow[];
   serviceCount: number;
-  servicesUnavailable: boolean;
+  missing: BoardEntry['missing'];
 }
 
 /** A cluster as the board puts it on a card. */
@@ -124,10 +128,6 @@ const REPORT_ORDER: Record<ClusterReportState, number> = {
 // One collator: `localeCompare` with options builds a new one per comparison.
 const byName = new Intl.Collator('en', { sensitivity: 'base' }).compare;
 
-function isOffline(state: ClusterReportState | undefined): boolean {
-  return state === 'silent' || state === 'never-reported';
-}
-
 function clusterLanes(clusters: readonly Cluster[]): ClusterLane[] {
   return clusters
     .map((cluster) => ({
@@ -139,19 +139,7 @@ function clusterLanes(clusters: readonly Cluster[]): ClusterLane[] {
     .sort((a, b) => REPORT_ORDER[a.state] - REPORT_ORDER[b.state] || byName(a.name, b.name));
 }
 
-/**
- * An instance sits on a cluster only when that cluster exists and took it. A placement
- * failure names the cluster that turned the instance down, which does not make it run there.
- */
-function isPlaced(instance: Instance, clusters: ReadonlyMap<string, ClusterReportState>): boolean {
-  return (
-    instance.cluster_id !== undefined &&
-    clusters.has(instance.cluster_id) &&
-    !isPlacementFailure(instance.status)
-  );
-}
-
-function unplacedInstance(service: Service, instance: Instance): UnplacedEntry {
+function unplacedEntry(service: Service, instance: Instance): UnplacedEntry {
   const key = instanceKey(service._id, instance.instance_number);
   const status = describeStatus(instance.status, instance.status_detail);
   if (isAbnormalTone(status.tone)) {
@@ -175,30 +163,24 @@ function unplacedInstance(service: Service, instance: Instance): UnplacedEntry {
 /**
  * What the Unplaced card shows for a service. A placement failure is listed even next to running
  * instances (another instance did not fit). A new instance request adds to `instance_list` only
- * once it is scheduled, so REQUESTED without instances is work in progress, not a problem, and an
- * empty list with no such status simply was never deployed.
+ * once it is scheduled, so REQUESTED without instances is work in progress, not a problem.
  */
-function unplacedEntries(
-  service: Service,
-  clusters: ReadonlyMap<string, ClusterReportState>,
-): UnplacedEntry[] {
-  const entries = service.instance_list
-    .filter((instance) => !isPlaced(instance, clusters))
-    .map((instance) => unplacedInstance(service, instance));
-
-  const own = describeStatus(service.status, service.status_detail);
-  const base = { key: service._id, service, hint: own.hint, pulse: own.pulse };
-  if (isPlacementFailure(service.status)) {
-    const explained = service.instance_list.some((i) => isPlacementFailure(i.status));
-    if (!explained) entries.push({ ...base, tone: own.tone, label: own.label });
-  } else if (service.instance_list.length === 0) {
-    if (isAbnormalTone(own.tone)) entries.push({ ...base, tone: own.tone, label: own.label });
-    else if (isTransitionalStatus(service.status)) {
-      const label = own.tone === 'info' ? 'Being scheduled' : own.label;
-      entries.push({ ...base, tone: own.tone, label });
-    } else {
-      entries.push({ ...base, tone: 'neutral', label: 'Not deployed', hint: '', pulse: false });
-    }
+function unplacedEntries(service: Service, clusters: ClusterLookup): UnplacedEntry[] {
+  const entries = unplacedInstances(service, clusters).map((instance) =>
+    unplacedEntry(service, instance),
+  );
+  // The service status only repeats what an unplaced instance already shows.
+  const explained = service.instance_list.some((i) => isPlacementFailure(i.status));
+  if (service.instance_list.length === 0 || (isPlacementFailure(service.status) && !explained)) {
+    const { kind, tone, label, hint, pulse } = serviceState(service);
+    entries.push({
+      key: service._id,
+      service,
+      tone,
+      label: kind === 'requested' ? 'Being scheduled' : label,
+      hint,
+      pulse,
+    });
   }
   return entries;
 }
@@ -229,7 +211,7 @@ function attentionOf(service: Service, unplaced: readonly UnplacedEntry[]): Atte
 function severityOf(attention: AttentionNote | null, instances: readonly BoardInstance[]) {
   if (attention?.tone === 'destructive') return SEVERITY.failed;
   if (attention) return SEVERITY.degraded;
-  return instances.some((entry) => entry.stale) ? SEVERITY.lastKnown : SEVERITY.normal;
+  return instances.some((entry) => entry.status.stale) ? SEVERITY.lastKnown : SEVERITY.normal;
 }
 
 function groupByCluster(instances: readonly BoardInstance[]): Map<string, BoardInstance[]> {
@@ -246,20 +228,15 @@ function groupByCluster(instances: readonly BoardInstance[]): Map<string, BoardI
 function serviceRow(
   application: Application,
   service: Service,
-  clusters: ReadonlyMap<string, ClusterReportState>,
+  clusters: ClusterLookup,
 ): ServiceRow {
-  const instances = service.instance_list.map((instance): BoardInstance => {
-    const placed = isPlaced(instance, clusters);
-    const clusterId = placed ? instance.cluster_id : undefined;
-    return {
-      key: instanceKey(service._id, instance.instance_number),
-      instance,
-      service,
-      status: describeStatus(instance.status, instance.status_detail),
-      clusterId,
-      stale: clusterId !== undefined && isOffline(clusters.get(clusterId)),
-    };
-  });
+  const instances = service.instance_list.map((instance): BoardInstance => ({
+    key: instanceKey(service._id, instance.instance_number),
+    instance,
+    service,
+    status: instanceState(instance, clusters),
+    clusterId: isPlacedInstance(instance, clusters) ? instance.cluster_id : undefined,
+  }));
   const unplaced = unplacedEntries(service, clusters);
   const attention = attentionOf(service, unplaced);
   return {
@@ -281,14 +258,18 @@ function byUrgency<T extends { severity: Severity }>(name: (row: T) => string) {
 function runningInstances(rows: readonly ServiceRow[]): BoardInstance[] {
   return rows.flatMap((row) =>
     row.instances.filter(
-      (entry) => entry.clusterId !== undefined && !entry.stale && entry.status.tone === 'success',
+      ({ clusterId, instance, status }) =>
+        clusterId !== undefined &&
+        !status.stale &&
+        status.tone === 'success' &&
+        instance.status?.toUpperCase() !== 'COMPLETED',
     ),
   );
 }
 
 function applicationRow(
-  { application, services, servicesUnavailable = false }: BoardEntry,
-  clusters: ReadonlyMap<string, ClusterReportState>,
+  { application, services, missing }: BoardEntry,
+  clusters: ClusterLookup,
 ): ApplicationRow {
   const rows = services
     .map((service) => serviceRow(application, service, clusters))
@@ -297,7 +278,7 @@ function applicationRow(
     application,
     services: rows,
     serviceCount: rows.length,
-    servicesUnavailable,
+    missing,
     severity: rows.reduce<Severity>(
       (worst, row) => (row.severity < worst ? row.severity : worst),
       SEVERITY.normal,
@@ -326,9 +307,9 @@ function summarize(rows: readonly ApplicationRow[]): BoardSummary {
  */
 export function buildBoard({ entries, clusters }: BuildBoardInput): BoardModel {
   const all = clusterLanes(clusters);
-  const states = new Map(all.map((lane) => [lane.id, lane.state]));
+  const lookup = clustersById(clusters);
   const rows = entries
-    .map((entry) => applicationRow(entry, states))
+    .map((entry) => applicationRow(entry, lookup))
     .sort(byUrgency((row) => row.application.application_name));
   const occupied = new Set(
     rows.flatMap((row) => row.services.flatMap((service) => [...service.placements.keys()])),
@@ -489,9 +470,7 @@ export function instanceReading(
   instances: readonly BoardInstance[],
   lens: Exclude<Lens, 'health'>,
 ): InstanceReading | null {
-  const measured = instances.filter(
-    (entry) => !entry.stale && !isAbnormalTone(entry.status.tone) && hasMetrics(entry.instance),
-  );
+  const measured = instances.filter((entry) => isMeasured(entry.instance, entry.status));
   if (measured.length === 0) return null;
   return lens === 'cpu' ? cpuReading(measured) : memoryReading(measured);
 }
@@ -499,7 +478,8 @@ export function instanceReading(
 /** Worst first, so with more instances than room the ones that matter stay visible. */
 export function sortInstances(instances: readonly BoardInstance[]): BoardInstance[] {
   return [...instances].sort(
-    (a, b) => compareTones(a.status.tone, b.status.tone) || Number(a.stale) - Number(b.stale),
+    (a, b) =>
+      compareTones(a.status.tone, b.status.tone) || Number(a.status.stale) - Number(b.status.stale),
   );
 }
 
@@ -510,8 +490,8 @@ export function sortUnplaced(entries: readonly UnplacedEntry[]): UnplacedEntry[]
 /** The status words of a row, for its accessible name: "2 Running, 1 Failed". */
 export function describeInstances(instances: readonly BoardInstance[]): string {
   const counts = new Map<string, number>();
-  for (const { status, stale } of sortInstances(instances)) {
-    const label = stale ? `last known ${status.label}` : status.label;
+  for (const { status } of sortInstances(instances)) {
+    const label = status.stale ? `last known ${status.label}` : status.label;
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
   return [...counts].map(([label, count]) => `${count} ${label}`).join(', ');

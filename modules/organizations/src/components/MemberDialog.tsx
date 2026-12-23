@@ -1,4 +1,4 @@
-import { useFeatureEnabled } from '@oakestra/dashboard-sdk';
+import { usePlatformPath } from '@oakestra/dashboard-sdk';
 import {
   Button,
   Dialog,
@@ -10,12 +10,8 @@ import {
   EmptyState,
   Field,
   FieldLabel,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
 } from '@oakestra/ui';
+import { Combobox } from '@oakestra/ui/combobox';
 import { UsersIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -55,7 +51,7 @@ export function MemberDialog({
 }: MemberDialogProps) {
   const [userId, setUserId] = useState<string | null>(null);
   const [roles, setRoles] = useState<string[]>([...initialRoles]);
-  const usersEnabled = useFeatureEnabled('users');
+  const usersPath = usePlatformPath('users');
   const needsUser = candidates !== undefined;
   const blocked = validateRoles?.(roles) ?? null;
 
@@ -71,15 +67,15 @@ export function MemberDialog({
             icon={<UsersIcon />}
             title="All users are members"
             description={
-              usersEnabled
+              usersPath
                 ? 'Every user already belongs to this organization. Create a new user to add more.'
                 : 'Every user already belongs to this organization.'
             }
             className="py-6"
             actions={
-              usersEnabled ? (
+              usersPath ? (
                 <Button asChild variant="outline" onClick={onClose}>
-                  <Link to="/users">Create a user</Link>
+                  <Link to={usersPath()}>Create a user</Link>
                 </Button>
               ) : undefined
             }
@@ -88,22 +84,19 @@ export function MemberDialog({
         {needsUser && candidates.length > 0 ? (
           <Field>
             <FieldLabel htmlFor="member-user">User</FieldLabel>
-            <Select value={userId ?? undefined} onValueChange={setUserId}>
-              <SelectTrigger id="member-user" aria-label="User" className="w-full">
-                <SelectValue placeholder="Select a user" />
-              </SelectTrigger>
-              <SelectContent>
-                {candidates.map((candidate) => (
-                  <SelectItem key={candidate.id} value={candidate.id}>
-                    {candidate.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Combobox
+              id="member-user"
+              label="User"
+              placeholder="Select a user"
+              emptyText="No such user"
+              options={candidates.map(({ id, name }) => ({ value: id, label: name }))}
+              value={userId}
+              onValueChange={setUserId}
+            />
           </Field>
         ) : null}
         {candidates?.length === 0 ? null : (
-          <RoleSelect value={roles} onChange={setRoles} disabled={pending} />
+          <RoleSelect value={roles} onValueChange={setRoles} disabled={pending} />
         )}
         {blocked ? (
           <p role="alert" className="text-destructive text-sm">

@@ -1,8 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { platformQueryKeys } from '@oakestra/dashboard-sdk';
+import { http, HttpResponse } from '@oakestra/mocks';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { linkedAddons } from '../app/modules';
-import { mockStore } from '../test/msw';
+import { mockServer, mockStore, TEST_API_URL } from '../test/msw';
 import { renderApp } from '../test/render';
 
 function renderApplications(route = '/applications', username = 'alice') {
@@ -22,6 +24,23 @@ describe('applications page (linked addon)', () => {
     expect(await within(row).findByText('Not deployed')).toBeVisible();
     expect(screen.queryByRole('link', { name: 'webshop' })).not.toBeInTheDocument();
     expect(screen.getByTestId('breadcrumbs')).toHaveTextContent('Applications');
+  });
+
+  it('marks the figures of a card as last known when its services cannot be refreshed', async () => {
+    const { services } = renderApplications();
+    const row = (await screen.findByRole('link', { name: 'analytics' })).closest('li')!;
+    await within(row).findByText('Not deployed');
+    expect(row).not.toHaveTextContent('last known');
+
+    mockServer.use(
+      http.get(`${TEST_API_URL}/services/:appId`, () => new HttpResponse(null, { status: 500 })),
+    );
+    await act(() =>
+      services.queryClient.refetchQueries({ queryKey: platformQueryKeys.services() }),
+    );
+
+    await waitFor(() => expect(row).toHaveTextContent('last known'));
+    expect(within(row).getByText('Not deployed')).toBeVisible();
   });
 
   it('syncs the search box with ?q=', async () => {
@@ -59,6 +78,20 @@ describe('applications page (linked addon)', () => {
       application_desc: 'Sensor data',
       userId: 'alice',
     });
+  });
+
+  it('does not open the dialog again on the way back from the created application', async () => {
+    const { user, router } = renderApplications('/help');
+    await act(() => router.navigate('/applications?new=1'));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Name'), 'telemetry');
+    await user.click(within(dialog).getByRole('button', { name: 'Create application' }));
+    expect(await screen.findByRole('heading', { name: 'telemetry' })).toBeVisible();
+
+    await act(() => router.navigate(-1));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/help'));
+    expect(router.state.location.search).toBe('');
   });
 
   it('validates the name and namespace before sending', async () => {

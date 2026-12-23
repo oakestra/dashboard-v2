@@ -88,6 +88,51 @@ export function json(data: unknown, init: ResponseInit = {}): Response {
   return new Response(body, { ...init, status, headers });
 }
 
+export interface EventStream {
+  /** What the route handler returns. Good for one connection. */
+  readonly response: Response;
+  /** Sends an event. A string goes out as it is, anything else as JSON. */
+  send(data: unknown, options?: { event?: string; id?: string }): void;
+  /** Ends the stream the way a server does. `useAddonEvents()` then connects again. */
+  close(): void;
+  /** Breaks the connection off, which the client sees as a network error. */
+  fail(): void;
+}
+
+/**
+ * A server-sent event stream driven by the test:
+ *
+ * ```ts
+ * const events = eventStream();
+ * const backend = createFakeBackend({ 'GET /runs/:id/events': () => events.response });
+ * renderInHost(<RunPage />, { backend });
+ * act(() => events.send({ state: 'done' }, { id: '7' }));
+ * ```
+ */
+export function eventStream(): EventStream {
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const body = new ReadableStream<Uint8Array>({
+    start: (started) => {
+      controller = started;
+    },
+  });
+  const encoder = new TextEncoder();
+  return {
+    response: new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
+    send(data, { event, id } = {}) {
+      const text = typeof data === 'string' ? data : JSON.stringify(data);
+      const lines = [
+        ...(event === undefined ? [] : [`event: ${event}`]),
+        ...(id === undefined ? [] : [`id: ${id}`]),
+        ...text.split('\n').map((line) => `data: ${line}`),
+      ];
+      controller.enqueue(encoder.encode(`${lines.join('\n')}\n\n`));
+    },
+    close: () => controller.close(),
+    fail: () => controller.error(new TypeError('The connection was lost')),
+  };
+}
+
 export interface Deferred<T> {
   readonly promise: Promise<T>;
   resolve(value: T | PromiseLike<T>): void;

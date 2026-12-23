@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-import { historySchema, list, optionalNumber, optionalString, timestamp } from './common.ts';
+import {
+  historySchema,
+  list,
+  numeric,
+  optionalNumber,
+  optionalString,
+  timestamp,
+} from './common.ts';
 
 /**
  * Addons, CSI and GPU drivers arrive as strings or `{name}` objects, depending on the cluster
@@ -28,11 +35,18 @@ export const clusterSchema = z.looseObject({
   memory_percent: optionalNumber,
   memory_in_mb: optionalNumber,
   total_cpu_cores: optionalNumber,
+  /** Installed GPUs. Older backends only report them as `total_gpu_cores`. */
+  vgpus: optionalNumber,
   total_gpu_cores: optionalNumber,
   gpu_percent: optionalNumber,
   gpu_temp: optionalNumber,
-  /** In MB. */
+  /** Installed, in MiB, over all GPUs. */
   vram: optionalNumber,
+  /**
+   * Free VRAM per GPU in MiB: the element-wise maximum over the workers, so n entries of at least x
+   * mean that one worker has n such GPUs. Missing on older backends.
+   */
+  gpu_vram_free: z.array(numeric).optional().catch(undefined),
   vram_percent: optionalNumber,
   vcpus: optionalNumber,
   ip: optionalString,

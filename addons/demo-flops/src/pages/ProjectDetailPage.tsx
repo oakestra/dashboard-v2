@@ -1,4 +1,9 @@
-import { useAddonPath, useNotify, type AddonCrumbProps } from '@oakestra/dashboard-sdk';
+import {
+  useAddonContext,
+  useAddonPath,
+  useNotify,
+  type AddonCrumbProps,
+} from '@oakestra/dashboard-sdk';
 import {
   Button,
   CardGrid,
@@ -39,17 +44,19 @@ import { roundPercent, STATUS_LABEL, STATUS_TONE } from '../status';
 
 // Shares the page's query, so the crumb costs no extra request.
 export function ProjectCrumb({ params }: AddonCrumbProps) {
-  const projects = useQuery(projectsQuery());
+  const { addonId } = useAddonContext();
+  const projects = useQuery(projectsQuery(addonId));
   return projects.data?.find((project) => project.id === params.projectId)?.name ?? 'Project';
 }
 
 export function ProjectDetailPage() {
   const { projectId } = useParams();
+  const { addonId } = useAddonContext();
   const addonPath = useAddonPath();
   const notify = useNotify();
   // `null` for an id that is not in the list: the query succeeded, the project does not exist.
   const query = useQuery({
-    ...projectsQuery(),
+    ...projectsQuery(addonId),
     select: (projects) => projects.find((candidate) => candidate.id === projectId) ?? null,
   });
   const project = query.data;
@@ -58,7 +65,7 @@ export function ProjectDetailPage() {
     <Page
       title={project?.name}
       fallbackTitle="Project"
-      pending={query.isPending}
+      loading={query.isPending}
       description={project?.description}
       meta={
         project ? (
@@ -142,11 +149,11 @@ function ProjectDetail({ project }: { project: FlProject }) {
       {project.metrics.length > 0 ? (
         <CardGrid columns={2}>
           <SectionCard title="Accuracy per round">
-            <TimeSeriesChart title="Accuracy" unit="percent" data={accuracy} />
+            <TimeSeriesChart label="Accuracy" unit="percent" data={accuracy} />
           </SectionCard>
           <SectionCard title="Loss per round">
             <TimeSeriesChart
-              title="Loss"
+              label="Loss"
               unit={(value) => value.toFixed(2)}
               data={loss}
               variant="line"

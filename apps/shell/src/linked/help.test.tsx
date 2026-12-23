@@ -9,7 +9,7 @@ import { renderApp } from '../test/render';
 // tested in modules/help.
 describe('help (linked addon)', () => {
   it('is linked at /help', () => {
-    expect(linkedAddons).toContainEqual({ definition: help, mount: '/help' });
+    expect(linkedAddons).toContainEqual({ name: 'help', definition: help, mount: '/help' });
   });
 
   it('renders at its mount with its footer nav item and crumb', async () => {

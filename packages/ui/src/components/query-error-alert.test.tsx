@@ -15,8 +15,8 @@ describe('QueryErrorAlert', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
-  it('shows the button busy while retrying', () => {
-    render(<QueryErrorAlert title="Could not load" error={null} onRetry={() => {}} retrying />);
+  it('shows the button busy while the retry is pending', () => {
+    render(<QueryErrorAlert title="Could not load" error={null} onRetry={() => {}} pending />);
     const button = screen.getByRole('button', { name: 'Try again' });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('aria-busy', 'true');

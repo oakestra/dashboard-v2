@@ -12,8 +12,8 @@ More pages:
 - [Forms and settings](forms.md): the save model, settings pages, dialog forms, server errors and
   secrets.
 - [Words](wording.md): button labels, error messages, empty states and status words.
-- [Testing](testing.md): test pages and components against a fake backend, with toasts,
-  contributions and preferences.
+- [Testing](testing.md): check the definition, open pages of the whole addon and test components
+  against a fake backend.
 - [Packaging and shipping](packaging.md): build setup, styling, the container, versions.
 - [Deployment presets](presets.md): choose built-in features, rename sidebar items and ship
   addons with a deployment.
@@ -103,11 +103,12 @@ sequenceDiagram
         Nginx->>Manager: GET /api/v1/ui-addons
         Manager-->>Shell: [{ name, version, sdk }]
     end
-    Shell->>Shell: Check the shell's SDK version against the "sdk" range
-    Note over Shell: Not in range: state "incompatible", nothing is downloaded
-    Shell->>Nginx: GET /addon-assets/{name}/mf-manifest.json (federation runtime)
+    Shell->>Nginx: GET /addon-assets/{name}/mf-manifest.json
     Nginx->>UI: GET /mf-manifest.json (port 80)
-    UI-->>Shell: manifest, then remoteEntry.js, JS chunks, CSS
+    UI-->>Shell: manifest with the SDK range of the build
+    Shell->>Shell: Check the shell's SDK version against that range
+    Note over Shell: Not in range: state "incompatible", no addon code runs
+    Shell->>UI: GET the entry file, JS chunks, CSS (hashed names)
     Shell->>Shell: loadRemote("{name}/addon"), validate the default export with Zod
     Note over Shell: Invalid: state "failed"
     Shell->>Shell: Register routes and contributions (state "loaded")
@@ -117,19 +118,22 @@ Step by step:
 
 1. Once someone is logged in, the shell polls `GET /ui-addons` (the login page loads no addon
    code). The answer lists the active addons that ship a UI, as
-   `{ name, version, sdk }` entries. The URL and the interval come from the shell's runtime
+   `{ name, version, sdk? }` entries. The URL and the interval come from the shell's runtime
    `config.json` (`uiAddonsUrl`, default `/ui-addons`; `addonsPollIntervalMs`, default `15000`).
    Entries with an invalid `name` (allowed: `a-z`, `0-9`, `-`) or an invalid semver range in
    `sdk` are ignored with a console warning.
-2. For each new addon, the shell checks its own SDK version against the `sdk` range. If it does
-   not match, the addon is marked `incompatible` and is not downloaded.
-3. The shell registers the addon with the Module Federation runtime, with the manifest URL
-   `/addon-assets/<name>/mf-manifest.json`, and loads the module `<name>/addon`.
+2. For each new addon, the shell reads `/addon-assets/<name>/mf-manifest.json`. `oakestraAddon()`
+   wrote the SDK range of the build into it. If the shell's SDK version is not in that range, the
+   addon is marked `incompatible` and none of its code runs. An `sdk` range in the list that
+   excludes the shell has the same result without the download.
+3. The shell registers the addon with the Module Federation runtime under the name from the list
+   and loads the module `<name>/addon`.
 4. The dashboard's nginx proxies `/addon-assets/<name>/...` to the container `addonui-<name>` on
    port 80. That container is your addon UI image (see [packaging](packaging.md)).
 5. The shell validates the module's default export (your `defineAddon({...})` object) with Zod.
    If something is wrong, the addon is marked `failed` with the error message, and the rest of
-   the dashboard keeps working.
+   the dashboard keeps working. An addon that could not be reached is tried again, see
+   [addon states](troubleshooting.md#addon-states).
 6. The shell registers your routes and contributions. Nav items, widgets and tabs appear without
    a page reload.
 
@@ -159,9 +163,8 @@ All code in this tutorial type-checks against the SDK in this repository.
 - Node.js 24 or newer and pnpm (the repository pins pnpm 12).
 - A clone of this repository. Run `pnpm install` once at the root.
 
-Addons currently live inside this monorepo, under `addons/`. The SDK and `@oakestra/ui` are not
-published to npm yet. Once they are, an addon can live in its own repository instead (see
-[packaging](packaging.md#current-limitation-addons-live-in-this-repository)).
+This tutorial builds the addon inside this monorepo, under `addons/`. It can also live in a
+repository of its own, see [packaging](packaging.md#an-addon-in-its-own-repository).
 
 ### Step 1: create the addon
 
@@ -170,33 +173,33 @@ pnpm create:addon insights --prefix ins
 ```
 
 This creates `addons/insights` from the `full` template (a list and a detail page, a settings page
-saved to the addon's own backend, a home widget, tests against a fake backend, the Dockerfile and a
-marketplace definition) and runs `pnpm install`, so the lockfile picks up the new workspace
-package. Options: `--template minimal` (one page and one test), `--label <text>` (display name,
+saved to the addon's own backend, a home widget, tests, the Dockerfile and a marketplace
+definition) and runs `pnpm install`, so the lockfile picks up the new workspace
+package. Options: `--template minimal` (one page and its tests), `--label <text>` (display name,
 default `Insights`), `--port <n>` (default: derived from the name, like `oakestraAddon()` does; the
 next free one when another addon has it) and `--no-install`. The command refuses
 to touch an existing `addons/<name>`, and a prefix that another addon already uses.
 
 ### Step 2: what must match
 
-The addon name connects several places. **All of them must use the same name**, otherwise the
-shell cannot find or accept your addon. The generator fills them in for you:
+The addon name connects several places. The generator fills them in for you:
 
-| Where                          | Value                                                                   |
-| ------------------------------ | ----------------------------------------------------------------------- |
-| `vite.config.ts`               | `oakestraAddon({ name: 'insights', prefix: 'ins' })`                    |
-| `package.json`                 | `@oakestra/addon-insights` (the npm package name, the only one that differs) |
-| `Dockerfile`                   | the package name and `addons/insights/...` paths                        |
-| `marketplace-definition.json`  | `"name": "insights"` (this becomes the `name` in `/ui-addons`)          |
-| The container                  | `addonui-insights`                                                      |
-| `index.html`                   | the override hint with the dev port                                     |
+| Where                         | Value                                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| `vite.config.ts`              | `oakestraAddon({ name: 'insights', prefix: 'ins' })`                         |
+| `package.json`                | `@oakestra/addon-insights` (the npm package name, the only one that differs) |
+| `Dockerfile`                  | the package name and `addons/insights/...` paths                             |
+| `marketplace-definition.json` | `"name": "insights"`                                                         |
+| The container                 | `addonui-<name in /ui-addons>`, here `addonui-insights`                      |
+| `index.html`                  | the override hint with the dev port                                          |
 
-Your source files never repeat the name: the `oakestraAddon()` plugin provides it as `ADDON_ID`,
-which the template passes to `defineAddon({ id: ADDON_ID })` and `addonQueryKey(ADDON_ID, ...)`:
+Your source files never contain the name, because the dashboard decides it at install time. The
+same image can run as `insights`, or as `local--insights` when someone registers it by hand.
+Components ask for what they need:
 
-```ts
-import { ADDON_ID } from 'virtual:oakestra-addon';
-```
+- `useAddonPath()` builds links to your own pages.
+- `useAddonQueryKey()` builds query keys that no other addon uses.
+- `useAddonContext().addonId` is the name itself, for the rare case that you need it.
 
 The **prefix** (`ins`) is the other value that must agree: `prefix` in `oakestraAddon(...)`,
 `prefix(ins)` in `src/addon.css` and the `ins:` in front of every Tailwind class under `src/`
@@ -221,7 +224,6 @@ import './addon.css';
 
 import { defineAddon } from '@oakestra/dashboard-sdk';
 import { ChartLineIcon } from 'lucide-react';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 
 import { ActiveClustersWidget } from './contributions/ActiveClustersWidget';
 import { ApplicationInsightsTab } from './contributions/ApplicationInsightsTab';
@@ -230,7 +232,6 @@ import { ClustersPage } from './pages/ClustersPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 export default defineAddon({
-  id: ADDON_ID,
   // Shown as the first breadcrumb of the addon's pages, e.g. "Home > Insights > Cluster".
   label: 'Insights',
   routes: [
@@ -266,8 +267,9 @@ export default defineAddon({
 Keep `import './addon.css';` as the first line. It loads your Tailwind styles together with the
 module (see [packaging](packaging.md#styling)).
 
-The next steps create the imported files. Delete the template's `src/pages` and `src/widgets`
-files when you no longer need them. Every page you write here follows
+The next steps create the imported files. Delete the template's `src/pages`, `src/widgets`,
+`src/queries.ts` and `src/index.test.tsx` when you no longer need them, step 9 adds a test for the
+new pages. Every page you write here follows
 [How a page is built](design.md): a `Page` as the root, and `QueryState` around whatever needs
 data. The [component catalogue](components.md) lists everything else you can use.
 
@@ -282,27 +284,15 @@ SDK has ready-made queries, here `clustersQuery(api)`. Use them instead of writi
 query: your page then shares the shell's cache entry and its 30-second refresh, so it opens with
 data that is already there.
 
-For data of your own, **prefix every query key with your addon id**, because the `QueryClient` is
-shared. `addonQueryKey(addonId, ...parts)` returns `['addon', addonId, ...parts]`, so your keys
-never collide with the shell or with other addons. This file holds the keys and the cluster type:
-
-```ts
-// src/queries.ts
-import { addonQueryKey, type OakestraApi } from '@oakestra/dashboard-sdk';
-import { ADDON_ID } from 'virtual:oakestra-addon';
-
-// The element type of api.clusters.list(), without a dependency on @oakestra/api.
-export type Cluster = Awaited<ReturnType<OakestraApi['clusters']['list']>>[number];
-
-export const insightsKeys = {
-  activeClusters: () => addonQueryKey(ADDON_ID, 'clusters', 'active'),
-  services: (applicationId: string) => addonQueryKey(ADDON_ID, 'services', applicationId),
-};
-```
+For data of your own, **prefix every query key with your addon's name**, because the `QueryClient`
+is shared. `useAddonQueryKey()` returns a function that does it: `addonKey('clusters', 'active')` is
+`['addon', '<name>', 'clusters', 'active']`, so your keys never collide with the shell or with other
+addons. Step 7 uses it. The types of the data (`Cluster`, `Service`, `Application`, ...) come from the
+SDK too.
 
 Pass `signal` to the API call, as step 7 does. TanStack Query then cancels requests that are no
 longer needed. If your addon has a backend of its own, `useAddonClient()` is the client for it, see
-[Forms and settings](forms.md) and [Testing](testing.md) for samples.
+[Calling your addon's backend](reference.md#calling-your-addons-backend).
 
 ### Step 5: add a page and show a toast
 
@@ -322,7 +312,13 @@ function with it:
 
 ```tsx
 // src/pages/ClustersPage.tsx
-import { clustersQuery, useAddonPath, useNotify, useOakestraApi } from '@oakestra/dashboard-sdk';
+import {
+  clustersQuery,
+  useAddonPath,
+  useNotify,
+  useOakestraApi,
+  type Cluster,
+} from '@oakestra/dashboard-sdk';
 import {
   Button,
   EmptyState,
@@ -340,8 +336,6 @@ import { DataList } from '@oakestra/ui/data-table';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCwIcon, ServerIcon } from 'lucide-react';
 import { Link } from 'react-router';
-
-import type { Cluster } from '../queries';
 
 // At module scope: DataList rebuilds its rows when this function changes.
 const searchValue = (cluster: Cluster) => `${cluster.cluster_name} ${cluster._id}`;
@@ -427,17 +421,18 @@ case.
 The detail page reads the route parameter with `useParams()` from `react-router`. It picks its
 cluster out of the same cached list with `select`. A `null` result, meaning the list loaded but
 the id is not in it, becomes a "not found" message with a way back through `notFound`. It shows a
-link to the shell's own cluster page, but only to users who are allowed to open that page and only
-when the infrastructure feature is enabled in this deployment (`useFeatureEnabled`):
+link to the shell's own cluster page, but only to users who are allowed to open that page.
+`usePlatformPath('infrastructure')` builds the link, and is `undefined` in a deployment without that
+feature:
 
 ```tsx
 // src/pages/ClusterPage.tsx
 import {
   clustersQuery,
   useAddonPath,
-  useFeatureEnabled,
   useOakestraApi,
   usePermissions,
+  usePlatformPath,
 } from '@oakestra/dashboard-sdk';
 import { Button, Fact, FactList, Page, QueryState, SectionCard, StatusBadge } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -448,7 +443,7 @@ export function ClusterPage() {
   const api = useOakestraApi();
   const addonPath = useAddonPath();
   const permissions = usePermissions();
-  const infrastructure = useFeatureEnabled('infrastructure');
+  const infrastructurePath = usePlatformPath('infrastructure');
   // The same query as the list page, so this usually renders from the cache. `select` finds the
   // cluster, and `null` (the list loaded, this id is not in it) makes QueryState show "not found".
   const query = useQuery({
@@ -461,7 +456,7 @@ export function ClusterPage() {
     <Page
       title={cluster?.cluster_name}
       fallbackTitle="Cluster"
-      pending={query.isPending}
+      loading={query.isPending}
       meta={
         cluster ? (
           <StatusBadge tone={cluster.active ? 'success' : 'neutral'}>
@@ -490,12 +485,11 @@ export function ClusterPage() {
               <Fact label="Active nodes">{found.active_nodes ?? 0}</Fact>
               <Fact label="Location">{found.cluster_location}</Fact>
             </FactList>
-            {/* The shell's cluster page is only open to these roles, and only exists when the
-                infrastructure module is enabled. */}
-            {infrastructure && permissions.hasAnyRole(['Admin', 'Infrastructure_Provider']) ? (
+            {/* The shell's cluster page is only open to these roles. */}
+            {infrastructurePath && permissions.hasAnyRole(['Admin', 'Infrastructure_Provider']) ? (
               <Link
                 className="ins:mt-4 ins:inline-block ins:text-sm ins:underline"
-                to={`/infrastructure/clusters/${found._id}`}
+                to={infrastructurePath('clusters', found._id)}
               >
                 Open in Infrastructure
               </Link>
@@ -514,7 +508,7 @@ There are four ways to restrict by role:
 | ------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `roles: [...]` on a contribution      | The shell hides the nav item, sub-item, widget or tab from users without a role in the list |
 | `roles: [...]` on a route             | The shell shows its "Access denied" page instead of the route and its children              |
-| `visible: (context, user) => boolean` | Extra check for widgets and tabs, with the slot context and the user                        |
+| `visible: (context, user) => boolean` | Extra check for widgets, tabs and detail actions. On a nav item it gets only the user       |
 | `usePermissions()` inside a component | Your own checks, for example inside a page                                                  |
 
 `roles` on a nav item only hides the link. Any logged-in user who types the URL still
@@ -555,19 +549,18 @@ both draw their own frame (see [widget sizes](reference.md#widget-sizes-on-the-o
 
 ```tsx
 // src/contributions/ActiveClustersWidget.tsx
-import { useAddonBasePath, useOakestraApi } from '@oakestra/dashboard-sdk';
+import { useAddonPath, useAddonQueryKey, useOakestraApi } from '@oakestra/dashboard-sdk';
 import { plural } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
-import { insightsKeys } from '../queries';
-
 // A widget with nothing to say returns null, and the shell hides its card.
 export function ActiveClustersWidget() {
   const api = useOakestraApi();
-  const basePath = useAddonBasePath();
+  const addonPath = useAddonPath();
+  const addonKey = useAddonQueryKey();
   const active = useQuery({
-    queryKey: insightsKeys.activeClusters(),
+    queryKey: addonKey('clusters', 'active'),
     queryFn: ({ signal }) => api.clusters.listActive({ signal }),
   });
 
@@ -575,7 +568,7 @@ export function ActiveClustersWidget() {
   return (
     <p className="ins:text-sm">
       {plural(active.data.length, 'cluster')} reported in recently.{' '}
-      <Link className="ins:underline" to={basePath}>
+      <Link className="ins:underline" to={addonPath()}>
         Details
       </Link>
     </p>
@@ -583,29 +576,29 @@ export function ActiveClustersWidget() {
 }
 ```
 
-`useAddonBasePath()` works in widgets and tabs too: the shell tells every addon component which
-addon it belongs to.
+`useAddonPath()` and `useAddonQueryKey()` work in widgets and tabs too: the shell tells every addon
+component which addon it belongs to.
 
 ### Step 8: add an application tab
 
 Tabs and some widgets get **context props** from the slot. An application tab receives
-`{ applicationId }` (type `ApplicationContext`). Inside a tab, `QueryState` with
+`{ applicationId }` (type `ApplicationContext`). The services of an application are another
+ready-made query, so the tab shares them with the application page. Inside a tab, `QueryState` with
 `scope="section"` shows a placeholder sized for a card instead of a whole page:
 
 ```tsx
 // src/contributions/ApplicationInsightsTab.tsx
-import { useOakestraApi, type ApplicationContext } from '@oakestra/dashboard-sdk';
+import {
+  servicesByApplicationQuery,
+  useOakestraApi,
+  type ApplicationContext,
+} from '@oakestra/dashboard-sdk';
 import { EmptyState, QueryState, plural } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
 
-import { insightsKeys } from '../queries';
-
 export function ApplicationInsightsTab({ applicationId }: ApplicationContext) {
   const api = useOakestraApi();
-  const services = useQuery({
-    queryKey: insightsKeys.services(applicationId),
-    queryFn: ({ signal }) => api.services.listForApplication(applicationId, { signal }),
-  });
+  const services = useQuery(servicesByApplicationQuery(api, applicationId));
 
   return (
     <QueryState query={services} scope="section" errorTitle="Could not load the services">
@@ -630,7 +623,42 @@ export function ApplicationInsightsTab({ applicationId }: ApplicationContext) {
 TypeScript checks the props: a component that expects `{ clusterId }` is rejected for an
 application tab.
 
-### Step 9: run it locally with the dev override
+### Step 9: test it
+
+Two helpers cover a whole addon. `checkAddon` finds what the dashboard would reject or ignore in the
+definition, such as a misspelled field or a link to a page that does not exist. `renderAddon` opens a
+page the way the dashboard does:
+
+```tsx
+// src/index.test.tsx
+import type { Cluster } from '@oakestra/dashboard-sdk';
+import { checkAddon, renderAddon } from '@oakestra/dashboard-sdk/testing';
+import { screen } from '@testing-library/react';
+import { expect, it } from 'vitest';
+
+import addon from './index';
+
+const clusters = [{ _id: 'c-1', cluster_name: 'berlin' }] as Cluster[];
+
+it('has a valid definition', () => checkAddon(addon));
+
+it('shows a cluster', async () => {
+  renderAddon(addon, {
+    route: 'clusters/c-1',
+    api: { clusters: { list: () => Promise.resolve(clusters) } },
+  });
+  expect(await screen.findByRole('heading', { name: 'berlin' })).toBeVisible();
+});
+
+it('keeps the settings to admins', () => {
+  renderAddon(addon, { route: 'settings', user: { username: 'alice', roles: [] } });
+  expect(screen.getByRole('heading', { name: 'Access denied' })).toBeVisible();
+});
+```
+
+Run it with `pnpm --filter @oakestra/addon-insights test`. [Testing](testing.md) has the rest.
+
+### Step 10: run it locally with the dev override
 
 You do not need Docker or an addons manager to develop. A development build of the shell can load
 an addon straight from its Vite dev server. This is the **dev override**.
@@ -661,7 +689,11 @@ an addon straight from its Vite dev server. This is the **dev override**.
 
 The override is stored in `localStorage` (key `oakestra.addon-overrides`), so it survives reloads.
 Remove it with an empty URL: `?addon-override=insights=`. An addon that only exists as an override
-gets version `0.0.0-dev` and SDK range `*`.
+gets version `0.0.0-dev`. An SDK range that does not match only logs a warning for an override.
+
+If your addon has a backend, name its address in `vite.config.ts` with
+`oakestraAddon({ ..., backend: 'http://localhost:8000' })`. With the override, requests of
+`useAddonClient()` go through your dev server to the backend, with `/api` removed.
 
 Edit your code and reload the browser page to see changes. The override only works in development
 builds of the shell (`pnpm dev`, `pnpm dev:mock`). Production images ignore it.
@@ -673,7 +705,7 @@ pnpm --filter @oakestra/addon-insights typecheck
 pnpm lint
 ```
 
-### Step 10: build the container
+### Step 11: build the container
 
 From the repository root:
 
@@ -689,17 +721,19 @@ contract, the marketplace definition and how to test the production build locall
 ## Rules of thumb
 
 - Import only `@oakestra/dashboard-sdk`, `@oakestra/ui` (root or the subpaths `/form`, `/chart`,
-  `/data-table`, `/command`, `/map`, `/location-map`, `/flow`), and `@oakestra/api`. Lint
+  `/chart-primitives`, `/data-table`, `/combobox`, `/command`, `/map`, `/location-map`, `/flow`), and
+  `@oakestra/api`. Lint
   enforces this: in this repository `pnpm lint`, in an addon of its own the preset from
   `@oakestra/eslint-config`, see [linting](packaging.md#linting).
 - Start every page with `Page` and put its data in `QueryState`; use the parts listed in the
   [component catalogue](components.md) before building your own.
-- Test pages against a fake backend, see [Testing](testing.md).
+- Have one `checkAddon` test, and test pages against a fake backend, see [Testing](testing.md).
 - Never bundle your own React, React Router, TanStack Query or SDK. The build config already
   takes them from the shell.
-- Prefix every query key with `addonQueryKey(ADDON_ID, ...)`.
-- Build links with `useAddonPath()` (or from `useAddonBasePath()`), never hard-code
-  `/addons/<id>`.
+- Prefix every query key with `useAddonQueryKey()`.
+- Build links with `useAddonPath()`, and links to the dashboard's own pages with
+  `usePlatformPath()`. Never hard-code `/addons/<name>` or `/applications`.
+- Do not write your addon's name in source files, it can be installed under another one.
 - Put `roles` on the route, not only on its nav item, for pages limited to some roles.
 - Do not import full Tailwind or `@oakestra/ui/styles.css` in your addon. Use the `addon.css` from
   the example with your own prefix, and prefix every class (`ex:flex`), see

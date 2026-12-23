@@ -23,17 +23,17 @@ export function ClustersTile() {
   const canOpen = usePermissions().hasAnyRole(INFRASTRUCTURE_ROLES);
   const clusters = useQuery(clustersQuery(api));
   const totals = clusterTotals(clusters.data ?? []);
+  // A failed poll keeps the last figures.
+  const failed = clusters.isError && clusters.data === undefined;
 
   return (
     <StatCard
       label="Clusters"
-      value={clusters.isError ? '-' : `${totals.activeClusters}/${totals.clusters}`}
+      value={failed ? '-' : `${totals.activeClusters}/${totals.clusters}`}
       icon={<ServerIcon />}
-      tone={clusters.isSuccess && totals.activeClusters === 0 ? 'warning' : 'default'}
+      tone={clusters.data !== undefined && totals.activeClusters === 0 ? 'warning' : undefined}
       hint={
-        clusters.isError
-          ? 'Could not load the clusters'
-          : `active, ${plural(totals.activeNodes, 'node')}`
+        failed ? 'Could not load the clusters' : `active, ${plural(totals.activeNodes, 'node')}`
       }
       loading={clusters.isPending}
       asChild={canOpen}

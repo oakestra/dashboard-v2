@@ -920,6 +920,9 @@ importers:
       '@oakestra/api':
         specifier: workspace:^
         version: link:../api
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@module-federation/vite':
         specifier: ^1.25.1
@@ -927,6 +930,9 @@ importers:
       '@oakestra/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
+      '@oakestra/ui':
+        specifier: workspace:^
+        version: link:../ui
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)

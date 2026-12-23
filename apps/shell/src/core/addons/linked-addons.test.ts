@@ -1,7 +1,8 @@
 import { SDK_VERSION, type AddonDefinition } from '@oakestra/dashboard-sdk';
+import { selectContributions } from '@oakestra/dashboard-sdk/host';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createContributionRegistry, selectContributions } from '../extensions/registry';
+import { createContributionRegistry } from '../extensions/registry';
 import { createAddonRegistry } from './addon-registry';
 import { createAddonLoader } from './loader';
 import { registerLinkedAddons, type LinkedAddon } from './linked-addons';
@@ -10,9 +11,9 @@ import type { ResolvedAddon } from './ui-addons';
 const Page = () => null;
 
 const help: LinkedAddon = {
+  name: 'help',
   mount: '/help',
   definition: {
-    id: 'help',
     label: 'Help',
     routes: [{ index: true, Component: Page }],
     contributions: { 'nav.items': [{ id: 'help', label: 'Help', path: '', group: 'footer' }] },
@@ -45,17 +46,18 @@ describe('registerLinkedAddons', () => {
       origin: 'linked',
       basePath: '/help',
       version: SDK_VERSION,
-      definition: { id: 'help', label: 'Help' },
+      definition: { label: 'Help' },
     });
     expect(navPaths()).toEqual(['/help']);
   });
 
   it('turns an invalid definition into a failed entry instead of throwing', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const broken = { id: 'help', routes: [{ path: '/absolute' }] } as AddonDefinition;
-    const { addons, navPaths } = setup([{ definition: broken, mount: '/help' }]);
+    const broken = { routes: [{ path: '/absolute' }] } satisfies AddonDefinition;
+    const { addons, navPaths } = setup([{ name: 'help', definition: broken, mount: '/help' }]);
     expect(addons.getState().entries.help).toMatchObject({
       state: 'failed',
+      reason: 'invalid',
       error: expect.stringMatching(/relative to the addon base path/),
     });
     expect(navPaths()).toEqual([]);
@@ -68,9 +70,12 @@ describe('registerLinkedAddons', () => {
     const loader = createAddonLoader({
       sdkVersion: SDK_VERSION,
       runtime,
+      fetchManifest: vi.fn(),
+      retryDelayMs: 0,
       addons,
       contributions,
       onUpgradeAvailable: vi.fn(),
+      onUpgradeSettled: vi.fn(),
     });
     const manager: ResolvedAddon = {
       name: 'help',

@@ -29,9 +29,9 @@ function LocationMapImpl(input: LocationMapProps): JSX.Element;
 // @public (undocumented)
 export interface LocationMapProps {
     // (undocumented)
-    ariaLabel?: string;
-    // (undocumented)
     className?: string;
+    // (undocumented)
+    label?: string;
     // (undocumented)
     locations: readonly MapLocation[];
     renderLink?: (props: MarkerLinkProps) => ReactNode;
@@ -47,11 +47,8 @@ export interface MapLocation {
     // (undocumented)
     lng: number;
     radiusKm?: number;
-    tone?: MapLocationTone;
+    tone?: StatusTone;
 }
-
-// @public (undocumented)
-export type MapLocationTone = 'default' | 'warning' | 'muted';
 
 // @public (undocumented)
 export interface MarkerLinkProps {
@@ -62,6 +59,9 @@ export interface MarkerLinkProps {
     // (undocumented)
     label: string;
 }
+
+// @public
+type StatusTone = 'success' | 'warning' | 'info' | 'destructive' | 'neutral';
 
 // @public
 export function toMapLocation(label: string, location: GeoLocation | null | undefined): MapLocation | null;

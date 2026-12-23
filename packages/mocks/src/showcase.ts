@@ -22,7 +22,7 @@ export function withShowcaseAddons(state: AddonsBackendState): void {
     flops.description =
       'Federated learning on Oakestra: one model trained on data from several clusters.';
     flops.services.unshift(uiService('flops-ui', 'ghcr.io/oakestra/dashboard-addon-flops:0.1.0'));
-    flops.ui = { service: 'flops-ui', sdk: '^0.1.0' };
+    flops.ui = { service: 'flops-ui', sdk: '*' };
   }
 
   const carbon: MockMarketplaceAddon = {
@@ -39,7 +39,7 @@ export function withShowcaseAddons(state: AddonsBackendState): void {
     volumes: [],
     networks: [],
     status: 'approved',
-    ui: { service: 'carbon-ui', sdk: '^0.1.0' },
+    ui: { service: 'carbon-ui', sdk: '*' },
   };
   state.marketplace.push(carbon);
   state.installed.push({

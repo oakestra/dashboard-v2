@@ -49,6 +49,7 @@ describe('scaffold', () => {
         '.gitignore',
         'README.md',
         'eslint.config.js',
+        'src/index.test.tsx',
         'src/pages/ClusterDetailPage.tsx',
         'src/pages/SettingsPage.test.tsx',
         'src/widgets/ClustersWidget.tsx',
@@ -67,7 +68,7 @@ describe('scaffold', () => {
     expect(pkg.devDependencies['@oakestra/eslint-config']).toMatch(/^\^\d/);
     expect(readFileSync(join(dir, 'eslint.config.js'), 'utf8')).toContain("prefix: 'ins'");
     expect(readFileSync(join(dir, 'vite.config.ts'), 'utf8')).toContain(
-      "name: 'my-insights', prefix: 'ins', port: 5180",
+      "oakestraAddon({ name: 'my-insights', prefix: 'ins', port: 5180, backend })",
     );
   });
 
@@ -86,8 +87,8 @@ describe('scaffold', () => {
     const { files } = scaffold({ ...minimal, dir });
     expect(files.filter((file) => file.startsWith('src/'))).toEqual([
       'src/addon.css',
+      'src/index.test.tsx',
       'src/index.tsx',
-      'src/pages/ClustersPage.test.tsx',
       'src/pages/ClustersPage.tsx',
     ]);
     expect(readFileSync(join(dir, 'vite.config.ts'), 'utf8')).toContain(

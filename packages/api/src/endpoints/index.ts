@@ -49,12 +49,6 @@ export {
   type MarketplaceEndpoints,
   type RemoveAddonResult,
 } from './addons.ts';
-export {
-  createAddonsClient,
-  type AddonsClient,
-  type AddonsClientOptions,
-  type AddonsRequest,
-  type AddonsResponse,
-} from './addons-client.ts';
+export { createAddonsClient, type AddonsClientOptions } from './addons-client.ts';
 export type { PasswordResetRequest } from './auth.ts';
 export type { RequestOptions } from './request.ts';

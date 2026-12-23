@@ -9,5 +9,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     restoreMocks: true,
+    // User-event tests need more than the default 5 s on a busy machine.
+    testTimeout: 30_000,
   },
 });

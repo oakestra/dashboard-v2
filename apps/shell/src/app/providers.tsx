@@ -35,9 +35,10 @@ export function Providers({ config, services, children }: ProvidersProps) {
         api: services.api,
         addonBackendFetch: services.addonBackendFetch,
         isFeatureEnabled: (id) => isModuleEnabled(services.preset, id),
+        featurePath: (id) => services.featurePaths.get(id),
         links,
       }),
-    [user, services.api, services.addonBackendFetch, services.preset, links],
+    [user, services.api, services.addonBackendFetch, services.preset, services.featurePaths, links],
   );
   const contributionHost = useMemo(
     () => createContributionHost(services.contributions, services.addons),
@@ -56,7 +57,7 @@ export function Providers({ config, services, children }: ProvidersProps) {
                     <HostContext.Provider value={host}>
                       <SlotRendererContext.Provider value={Slot}>
                         <ContributionHostContext.Provider value={contributionHost}>
-                          <TooltipProvider delayDuration={300} skipDelayDuration={150}>
+                          <TooltipProvider>
                             {children}
                             <Toaster position="bottom-right" theme={resolvedTheme} />
                           </TooltipProvider>

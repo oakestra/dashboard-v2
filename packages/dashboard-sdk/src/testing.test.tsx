@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import { Link, useLocation, useMatches, useParams } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useContributions } from './contributions';
+import { useContributedActions, useContributions } from './contributions';
 
 import {
   addonQueryKey,
@@ -12,6 +12,7 @@ import {
   useNotify,
   useOakestraApi,
 } from './hooks';
+import { Slot } from './slot';
 import {
   createCommandContext,
   createMockApi,
@@ -32,7 +33,10 @@ function Probe() {
 }
 
 // Vitest globals are off, so Testing Library does not unmount between tests on its own.
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('renderInHost', () => {
   it('provides user, addon and router context', () => {
@@ -108,9 +112,110 @@ describe('contributions in a test host', () => {
     });
     expect(screen.getByText('First, Second')).toBeTruthy();
   });
+
+  it('resolves paths below the addon and rejects what the dashboard would reject', () => {
+    function Links() {
+      const [action] = useContributedActions('cluster.detail.actions', { clusterId: 'c1' });
+      const [nav] = useContributions('nav.items');
+      return <p>{[action?.href, nav?.item.path, nav?.item.children?.[0]?.path].join(' ')}</p>;
+    }
+    renderInHost(<Links />, {
+      addon: { addonId: 'example', basePath: '/reports' },
+      contributions: {
+        'cluster.detail.actions': [{ id: 'r', label: 'R', path: 'reports' }],
+        'nav.items': [
+          { id: 'n', label: 'N', path: '', children: [{ id: 'c', label: 'C', path: 'x?y=1' }] },
+        ],
+      },
+    });
+    expect(screen.getByText('/reports/reports /reports /reports/x?y=1')).toBeTruthy();
+    expect(() =>
+      createTestHost({
+        contributions: { 'command.actions': [{ id: 'a', label: 'A', path: '/users' }] },
+      }),
+    ).toThrow(/relative to the addon base path/);
+  });
+
+  it('hides a contribution whose visible() throws', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const visible = () => {
+      throw new Error('no');
+    };
+    renderInHost(<Slot point="home.widgets" empty="nothing" />, {
+      contributions: { 'home.widgets': [{ id: 'w', title: 'W', component: () => null, visible }] },
+    });
+    expect(screen.getByText('nothing')).toBeTruthy();
+  });
+
+  describe('that crash', () => {
+    const contributions = {
+      'home.widgets': [
+        {
+          id: 'broken',
+          title: 'Broken',
+          component: (): never => {
+            throw new Error('boom');
+          },
+        },
+        { id: 'fine', title: 'Fine', component: () => <p>fine</p> },
+      ],
+    };
+    const page = (
+      <>
+        <h1>Page</h1>
+        <Slot point="home.widgets" />
+      </>
+    );
+
+    it('fail the test by default, naming the contribution', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(() => renderInHost(page, { contributions })).toThrow(/"Broken" crashed.*boom/);
+    });
+
+    it('are isolated and recorded on request', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { crashes } = renderInHost(page, { contributions, onCrash: 'isolate' });
+      expect(screen.getByRole('alert').textContent).toContain('Broken from test-addon failed');
+      expect(screen.getByText('fine')).toBeTruthy();
+      expect(screen.getByText('Page')).toBeTruthy();
+      expect(crashes.map(({ label, error }) => [label, error.message])).toEqual([
+        ['Broken', 'boom'],
+      ]);
+    });
+  });
+
+  it('does not hide a crash of the component itself behind the error page of the router', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const Broken = (): never => {
+      throw new Error('boom');
+    };
+    expect(() => renderInHost(<Broken />)).toThrow('boom');
+  });
 });
 
 describe('TestHostProvider routing', () => {
+  it('evaluates visible() of a detail action with the entity of the page', () => {
+    function Actions({ applicationId }: { applicationId: string }) {
+      const actions = useContributedActions('application.detail.actions', { applicationId });
+      return <p>{actions.map((action) => action.label).join(',') || 'none'}</p>;
+    }
+    const contributions = {
+      'application.detail.actions': [
+        {
+          id: 'export',
+          label: 'Export',
+          run: () => undefined,
+          visible: (context: { applicationId: string }, user: { username: string } | null) =>
+            context.applicationId === 'a1' && user?.username === 'test-user',
+        },
+      ],
+    };
+    const { rerender } = renderInHost(<Actions applicationId="a1" />, { contributions });
+    expect(screen.getByText('Export')).toBeTruthy();
+    rerender(<Actions applicationId="a2" />);
+    expect(screen.getByText('none')).toBeTruthy();
+  });
+
   it('fills useParams from the path pattern', () => {
     function Params() {
       return <p>item {useParams().itemId}</p>;
@@ -205,6 +310,18 @@ describe('createTestHost', () => {
     expect(narrowed.host.isFeatureEnabled('help')).toBe(false);
   });
 
+  it('gives every enabled feature a path, the addon its own', () => {
+    const { host } = createTestHost({
+      features: ['applications', 'carbon'],
+      addon: { addonId: 'carbon', basePath: '/co2' },
+    });
+    expect(['applications', 'carbon', 'help'].map(host.featurePath)).toEqual([
+      '/applications',
+      '/co2',
+      undefined,
+    ]);
+  });
+
   it('provides no host links unless the test sets them', () => {
     expect(createTestHost().host.links).toEqual({});
     const grafanaUrl = 'https://grafana.example';
@@ -230,8 +347,9 @@ describe('createCommandContext', () => {
     expect(ctx.notify.calls).toEqual([{ level: 'success', message: 'Done' }]);
   });
 
-  it('rejects relative paths like the shell', () => {
+  it('rejects anything but a page of the dashboard, like the shell', () => {
     expect(() => createCommandContext().navigate('jobs')).toThrow(/absolute/);
+    expect(() => createCommandContext().navigate('//evil.example')).toThrow(/absolute/);
   });
 
   it('answers features, user and api like the test host', async () => {

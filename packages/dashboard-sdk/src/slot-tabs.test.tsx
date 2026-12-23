@@ -215,6 +215,7 @@ describe('useContributedActions', () => {
     addonBackendFetch: () => Promise.reject(new Error('unused')),
     notify: { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: notifyError },
     isFeatureEnabled: () => true,
+    featurePath: () => undefined,
     links: {},
     preferences: createMemoryPreferenceStore(),
   } satisfies HostContextValue;
@@ -270,6 +271,35 @@ describe('useContributedActions', () => {
     ];
     expect(ctx).toMatchObject({ applicationId: 'a1', user: hostValue.user, api: hostValue.api });
     expect(ctx.addon.path('x')).toBe('/addons/flops/x');
+  });
+
+  it('passes on why an action is disabled, and leaves it usable when the check itself fails', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = renderActions({
+      'application.detail.actions': [
+        {
+          id: 'busy',
+          label: 'Busy',
+          run,
+          disabledReason: ({ applicationId }) => `${applicationId} is being deployed`,
+        },
+        { id: 'free', label: 'Free', run, disabledReason: () => undefined },
+        {
+          id: 'broken',
+          label: 'Broken',
+          run,
+          disabledReason: () => {
+            throw new Error('kaputt');
+          },
+        },
+      ],
+    });
+    expect(result.current.actions.map((action) => action.disabledReason)).toEqual([
+      'a1 is being deployed',
+      undefined,
+      undefined,
+    ]);
+    expect(error).toHaveBeenCalledOnce();
   });
 
   it('reports a failing run as an error notification', async () => {

@@ -305,7 +305,7 @@ describe('mock with uiBlockSupport', () => {
     const list = await uiMarket.list();
     expect(list.find((addon) => addon.name === 'example')?.ui).toEqual({
       service: 'example-ui',
-      sdk: '^0.1.0',
+      sdk: '*',
     });
     expect(list.filter((addon) => addon.ui)).toHaveLength(1);
     const ok = await uiMarket.register({
@@ -317,9 +317,7 @@ describe('mock with uiBlockSupport', () => {
   });
 
   it('derives ui-addons from active addons whose definition has a ui block', async () => {
-    expect(withUi.addons.uiAddons()).toEqual([
-      { name: 'example', version: '0.1.0', sdk: '^0.1.0' },
-    ]);
+    expect(withUi.addons.uiAddons()).toEqual([{ name: 'example', version: '0.1.0', sdk: '*' }]);
     const [example] = await uiManager.list();
     withUi.addons.forceStatus(example!._id, 'failed');
     expect(withUi.addons.uiAddons()).toEqual([]);

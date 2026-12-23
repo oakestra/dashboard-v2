@@ -10,7 +10,7 @@ import { addonSource } from '../../core/addons/ui-addons';
 import type { CoreModule } from '../../core/modules';
 import { notify } from '../../core/notify/notify';
 import { renderApp } from '../../test/render';
-import { linkedAddons } from '../modules';
+import { coreModules, linkedAddons } from '../modules';
 
 function DialogPage() {
   const [open, setOpen] = useState(false);
@@ -334,6 +334,142 @@ describe('<CommandPalette>', () => {
     expect(queryDialog()).toBeInTheDocument();
   });
 
+  describe('with a slow source above a fast one', () => {
+    /** `things` waits for `answer()`; `late` is listed below it and answers at once. */
+    function renderTwoSources() {
+      const result = renderPalette();
+      let answer: (results: readonly CommandResult[]) => void = () => {};
+      search.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      act(() => {
+        result.services.contributions.getState().register(
+          { kind: 'core', id: 'late', label: 'Late' },
+          {
+            'command.sources': [
+              {
+                id: 'late',
+                label: 'Late things',
+                search: () =>
+                  Promise.resolve([
+                    { id: 'a', label: 'Fast one', path: '/target' },
+                    { id: 'b', label: 'Fast two', path: '/target' },
+                  ]),
+              },
+            ],
+          },
+        );
+      });
+      return {
+        ...result,
+        answer: (results: readonly CommandResult[]) => act(() => answer(results)),
+      };
+    }
+    const fastOneSelected = () =>
+      waitFor(async () =>
+        expect(await option('Fast one')).toHaveAttribute('aria-selected', 'true'),
+      );
+    const slow = [{ id: 's', label: 'Slow one', path: '/target/sub' }];
+
+    it('keeps the selection on the top row when the slow one answers', async () => {
+      const { user, router, answer } = renderTwoSources();
+      await screen.findByRole('heading', { name: 'Other page' });
+      await openPalette();
+      await user.type(await paletteInput(), 'one');
+      await fastOneSelected();
+
+      answer(slow);
+      const top = await option('Slow one');
+      await waitFor(() => expect(top).toHaveAttribute('aria-selected', 'true'));
+      expect(await option('Fast one')).toHaveAttribute('aria-selected', 'false');
+      expect(await paletteInput()).toHaveAttribute('aria-activedescendant', top.id);
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(router.state.location.pathname).toBe('/target/sub'));
+    });
+
+    it('keeps the row the user moved to', async () => {
+      const { user, answer } = renderTwoSources();
+      await screen.findByRole('heading', { name: 'Other page' });
+      await openPalette();
+      await user.type(await paletteInput(), 'one');
+      await fastOneSelected();
+      await user.keyboard('{ArrowDown}');
+      answer(slow);
+      await option('Slow one');
+      await waitFor(async () =>
+        expect(await option('Fast two')).toHaveAttribute('aria-selected', 'true'),
+      );
+    });
+
+    it('follows the pointer only when it moves', async () => {
+      const { user } = renderTwoSources();
+      await screen.findByRole('heading', { name: 'Other page' });
+      await openPalette();
+      await user.type(await paletteInput(), 'one');
+      await fastOneSelected();
+      const row = await option('Fast two');
+      fireEvent.pointerMove(row, { clientX: 5, clientY: 5 });
+      fireEvent.pointerMove(row, { clientX: 5, clientY: 5 });
+      expect(row).toHaveAttribute('aria-selected', 'false');
+      fireEvent.pointerMove(row, { clientX: 6, clientY: 5 });
+      expect(row).toHaveAttribute('aria-selected', 'true');
+    });
+  });
+
+  describe('Enter before the results are there', () => {
+    it('opens the first result once it arrives, without the typing pause', async () => {
+      const { user, router } = renderPalette();
+      await screen.findByRole('heading', { name: 'Other page' });
+      search.mockResolvedValue([{ id: '1', label: 'Hidden gem', path: '/target/sub' }]);
+      await openPalette();
+      await user.type(await paletteInput(), 'gem{Enter}');
+      await waitFor(() => expect(router.state.location.pathname).toBe('/target/sub'));
+      expect(queryDialog()).not.toBeInTheDocument();
+    });
+
+    it('is forgotten when the user types on', async () => {
+      const { user, router } = renderPalette();
+      await screen.findByRole('heading', { name: 'Other page' });
+      search.mockImplementation((query) =>
+        query === 'gems'
+          ? Promise.resolve([{ id: '1', label: 'Hidden gem', path: '/target/sub' }])
+          : new Promise(() => {}),
+      );
+      await openPalette();
+      await user.type(await paletteInput(), 'gem{Enter}s');
+      expect(await option('Hidden gem')).toBeVisible();
+      expect(router.state.location.pathname).toBe('/other');
+    });
+  });
+
+  it('changes the theme and logs out', async () => {
+    const { user, services } = renderPalette();
+    await screen.findByRole('heading', { name: 'Other page' });
+    await openPalette();
+    await user.type(await paletteInput(), 'dark');
+    await user.click(await option('Dark theme'));
+    expect(document.documentElement).toHaveClass('dark');
+
+    await openPalette();
+    await user.type(await paletteInput(), 'logout');
+    await user.click(await option('Log out'));
+    await waitFor(() => expect(services.auth.store.getState().status).toBe('anonymous'));
+  });
+
+  it('finds the profile, the password and the marketplace', async () => {
+    const { user, router } = renderPalette({ modules: [demoModule, ...coreModules] });
+    await screen.findByRole('heading', { name: 'Other page' });
+    await openPalette();
+    await user.type(await paletteInput(), 'account');
+    expect(await option(/^Profile/)).toBeVisible();
+    await user.clear(await paletteInput());
+    await user.type(await paletteInput(), 'install');
+    expect(await option(/^Open marketplace/)).toBeVisible();
+    await user.clear(await paletteInput());
+    await user.type(await paletteInput(), 'password');
+    await user.click(await option('Change password'));
+    expect(await screen.findByRole('dialog', { name: 'Change password' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/profile');
+  });
+
   it('names a source that failed and keeps the others', async () => {
     const { user } = renderPalette();
     await screen.findByRole('heading', { name: 'Other page' });
@@ -397,7 +533,7 @@ describe('<CommandPalette>', () => {
         origin: 'manager',
         basePath: '/addons/flops',
         state: 'loaded',
-        definition: { id: 'flops', label: 'FLOps', settings: { path: 'settings' } },
+        definition: { label: 'FLOps', settings: { path: 'settings' } },
       });
       setEntry(services.addons, {
         name: 'carbon',
@@ -407,7 +543,7 @@ describe('<CommandPalette>', () => {
         origin: 'manager',
         basePath: '/addons/carbon',
         state: 'loaded',
-        definition: { id: 'carbon', settings: { path: 'settings', label: 'Carbon Settings' } },
+        definition: { settings: { path: 'settings', label: 'Carbon Settings' } },
       });
     });
 

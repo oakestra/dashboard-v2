@@ -1,7 +1,7 @@
 import {
   compareTones,
   describeStatus,
-  isPlacementFailure,
+  placedInstances,
   shortWorkerId,
   type Cluster,
   type Instance,
@@ -84,13 +84,10 @@ function worseTone(a: StatusTone, b: StatusTone): StatusTone {
 export function workersByCluster(services: readonly Service[], known: ReadonlySet<string>) {
   const result = new Map<string, Map<string, WorkerEntry>>();
   for (const service of services) {
-    for (const instance of service.instance_list) {
-      const clusterId = instance.cluster_id;
-      if (!clusterId || !known.has(clusterId)) continue;
-      // A cluster that took the instance but found no worker for it (NO_WORKER_CAPACITY) has
-      // nothing running anywhere; it would show up as an "Unknown worker". The service pages
-      // explain that failure, the infrastructure tree only shows what runs.
-      if (!instance.worker_id && isPlacementFailure(instance.status)) continue;
+    // Without the unplaced ones: an instance its cluster found no worker for would show up as an
+    // "Unknown worker". The service pages explain that failure, this only shows what runs.
+    for (const instance of placedInstances(service, known)) {
+      const clusterId = instance.cluster_id!;
       const workerId = instance.worker_id || UNKNOWN_WORKER;
       const workers = result.get(clusterId) ?? new Map<string, WorkerEntry>();
       result.set(clusterId, workers);
@@ -141,6 +138,20 @@ export function undrawnWorkers(cluster: Cluster, drawn: number): number {
 }
 
 /**
+ * The worker count of a reporting cluster. An instance keeps naming its worker after that worker
+ * went away, so more can be drawn than the cluster reports. The label then says how many are
+ * active. Instances without a worker id are not counted as a worker.
+ */
+function describeWorkers(
+  cluster: Cluster,
+  drawn: ReadonlyMap<string, WorkerEntry> | undefined,
+): string {
+  const active = clusterUsage(cluster).activeNodes ?? 0;
+  const known = [...(drawn?.keys() ?? [])].filter((id) => id !== UNKNOWN_WORKER).length;
+  return known > active ? `${plural(known, 'worker')}, ${active} active` : plural(active, 'worker');
+}
+
+/**
  * A tree of three rows: the root orchestrator, every cluster, and below each cluster the workers
  * that run something. All clusters are drawn, idle, silent or never reported ones too: where
  * nothing runs is part of the picture.
@@ -181,9 +192,7 @@ export function buildInfrastructureTopology(
 
     // The node has a fixed width and truncates, so the text stays short; the section's note
     // explains why a cluster may show no workers.
-    const description = reporting
-      ? plural(clusterUsage(cluster).activeNodes ?? 0, 'worker')
-      : label;
+    const description = reporting ? describeWorkers(cluster, onCluster) : label;
 
     nodes.push({
       id: clusterId,

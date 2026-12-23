@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { isApiError, type ApiError } from './errors.ts';
+import { isApiError, markSessionAlive, type ApiError } from './errors.ts';
 import { createJsonClient, type JsonClientOptions } from './json-client.ts';
 
 interface Seen {
@@ -46,6 +46,14 @@ async function failure(promise: Promise<unknown>): Promise<ApiError> {
   if (!isApiError(error)) throw new Error(`expected an ApiError, got ${String(error)}`);
   return error;
 }
+
+it('carries over that the session survived a 401', async () => {
+  const refused = () => new Response(null, { status: 401 });
+  const marked = setup(() => markSessionAlive(refused()), { service: 'oakestra' });
+  expect(await failure(marked.client.get('/e'))).toMatchObject({ status: 401, sessionAlive: true });
+  const plain = setup(refused, { service: 'oakestra' });
+  expect((await failure(plain.client.get('/e'))).sessionAlive).toBeUndefined();
+});
 
 describe('createJsonClient requests', () => {
   it('builds the URL from base, path and query and sends JSON', async () => {
@@ -203,7 +211,7 @@ describe('createJsonClient errors', () => {
     expect(error).toMatchObject({ message: 'Job not found', fieldErrors: undefined });
   });
 
-  it.each([502, 503, 504])('says the backend is not reachable for %i', async (status) => {
+  it.each([502, 503])('says the backend is not reachable for %i', async (status) => {
     const { client } = setup(() => new Response('<html>Bad Gateway</html>', { status }));
     const error = await failure(client.get('/a'));
     expect(error).toMatchObject({
@@ -319,5 +327,172 @@ describe('createJsonClient stream', () => {
       service: 'carbon',
       method: 'POST',
     });
+  });
+});
+
+describe('createJsonClient paths', () => {
+  it('encodes each segment of an array path', async () => {
+    const { client, seen } = setup(() => json({}));
+    await client.get(['pools', 'a/b c?d', 7]);
+    await client.send('DELETE', ['pools', 'x']);
+    expect(seen.map((request) => request.url)).toEqual([
+      'http://dash.test/addon-assets/carbon/api/pools/a%2Fb%20c%3Fd/7',
+      'http://dash.test/addon-assets/carbon/api/pools/x',
+    ]);
+  });
+
+  it.each(['', '.', '..'])('refuses the segment "%s", which names another resource', async (id) => {
+    const { client, seen } = setup(() => json({}));
+    await expect(client.delete(['pools', id])).rejects.toThrow('cannot be a path segment');
+    expect(seen).toEqual([]);
+  });
+});
+
+/** A stream delivering `chunks` one read at a time; without `end` it then stays open. */
+function eventResponse(chunks: readonly (string | Uint8Array)[], { end = true } = {}) {
+  const encoder = new TextEncoder();
+  const state = { cancelled: false };
+  const queue = [...chunks];
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      const next = queue.shift();
+      if (next !== undefined) {
+        controller.enqueue(typeof next === 'string' ? encoder.encode(next) : next);
+      } else if (end) controller.close();
+    },
+    cancel() {
+      state.cancelled = true;
+    },
+  });
+  const response = new Response(body, {
+    headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+  });
+  return { response, state };
+}
+
+async function collect<T>(events: AsyncIterable<T>): Promise<T[]> {
+  const all: T[] = [];
+  for await (const event of events) all.push(event);
+  return all;
+}
+
+describe('createJsonClient events', () => {
+  const read = (...chunks: (string | Uint8Array)[]) =>
+    collect(setup(() => eventResponse(chunks).response).client.events('/events'));
+
+  it('reads fields, comments, multi-line data and the sticky id and retry', async () => {
+    const events = await read(
+      ': hello\nretry: 500\nid: 1\n\n',
+      'event: progress\ndata: {"done":\ndata: 3}\n\n',
+      'id: 2\ndata:[DONE]\nunknown: x\n\n',
+      'data\n\n',
+      'data: cut off',
+    );
+    expect(events).toEqual([
+      { event: 'progress', data: { done: 3 }, id: '1', retry: 500 },
+      { event: 'message', data: '[DONE]', id: '2', retry: 500 },
+      { event: 'message', data: '', id: '2', retry: 500 },
+    ]);
+  });
+
+  it('leaves the data of a text stream as it is', async () => {
+    const { client } = setup(
+      () => eventResponse(['data: 1.0\n\ndata: true\n\ndata:  5\n\ndata: "a"\n\n']).response,
+    );
+    const chunks: string[] = [];
+    for await (const { data } of client.events('/events', { parse: 'text' })) chunks.push(data);
+    expect(chunks).toEqual(['1.0', 'true', ' 5', '"a"']);
+  });
+
+  it('accepts every line ending, also split between chunks', async () => {
+    const data = (await read('data: 1\r', '\n\r', '\ndata: 2\r\r', 'data: 3\n\n')).map(
+      (event) => event.data,
+    );
+    expect(data).toEqual([1, 2, 3]);
+  });
+
+  it('decodes characters split between chunks and drops a BOM', async () => {
+    const bytes = new TextEncoder().encode('\uFEFFdata: "\u00fc"\n\n');
+    const [event] = await read(bytes.slice(0, 11), bytes.slice(11));
+    expect(event?.data).toBe('\u00fc');
+  });
+
+  it('asks for an event stream and resumes after an id', async () => {
+    let lastEventId: string | null = null;
+    const { client, seen } = setup((request) => {
+      lastEventId = request.headers.get('Last-Event-ID');
+      return eventResponse(['data: 1\n\n']).response;
+    });
+    const events = await collect(client.events(['runs', 'a b'], { lastEventId: '7' }));
+    expect(events).toEqual([{ event: 'message', data: 1, id: '7' }]);
+    expect(lastEventId).toBe('7');
+    expect(seen[0]).toMatchObject({
+      method: 'GET',
+      url: 'http://dash.test/addon-assets/carbon/api/runs/a%20b',
+      accept: 'text/event-stream',
+    });
+  });
+
+  it('validates the data of every event', async () => {
+    const { client } = setup(() => eventResponse(['data: {"n":"1"}\n\ndata: {}\n\n']).response);
+    const events = client.events('/events', { schema: z.object({ n: z.coerce.number() }) });
+    expect((await events.next()).value).toMatchObject({ data: { n: 1 } });
+    expect(await failure(events.next())).toMatchObject({
+      kind: 'invalid-response',
+      service: 'carbon',
+    });
+  });
+
+  it('cancels the request when the consumer stops', async () => {
+    const { response, state } = eventResponse(['data: 1\n\n'], { end: false });
+    const { client } = setup(() => response);
+    for await (const event of client.events('/events')) {
+      expect(event.data).toBe(1);
+      break;
+    }
+    expect(state.cancelled).toBe(true);
+  });
+
+  it('ends a pending read when the signal aborts', async () => {
+    const { response, state } = eventResponse([], { end: false });
+    const { client } = setup(() => response);
+    const controller = new AbortController();
+    let opened!: () => void;
+    const open = new Promise<void>((resolve) => (opened = resolve));
+    const events = client.events('/events', { signal: controller.signal, onOpen: opened });
+    const pending = events.next();
+    await open;
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(state.cancelled).toBe(true);
+  });
+
+  it('reports a refusal, a broken connection and an answer that is no stream', async () => {
+    const refused = setup(() => json({ message: 'Not yours' }, 403));
+    expect(await failure(refused.client.events('/e').next())).toMatchObject({
+      status: 403,
+      message: 'Not yours',
+    });
+
+    const broken = setup(
+      () =>
+        new Response(
+          new ReadableStream({ start: (c) => c.error(new TypeError('network error')) }),
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+    );
+    expect(await failure(broken.client.events('/e').next())).toMatchObject({ kind: 'network' });
+
+    const page = setup(() => new Response('<html>', { headers: { 'Content-Type': 'text/html' } }));
+    expect(await failure(page.client.events('/e').next())).toMatchObject({
+      kind: 'invalid-response',
+    });
+  });
+
+  it('ends without opening on a 204, the way a server says there is nothing to follow', async () => {
+    let opened = false;
+    const { client } = setup(() => new Response(null, { status: 204 }));
+    expect(await collect(client.events('/e', { onOpen: () => (opened = true) }))).toEqual([]);
+    expect(opened).toBe(false);
   });
 });

@@ -6,11 +6,16 @@
 
 import { JsonClient as AddonClient } from '@oakestra/api';
 import { ApiError } from '@oakestra/api';
+import { Application } from '@oakestra/api';
+import { Cluster } from '@oakestra/api';
 import { ComponentType } from 'react';
 import { Context } from 'react';
 import { describeError } from '@oakestra/api';
 import { EnsureQueryDataOptions } from '@tanstack/react-query';
+import { EventsOptions } from '@oakestra/api';
+import { Instance } from '@oakestra/api';
 import { isApiError } from '@oakestra/api';
+import { JsonPath } from '@oakestra/api';
 import { JsonQuery } from '@oakestra/api';
 import { JsonRequestOptions } from '@oakestra/api';
 import { JsonResponse } from '@oakestra/api';
@@ -18,15 +23,20 @@ import { JsonSchemaOptions } from '@oakestra/api';
 import { JSX } from 'react';
 import { OakestraEndpoints } from '@oakestra/api';
 import { OmitKeyof } from '@tanstack/react-query';
+import { Organization } from '@oakestra/api';
 import { QueryClient } from '@tanstack/react-query';
 import { QueryFunction } from '@tanstack/react-query';
 import { QueryKey } from '@tanstack/react-query';
 import { QueryKeyWithDataTag } from '@tanstack/react-query';
 import { ReactNode } from 'react';
+import { ServerEvent } from '@oakestra/api';
+import { Service } from '@oakestra/api';
+import { SlaV2 } from '@oakestra/api';
 import { StreamOptions } from '@oakestra/api';
 import { UseMutationOptions } from '@tanstack/react-query';
 import { UseMutationResult } from '@tanstack/react-query';
 import { UseQueryOptions } from '@tanstack/react-query';
+import { User } from '@oakestra/api';
 
 // @public
 export interface AddonApi {
@@ -36,7 +46,7 @@ export interface AddonApi {
 
 export { AddonClient }
 
-// @public (undocumented)
+// @public
 export const AddonContext: Context<AddonContextValue | null>;
 
 // @public
@@ -53,11 +63,10 @@ export interface AddonCrumbProps {
     readonly params: Readonly<Record<string, string | undefined>>;
 }
 
-// @public (undocumented)
+// @public
 export interface AddonDefinition {
     // (undocumented)
     contributions?: Contributions;
-    id: string;
     label?: string;
     // (undocumented)
     routes?: readonly AddonRoute[];
@@ -65,10 +74,26 @@ export interface AddonDefinition {
 }
 
 // @public (undocumented)
-export interface AddonMutationOptions<TData, TVariables, TContext> extends Omit<UseMutationOptions<TData, Error, TVariables, TContext>, 'meta'> {
+export interface AddonEvents {
+    readonly error: Error | null;
+    readonly status: 'connecting' | 'live' | 'reconnecting' | 'closed';
+}
+
+// @public (undocumented)
+export interface AddonEventsOptions<T> extends Pick<EventsOptions<T>, 'query' | 'parse' | 'schema'> {
+    enabled?: boolean;
+    onEvent: (event: ServerEvent<T>) => void;
+}
+
+// @public (undocumented)
+export interface AddonMutationOptions<TData, TVariables, TContext> extends Omit<UseMutationOptions<TData, Error, TVariables, TContext>, 'meta' | 'mutationFn'> {
     errorMessage: string | false;
     invalidate?: readonly QueryKey[] | ((data: TData, variables: TVariables) => readonly QueryKey[]);
-    success?: string | ((data: TData, variables: TVariables) => string);
+    mutationFn: (variables: TVariables, client: AddonClient) => Promise<TData>;
+    sensitive?: boolean;
+    success?: string | ((data: TData, variables: TVariables) => string | ({
+        message: string;
+    } & Pick<NotifyOptions, 'description' | 'action'>));
 }
 
 // @public
@@ -152,6 +177,7 @@ _id: string;
 microserviceID: string | undefined;
 microservice_name: string;
 microservice_namespace: string;
+description: string | undefined;
 applicationID: string | undefined;
 app_name: string | undefined;
 app_ns: string | undefined;
@@ -164,6 +190,7 @@ port: string | undefined;
 memory?: number | undefined;
 vcpus?: number | undefined;
 vgpus?: number | undefined;
+vram?: number | undefined;
 vtpus?: number | undefined;
 storage?: number | undefined;
 bandwidth_in?: number | undefined;
@@ -238,6 +265,7 @@ _id: string;
 microserviceID: string | undefined;
 microservice_name: string;
 microservice_namespace: string;
+description: string | undefined;
 applicationID: string | undefined;
 app_name: string | undefined;
 app_ns: string | undefined;
@@ -250,6 +278,7 @@ port: string | undefined;
 memory?: number | undefined;
 vcpus?: number | undefined;
 vgpus?: number | undefined;
+vram?: number | undefined;
 vtpus?: number | undefined;
 storage?: number | undefined;
 bandwidth_in?: number | undefined;
@@ -325,6 +354,7 @@ next_instance_progressive_number?: number | undefined;
     microserviceID: string | undefined;
     microservice_name: string;
     microservice_namespace: string;
+    description: string | undefined;
     applicationID: string | undefined;
     app_name: string | undefined;
     app_ns: string | undefined;
@@ -337,6 +367,7 @@ next_instance_progressive_number?: number | undefined;
     memory?: number | undefined;
     vcpus?: number | undefined;
     vgpus?: number | undefined;
+    vram?: number | undefined;
     vtpus?: number | undefined;
     storage?: number | undefined;
     bandwidth_in?: number | undefined;
@@ -412,6 +443,7 @@ _id: string;
 microserviceID: string | undefined;
 microservice_name: string;
 microservice_namespace: string;
+description: string | undefined;
 applicationID: string | undefined;
 app_name: string | undefined;
 app_ns: string | undefined;
@@ -424,6 +456,7 @@ port: string | undefined;
 memory?: number | undefined;
 vcpus?: number | undefined;
 vgpus?: number | undefined;
+vram?: number | undefined;
 vtpus?: number | undefined;
 storage?: number | undefined;
 bandwidth_in?: number | undefined;
@@ -496,11 +529,54 @@ next_instance_progressive_number?: number | undefined;
 
 export { ApiError }
 
+export { Application }
+
 // @public (undocumented)
 export interface ApplicationContext {
     // (undocumented)
     applicationId: string;
 }
+
+// @public
+export function applicationQuery(api: OakestraApi, applicationId: string): OmitKeyof<UseQueryOptions<    {
+[x: string]: unknown;
+_id: string;
+applicationID: string | undefined;
+application_name: string;
+application_namespace: string;
+application_desc: string;
+microservices: string[];
+userId: string | undefined;
+}, Error, {
+[x: string]: unknown;
+_id: string;
+applicationID: string | undefined;
+application_name: string;
+application_namespace: string;
+application_desc: string;
+microservices: string[];
+userId: string | undefined;
+}, readonly ["platform", "applications", "detail", string]>, "queryFn"> & {
+    queryFn?: QueryFunction<    {
+    [x: string]: unknown;
+    _id: string;
+    applicationID: string | undefined;
+    application_name: string;
+    application_namespace: string;
+    application_desc: string;
+    microservices: string[];
+    userId: string | undefined;
+    }, readonly ["platform", "applications", "detail", string], never> | undefined;
+} & QueryKeyWithDataTag<readonly ["platform", "applications", "detail", string], {
+[x: string]: unknown;
+_id: string;
+applicationID: string | undefined;
+application_name: string;
+application_namespace: string;
+application_desc: string;
+microservices: string[];
+userId: string | undefined;
+}, Error>;
 
 // @public
 export function applicationsQuery(api: OakestraApi, userId: string): OmitKeyof<UseQueryOptions<    {
@@ -546,6 +622,8 @@ userId: string | undefined;
 // @public
 export function buildAddonPath(basePath: string, ...args: AddonPathArgs): string;
 
+export { Cluster }
+
 // @public
 export const CLUSTER_REFETCH_MS = 30000;
 
@@ -568,10 +646,12 @@ cpu_percent?: number | undefined;
 memory_percent?: number | undefined;
 memory_in_mb?: number | undefined;
 total_cpu_cores?: number | undefined;
+vgpus?: number | undefined;
 total_gpu_cores?: number | undefined;
 gpu_percent?: number | undefined;
 gpu_temp?: number | undefined;
 vram?: number | undefined;
+gpu_vram_free?: number[] | undefined;
 vram_percent?: number | undefined;
 vcpus?: number | undefined;
 ip: string | undefined;
@@ -603,10 +683,12 @@ cpu_percent?: number | undefined;
 memory_percent?: number | undefined;
 memory_in_mb?: number | undefined;
 total_cpu_cores?: number | undefined;
+vgpus?: number | undefined;
 total_gpu_cores?: number | undefined;
 gpu_percent?: number | undefined;
 gpu_temp?: number | undefined;
 vram?: number | undefined;
+gpu_vram_free?: number[] | undefined;
 vram_percent?: number | undefined;
 vcpus?: number | undefined;
 ip: string | undefined;
@@ -639,10 +721,12 @@ last_modified_timestamp?: Date | undefined;
     memory_percent?: number | undefined;
     memory_in_mb?: number | undefined;
     total_cpu_cores?: number | undefined;
+    vgpus?: number | undefined;
     total_gpu_cores?: number | undefined;
     gpu_percent?: number | undefined;
     gpu_temp?: number | undefined;
     vram?: number | undefined;
+    gpu_vram_free?: number[] | undefined;
     vram_percent?: number | undefined;
     vcpus?: number | undefined;
     ip: string | undefined;
@@ -675,10 +759,12 @@ cpu_percent?: number | undefined;
 memory_percent?: number | undefined;
 memory_in_mb?: number | undefined;
 total_cpu_cores?: number | undefined;
+vgpus?: number | undefined;
 total_gpu_cores?: number | undefined;
 gpu_percent?: number | undefined;
 gpu_temp?: number | undefined;
 vram?: number | undefined;
+gpu_vram_free?: number[] | undefined;
 vram_percent?: number | undefined;
 vcpus?: number | undefined;
 ip: string | undefined;
@@ -770,6 +856,7 @@ type ContextProp<P extends RenderablePointId> = EmptyContext extends SlotContext
 export interface ContributedAction {
     // (undocumented)
     readonly destructive: boolean;
+    readonly disabledReason?: string;
     readonly href?: string;
     // (undocumented)
     readonly icon?: ComponentType<IconProps>;
@@ -819,7 +906,7 @@ export interface ContributionSnapshot {
     select<P extends ExtensionPointId>(point: P, user: CurrentUser | null, context?: object): readonly ContributionEntry<P>[];
 }
 
-// @public (undocumented)
+// @public
 export interface ContributionViewProps {
     context: object;
     // (undocumented)
@@ -842,7 +929,7 @@ export interface CurrentUser {
 export type DataPointId = Exclude<ExtensionPointId, RenderablePointId>;
 
 // @public
-export function defineAddon<const D extends AddonDefinition>(definition: D): D;
+export function defineAddon(definition: AddonDefinition): AddonDefinition;
 
 export { describeError }
 
@@ -851,6 +938,8 @@ export type DetailAction<C extends object> = ContributionBase & {
     label: string;
     icon?: ComponentType<IconProps>;
     destructive?: boolean;
+    visible?: (context: Readonly<C>, user: CurrentUser | null) => boolean;
+    disabledReason?: (context: Readonly<C>) => string | undefined;
 } & ({
     path: string;
     run?: never;
@@ -870,6 +959,8 @@ export type DetailActionTarget<P extends DetailActionPointId> = ExtensionPoints[
 
 // @public
 export type EmptyContext = Record<never, never>;
+
+export { EventsOptions }
 
 // @public (undocumented)
 export const EXTENSION_POINT_IDS: readonly ["nav.items", "home.widgets", "application.detail.tabs", "service.detail.tabs", "cluster.widgets", "command.actions", "command.sources", "application.detail.actions", "service.detail.actions", "cluster.detail.actions"];
@@ -899,7 +990,7 @@ export interface ExtensionPoints {
 // @public
 export function hasAnyRole(user: CurrentUser | null, roles: readonly Role[] | undefined): boolean;
 
-// @public (undocumented)
+// @public
 export const HostContext: Context<HostContextValue | null>;
 
 // @public
@@ -907,6 +998,7 @@ export interface HostContextValue {
     readonly addonBackendFetch: (request: Request) => Promise<Response>;
     // (undocumented)
     readonly api: OakestraApi;
+    readonly featurePath: (id: string) => string | undefined;
     readonly isFeatureEnabled: (id: string) => boolean;
     readonly links: HostLinks;
     // (undocumented)
@@ -928,10 +1020,21 @@ export interface IconProps {
     className?: string;
 }
 
+export { Instance }
+
+// @public
+export function invalidateAfterDelete(queryClient: QueryClient, input: {
+    id: string;
+    deleted: readonly QueryKey[];
+    refresh: readonly QueryKey[];
+}): Promise<void>;
+
 export { isApiError }
 
 // @public
 export function isSessionError(error: unknown): boolean;
+
+export { JsonPath }
 
 export { JsonQuery }
 
@@ -1012,6 +1115,7 @@ export interface NavItem extends ContributionBase {
     // (undocumented)
     label: string;
     path: string;
+    visible?: (user: CurrentUser | null) => boolean;
 }
 
 // @public
@@ -1021,6 +1125,7 @@ export interface NavSubItem extends ContributionBase {
     label: string;
     // (undocumented)
     path: string;
+    visible?: (user: CurrentUser | null) => boolean;
 }
 
 // @public (undocumented)
@@ -1037,6 +1142,10 @@ export interface Notify {
 
 // @public (undocumented)
 export interface NotifyOptions {
+    action?: {
+        label: string;
+        onClick: () => void;
+    };
     // (undocumented)
     description?: string;
     id?: string;
@@ -1059,6 +1168,8 @@ export interface OakestraQueryMeta extends Record<string, unknown> {
     errorMessage?: string;
     silent?: boolean;
 }
+
+export { Organization }
 
 // @public
 export function organizationsQuery(api: OakestraApi): OmitKeyof<UseQueryOptions<    {
@@ -1118,7 +1229,6 @@ export const platformQueryKeys: {
     clusters: () => readonly ["platform", "clusters"];
     user: (username: string) => readonly ["platform", "user", string];
     users: () => readonly ["platform", "users"];
-    organizationUsers: (organizationId: string) => readonly ["platform", "users", "organization", string];
     organizations: () => readonly ["platform", "organizations"];
     applications: () => readonly ["platform", "applications"];
     application: (applicationId: string) => readonly ["platform", "applications", "detail", string];
@@ -1217,6 +1327,10 @@ export function seedFromLists<T>(queryClient: QueryClient, listKey: QueryKey, ma
     initialDataUpdatedAt: () => number | undefined;
 };
 
+export { ServerEvent }
+
+export { Service }
+
 // @public (undocumented)
 export interface ServiceContext {
     // (undocumented)
@@ -1226,12 +1340,13 @@ export interface ServiceContext {
 }
 
 // @public
-export function servicesByApplicationQuery(api: OakestraApi, applicationId: string): OmitKeyof<UseQueryOptions<    {
+export function serviceQuery(api: OakestraApi, serviceId: string): OmitKeyof<UseQueryOptions<    {
 [x: string]: unknown;
 _id: string;
 microserviceID: string | undefined;
 microservice_name: string;
 microservice_namespace: string;
+description: string | undefined;
 applicationID: string | undefined;
 app_name: string | undefined;
 app_ns: string | undefined;
@@ -1244,6 +1359,364 @@ port: string | undefined;
 memory?: number | undefined;
 vcpus?: number | undefined;
 vgpus?: number | undefined;
+vram?: number | undefined;
+vtpus?: number | undefined;
+storage?: number | undefined;
+bandwidth_in?: number | undefined;
+bandwidth_out?: number | undefined;
+cmd: string[];
+args: string[];
+environment: string[];
+volumes: {
+[x: string]: unknown;
+volume_id: string | undefined;
+csi_driver: string | undefined;
+mount_path: string | undefined;
+}[];
+added_files: string[];
+status: string | undefined;
+status_detail: string | undefined;
+addresses?: {
+[x: string]: unknown;
+rr_ip: string | undefined;
+rr_ip_v6: string | undefined;
+RR_ip: string | undefined;
+closest_ip: string | undefined;
+closest_ip_v6: string | undefined;
+instances: {
+[x: string]: unknown;
+from: string | undefined;
+to: string | undefined;
+start: string | undefined;
+}[];
+} | undefined;
+RR_ip: string | undefined;
+RR_ip_v6: string | undefined;
+constraints: {
+[x: string]: unknown;
+type: string;
+}[];
+connectivity: {
+[x: string]: unknown;
+target_microservice_id: string;
+}[];
+instance_list: {
+[x: string]: unknown;
+instance_number: number;
+status: string | undefined;
+status_detail: string | undefined;
+cluster_id: string | undefined;
+cluster_location: string | undefined;
+worker_id: string | undefined;
+publicip: string | undefined;
+host_ip: string | undefined;
+host_port?: number | undefined;
+cpu_percent?: number | undefined;
+memory_percent?: number | undefined;
+disk?: number | undefined;
+cpu_history: {
+[x: string]: unknown;
+timestamp: Date;
+value: number;
+}[];
+memory_history: {
+[x: string]: unknown;
+timestamp: Date;
+value: number;
+}[];
+logs: string | undefined;
+last_modified_timestamp?: Date | undefined;
+}[];
+next_instance_progressive_number?: number | undefined;
+}, Error, {
+[x: string]: unknown;
+_id: string;
+microserviceID: string | undefined;
+microservice_name: string;
+microservice_namespace: string;
+description: string | undefined;
+applicationID: string | undefined;
+app_name: string | undefined;
+app_ns: string | undefined;
+job_name: string | undefined;
+virtualization: string | undefined;
+code: string | undefined;
+image: string | undefined;
+state: string | undefined;
+port: string | undefined;
+memory?: number | undefined;
+vcpus?: number | undefined;
+vgpus?: number | undefined;
+vram?: number | undefined;
+vtpus?: number | undefined;
+storage?: number | undefined;
+bandwidth_in?: number | undefined;
+bandwidth_out?: number | undefined;
+cmd: string[];
+args: string[];
+environment: string[];
+volumes: {
+[x: string]: unknown;
+volume_id: string | undefined;
+csi_driver: string | undefined;
+mount_path: string | undefined;
+}[];
+added_files: string[];
+status: string | undefined;
+status_detail: string | undefined;
+addresses?: {
+[x: string]: unknown;
+rr_ip: string | undefined;
+rr_ip_v6: string | undefined;
+RR_ip: string | undefined;
+closest_ip: string | undefined;
+closest_ip_v6: string | undefined;
+instances: {
+[x: string]: unknown;
+from: string | undefined;
+to: string | undefined;
+start: string | undefined;
+}[];
+} | undefined;
+RR_ip: string | undefined;
+RR_ip_v6: string | undefined;
+constraints: {
+[x: string]: unknown;
+type: string;
+}[];
+connectivity: {
+[x: string]: unknown;
+target_microservice_id: string;
+}[];
+instance_list: {
+[x: string]: unknown;
+instance_number: number;
+status: string | undefined;
+status_detail: string | undefined;
+cluster_id: string | undefined;
+cluster_location: string | undefined;
+worker_id: string | undefined;
+publicip: string | undefined;
+host_ip: string | undefined;
+host_port?: number | undefined;
+cpu_percent?: number | undefined;
+memory_percent?: number | undefined;
+disk?: number | undefined;
+cpu_history: {
+[x: string]: unknown;
+timestamp: Date;
+value: number;
+}[];
+memory_history: {
+[x: string]: unknown;
+timestamp: Date;
+value: number;
+}[];
+logs: string | undefined;
+last_modified_timestamp?: Date | undefined;
+}[];
+next_instance_progressive_number?: number | undefined;
+}, readonly ["platform", "services", "detail", string]>, "queryFn"> & {
+    queryFn?: QueryFunction<    {
+    [x: string]: unknown;
+    _id: string;
+    microserviceID: string | undefined;
+    microservice_name: string;
+    microservice_namespace: string;
+    description: string | undefined;
+    applicationID: string | undefined;
+    app_name: string | undefined;
+    app_ns: string | undefined;
+    job_name: string | undefined;
+    virtualization: string | undefined;
+    code: string | undefined;
+    image: string | undefined;
+    state: string | undefined;
+    port: string | undefined;
+    memory?: number | undefined;
+    vcpus?: number | undefined;
+    vgpus?: number | undefined;
+    vram?: number | undefined;
+    vtpus?: number | undefined;
+    storage?: number | undefined;
+    bandwidth_in?: number | undefined;
+    bandwidth_out?: number | undefined;
+    cmd: string[];
+    args: string[];
+    environment: string[];
+    volumes: {
+    [x: string]: unknown;
+    volume_id: string | undefined;
+    csi_driver: string | undefined;
+    mount_path: string | undefined;
+    }[];
+    added_files: string[];
+    status: string | undefined;
+    status_detail: string | undefined;
+    addresses?: {
+    [x: string]: unknown;
+    rr_ip: string | undefined;
+    rr_ip_v6: string | undefined;
+    RR_ip: string | undefined;
+    closest_ip: string | undefined;
+    closest_ip_v6: string | undefined;
+    instances: {
+    [x: string]: unknown;
+    from: string | undefined;
+    to: string | undefined;
+    start: string | undefined;
+    }[];
+    } | undefined;
+    RR_ip: string | undefined;
+    RR_ip_v6: string | undefined;
+    constraints: {
+    [x: string]: unknown;
+    type: string;
+    }[];
+    connectivity: {
+    [x: string]: unknown;
+    target_microservice_id: string;
+    }[];
+    instance_list: {
+    [x: string]: unknown;
+    instance_number: number;
+    status: string | undefined;
+    status_detail: string | undefined;
+    cluster_id: string | undefined;
+    cluster_location: string | undefined;
+    worker_id: string | undefined;
+    publicip: string | undefined;
+    host_ip: string | undefined;
+    host_port?: number | undefined;
+    cpu_percent?: number | undefined;
+    memory_percent?: number | undefined;
+    disk?: number | undefined;
+    cpu_history: {
+    [x: string]: unknown;
+    timestamp: Date;
+    value: number;
+    }[];
+    memory_history: {
+    [x: string]: unknown;
+    timestamp: Date;
+    value: number;
+    }[];
+    logs: string | undefined;
+    last_modified_timestamp?: Date | undefined;
+    }[];
+    next_instance_progressive_number?: number | undefined;
+    }, readonly ["platform", "services", "detail", string], never> | undefined;
+} & QueryKeyWithDataTag<readonly ["platform", "services", "detail", string], {
+[x: string]: unknown;
+_id: string;
+microserviceID: string | undefined;
+microservice_name: string;
+microservice_namespace: string;
+description: string | undefined;
+applicationID: string | undefined;
+app_name: string | undefined;
+app_ns: string | undefined;
+job_name: string | undefined;
+virtualization: string | undefined;
+code: string | undefined;
+image: string | undefined;
+state: string | undefined;
+port: string | undefined;
+memory?: number | undefined;
+vcpus?: number | undefined;
+vgpus?: number | undefined;
+vram?: number | undefined;
+vtpus?: number | undefined;
+storage?: number | undefined;
+bandwidth_in?: number | undefined;
+bandwidth_out?: number | undefined;
+cmd: string[];
+args: string[];
+environment: string[];
+volumes: {
+[x: string]: unknown;
+volume_id: string | undefined;
+csi_driver: string | undefined;
+mount_path: string | undefined;
+}[];
+added_files: string[];
+status: string | undefined;
+status_detail: string | undefined;
+addresses?: {
+[x: string]: unknown;
+rr_ip: string | undefined;
+rr_ip_v6: string | undefined;
+RR_ip: string | undefined;
+closest_ip: string | undefined;
+closest_ip_v6: string | undefined;
+instances: {
+[x: string]: unknown;
+from: string | undefined;
+to: string | undefined;
+start: string | undefined;
+}[];
+} | undefined;
+RR_ip: string | undefined;
+RR_ip_v6: string | undefined;
+constraints: {
+[x: string]: unknown;
+type: string;
+}[];
+connectivity: {
+[x: string]: unknown;
+target_microservice_id: string;
+}[];
+instance_list: {
+[x: string]: unknown;
+instance_number: number;
+status: string | undefined;
+status_detail: string | undefined;
+cluster_id: string | undefined;
+cluster_location: string | undefined;
+worker_id: string | undefined;
+publicip: string | undefined;
+host_ip: string | undefined;
+host_port?: number | undefined;
+cpu_percent?: number | undefined;
+memory_percent?: number | undefined;
+disk?: number | undefined;
+cpu_history: {
+[x: string]: unknown;
+timestamp: Date;
+value: number;
+}[];
+memory_history: {
+[x: string]: unknown;
+timestamp: Date;
+value: number;
+}[];
+logs: string | undefined;
+last_modified_timestamp?: Date | undefined;
+}[];
+next_instance_progressive_number?: number | undefined;
+}, Error>;
+
+// @public
+export function servicesByApplicationQuery(api: OakestraApi, applicationId: string): OmitKeyof<UseQueryOptions<    {
+[x: string]: unknown;
+_id: string;
+microserviceID: string | undefined;
+microservice_name: string;
+microservice_namespace: string;
+description: string | undefined;
+applicationID: string | undefined;
+app_name: string | undefined;
+app_ns: string | undefined;
+job_name: string | undefined;
+virtualization: string | undefined;
+code: string | undefined;
+image: string | undefined;
+state: string | undefined;
+port: string | undefined;
+memory?: number | undefined;
+vcpus?: number | undefined;
+vgpus?: number | undefined;
+vram?: number | undefined;
 vtpus?: number | undefined;
 storage?: number | undefined;
 bandwidth_in?: number | undefined;
@@ -1318,6 +1791,7 @@ _id: string;
 microserviceID: string | undefined;
 microservice_name: string;
 microservice_namespace: string;
+description: string | undefined;
 applicationID: string | undefined;
 app_name: string | undefined;
 app_ns: string | undefined;
@@ -1330,6 +1804,7 @@ port: string | undefined;
 memory?: number | undefined;
 vcpus?: number | undefined;
 vgpus?: number | undefined;
+vram?: number | undefined;
 vtpus?: number | undefined;
 storage?: number | undefined;
 bandwidth_in?: number | undefined;
@@ -1405,6 +1880,7 @@ next_instance_progressive_number?: number | undefined;
     microserviceID: string | undefined;
     microservice_name: string;
     microservice_namespace: string;
+    description: string | undefined;
     applicationID: string | undefined;
     app_name: string | undefined;
     app_ns: string | undefined;
@@ -1417,6 +1893,7 @@ next_instance_progressive_number?: number | undefined;
     memory?: number | undefined;
     vcpus?: number | undefined;
     vgpus?: number | undefined;
+    vram?: number | undefined;
     vtpus?: number | undefined;
     storage?: number | undefined;
     bandwidth_in?: number | undefined;
@@ -1492,6 +1969,7 @@ _id: string;
 microserviceID: string | undefined;
 microservice_name: string;
 microservice_namespace: string;
+description: string | undefined;
 applicationID: string | undefined;
 app_name: string | undefined;
 app_ns: string | undefined;
@@ -1504,6 +1982,7 @@ port: string | undefined;
 memory?: number | undefined;
 vcpus?: number | undefined;
 vgpus?: number | undefined;
+vram?: number | undefined;
 vtpus?: number | undefined;
 storage?: number | undefined;
 bandwidth_in?: number | undefined;
@@ -1576,6 +2055,8 @@ next_instance_progressive_number?: number | undefined;
 
 // @public (undocumented)
 type SetPreference<T> = (value: T | ((current: T) => T)) => void;
+
+export { SlaV2 }
 
 // @public
 export function Slot<P extends RenderablePointId>(props: SlotProps<P>): JSX.Element;
@@ -1687,10 +2168,21 @@ export function useAddonClient(): AddonClient;
 export function useAddonContext(): AddonContextValue;
 
 // @public
+export function useAddonEvents<T = string>(path: JsonPath, options: AddonEventsOptions<T> & {
+    parse: 'text';
+}): AddonEvents;
+
+// @public (undocumented)
+export function useAddonEvents<T = unknown>(path: JsonPath, options: AddonEventsOptions<T>): AddonEvents;
+
+// @public
 export function useAddonMutation<TData = unknown, TVariables = void, TContext = unknown>(options: AddonMutationOptions<TData, TVariables, TContext>): UseMutationResult<TData, Error, TVariables, TContext>;
 
 // @public
 export function useAddonPath(): (...args: AddonPathArgs) => string;
+
+// @public
+export function useAddonQueryKey(): <const T extends readonly unknown[]>(...parts: T) => readonly ['addon', string, ...T];
 
 // @public
 export function useContributedActions<P extends DetailActionPointId>(point: P, target: DetailActionTarget<P>): readonly ContributedAction[];
@@ -1704,7 +2196,7 @@ export function useCurrentUser(): CurrentUser | null;
 // @public
 export function useFeatureEnabled(id: string): boolean;
 
-// @public (undocumented)
+// @public
 export function useHostContext(): HostContextValue;
 
 // @public
@@ -1723,9 +2215,14 @@ export function useOakestraApi(): OakestraApi;
 export function usePermissions(): Permissions_2;
 
 // @public
+export function usePlatformPath(id: string): ((...args: AddonPathArgs) => string) | undefined;
+
+// @public
 export function usePreference<T>(name: string, fallback: T, options?: {
     isValid?: (value: unknown) => value is T;
 }): [value: T, setValue: SetPreference<T>, reset: () => void];
+
+export { User }
 
 // @public
 export function usersQuery(api: OakestraApi): OmitKeyof<UseQueryOptions<    {

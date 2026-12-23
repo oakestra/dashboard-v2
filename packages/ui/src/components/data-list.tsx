@@ -16,18 +16,22 @@ import {
   useCollectionPaging,
   useControllable,
 } from './data-table';
+import type { Option } from '../lib/option';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
 import { Skeleton } from './skeleton';
 
-interface DataListSortOption<TData> {
-  id: string;
-  /** Says the direction when it is not obvious: "Newest first". */
-  label: string;
-  value: (row: TData) => string | number;
+/** The `label` says the direction when it is not obvious: "Newest first". */
+interface DataListSortOption<TData> extends Pick<Option, 'value' | 'label'> {
+  sortValue: (row: TData) => string | number;
   desc?: boolean;
 }
 
 interface DataListProps<TData extends object> {
+  /**
+   * New data keeps the current page, since it is usually a refetch. If you filter the rows
+   * yourself, control `pagination` and go back to page 1 when the filter changes, or use
+   * `useListParams` of the SDK, which does that.
+   */
   data: readonly TData[] | undefined;
   /** Stable ids keep open menus and focus across refetches. */
   getRowId: (row: TData) => string;
@@ -110,7 +114,7 @@ function DataList<TData extends object>({
     '',
     onGlobalFilterChange,
   );
-  const [sortId, setSortId] = useControllable(sortProp, sortOptions[0]?.id ?? '', onSortChange);
+  const [sortId, setSortId] = useControllable(sortProp, sortOptions[0]?.value ?? '', onSortChange);
   const [pagination, setPagination] = useControllable<PaginationState>(
     paginationProp,
     { pageIndex: 0, pageSize: pageSizeOptions[0] ?? 25 },
@@ -122,16 +126,25 @@ function DataList<TData extends object>({
     return column.columns([
       column.accessor(searchValue, { id: SEARCH_COLUMN, enableSorting: false }),
       ...sortOptions.map((option) =>
-        column.accessor(option.value, { id: `sort-${option.id}`, enableGlobalFilter: false }),
+        column.accessor(option.sortValue, {
+          id: `sort-${option.value}`,
+          enableGlobalFilter: false,
+        }),
       ),
     ]);
   }, [searchValue, sortOptions]);
 
-  const activeSort = sortOptions.find((option) => option.id === sortId) ?? sortOptions[0];
+  const activeSort = sortOptions.find((option) => option.value === sortId) ?? sortOptions[0];
   const sorting = React.useMemo<SortingState>(
-    () => (activeSort ? [{ id: `sort-${activeSort.id}`, desc: activeSort.desc ?? false }] : []),
+    () => (activeSort ? [{ id: `sort-${activeSort.value}`, desc: activeSort.desc ?? false }] : []),
     [activeSort],
   );
+
+  const changeSort = (id: string) => {
+    setSortId(id);
+    // Another order puts other items on every page.
+    setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+  };
 
   const table = useTable({
     features: dataTableFeatures,
@@ -139,6 +152,7 @@ function DataList<TData extends object>({
     data: data ?? emptyRows,
     getRowId,
     state: { globalFilter, sorting, pagination },
+    autoResetPageIndex: false,
     onGlobalFilterChange: setGlobalFilter,
     onPaginationChange: setPagination,
     globalFilterFn: 'includesString',
@@ -158,7 +172,8 @@ function DataList<TData extends object>({
 
   const grid = layout === 'grid';
   const collectionClassName = grid
-    ? 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3'
+    ? // By the width of the list, not the window: the sidebar or a split page takes its share.
+      'grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3'
     : 'divide-y overflow-hidden rounded-lg border bg-card shadow-xs';
 
   let body: React.ReactNode;
@@ -206,7 +221,7 @@ function DataList<TData extends object>({
   const showSearch = !hideSearch && !nothingYet;
   const showSort = sortOptions.length > 1 && !nothingYet;
   return (
-    <div data-slot="data-list" className={cn('space-y-4', className)}>
+    <div data-slot="data-list" className={cn('@container space-y-4', className)}>
       {!showSearch && !toolbar && !showSort ? null : (
         <div className="flex flex-wrap items-center gap-2">
           {!showSearch ? null : (
@@ -214,19 +229,19 @@ function DataList<TData extends object>({
               label={label}
               placeholder={searchPlaceholder}
               value={searchText}
-              onChange={onSearchTextChange}
+              onValueChange={onSearchTextChange}
             />
           )}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {toolbar}
             {showSort ? (
-              <Select value={activeSort?.id} onValueChange={setSortId}>
+              <Select value={activeSort?.value} onValueChange={changeSort}>
                 <SelectTrigger aria-label={`Sort ${label}`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent align="end">
                   {sortOptions.map((option) => (
-                    <SelectItem key={option.id} value={option.id}>
+                    <SelectItem key={option.value} value={option.value}>
                       {option.label}
                     </SelectItem>
                   ))}

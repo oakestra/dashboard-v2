@@ -3,12 +3,7 @@ import { lazy, Suspense } from 'react';
 import type { LocationMapImplProps } from './location-map-impl';
 import { Skeleton } from './skeleton';
 
-export {
-  toMapLocation,
-  type GeoLocation,
-  type MapLocation,
-  type MapLocationTone,
-} from './location-map-types';
+export { toMapLocation, type GeoLocation, type MapLocation } from './location-map-types';
 export type {
   LocationMapImplProps as LocationMapProps,
   MarkerLinkProps,

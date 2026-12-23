@@ -23,13 +23,25 @@ describe('infrastructure cluster page (linked addon)', () => {
     const stats = screen.getByTestId('cluster-stats');
     expect(within(stats).getByText('CPU usage')).toBeVisible();
     expect(within(stats).getByText('Memory usage')).toBeVisible();
-    expect(screen.getByRole('img', { name: /^CPU usage, latest value/ })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /^Memory usage, latest value/ })).toBeInTheDocument();
+    expect(screen.getByRole('figure', { name: 'CPU usage' })).toHaveTextContent(/latest \d/);
+    expect(screen.getByRole('figure', { name: 'Memory usage' })).toHaveTextContent(/latest \d/);
     expect(screen.getByText('Runtime')).toBeVisible();
     expect(screen.getByText('runc')).toBeVisible();
     expect(await screen.findByLabelText('Cluster location')).toBeInTheDocument();
     expect(screen.getByTestId('breadcrumbs')).toHaveTextContent(
       `HomeInfrastructure${cluster.cluster_name}`,
+    );
+  });
+
+  it('lists what runs on the cluster', async () => {
+    const cluster = activeCluster();
+    renderApp({ linked: linkedAddons, route: `/infrastructure/clusters/${cluster._id}` });
+
+    const card = await screen.findByRole('region', { name: 'Running here' });
+    const [link] = await within(card).findAllByRole('link', { name: /webshop \/ frontend/ });
+    expect(link).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/applications\/\w+\/services\/\w+\/instances\/0$/),
     );
   });
 
@@ -121,7 +133,12 @@ describe('infrastructure cluster page (linked addon)', () => {
             { name: 'flops', version: '1.2.0', basePath: '/addons/flops', origin: 'manager' },
             'Flops',
           ),
-          { 'cluster.detail.actions': [{ id: 'drain', label: 'Drain', destructive: true, run }] },
+          {
+            'cluster.detail.actions': [
+              { id: 'drain', label: 'Drain', destructive: true, run },
+              { id: 'scan', label: 'Scan', run, disabledReason: () => 'A scan is running' },
+            ],
+          },
         ),
     );
 
@@ -129,6 +146,9 @@ describe('infrastructure cluster page (linked addon)', () => {
     const drain = await screen.findByRole('menuitem', { name: /Drain/ });
     expect(drain).toHaveAttribute('data-variant', 'destructive');
     expect(drain).toHaveTextContent('DrainFlopsv1.2.0');
+    const scan = screen.getByRole('menuitem', { name: /Scan/ });
+    expect(scan).toHaveAttribute('aria-disabled', 'true');
+    expect(scan).toHaveTextContent('A scan is running');
     await user.click(drain);
 
     await waitFor(() =>

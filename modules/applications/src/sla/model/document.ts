@@ -9,6 +9,7 @@ import {
 import type { ZodError } from 'zod';
 
 import { formatIssue } from '../../lib/zod-issues';
+import { runtimeFromSla } from './convert';
 
 export interface SlaContext {
   /** The token's `organization` claim. */
@@ -104,6 +105,16 @@ export function importSla(text: string, context: SlaContext): ImportResult {
 
   if (microservices.length === 0) {
     return { ok: false, error: 'The file does not contain any service.' };
+  }
+  const vms = microservices.filter((microservice) => microservice.virtualization === 'vm');
+  if (vms.length > 0) {
+    warnings.push(
+      `No cluster offers the runtime "vm" of ${vms.map((vm) => vm.microservice_name).join(', ')}. It was changed to "crosvm".`,
+    );
+    microservices = microservices.map((microservice) => ({
+      ...microservice,
+      virtualization: runtimeFromSla(microservice.virtualization),
+    }));
   }
   return { ok: true, microservices, warnings };
 }

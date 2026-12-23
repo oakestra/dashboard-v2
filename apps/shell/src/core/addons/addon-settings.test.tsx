@@ -30,7 +30,7 @@ function add(
     origin,
     basePath: `/addons/${name}`,
     state: 'loaded',
-    definition: { id: name, ...(label ? { label } : {}), ...(settings ? { settings } : {}) },
+    definition: { ...(label ? { label } : {}), ...(settings ? { settings } : {}) },
   });
 }
 
@@ -61,6 +61,7 @@ describe('useAddonSettingsLinks', () => {
       name: 'broken',
       basePath: '/addons/broken',
       state: 'failed',
+      reason: 'crashed',
       error: 'x',
     });
 
@@ -74,6 +75,16 @@ describe('useAddonSettingsLinks', () => {
     ]);
     expect(result.current[0]?.source.remote).toBe(false);
     expect(result.current[1]?.source.remote).toBe(true);
+  });
+
+  it('keeps a query on the settings path, for settings that are one tab of a page', () => {
+    const registry = createAddonRegistry();
+    add(registry, 'tabbed', { path: 'settings?tab=limits' });
+    add(registry, 'index', { path: '' });
+    const href = (name: string) =>
+      addonSettingsLink(registry.getState().entries[name]!, admin)?.href;
+    expect(href('tabbed')).toBe('/addons/tabbed/settings?tab=limits');
+    expect(href('index')).toBe('/addons/index');
   });
 
   it('hides links the user lacks the roles for', () => {

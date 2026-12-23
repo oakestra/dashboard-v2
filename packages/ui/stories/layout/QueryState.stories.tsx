@@ -86,7 +86,7 @@ export const LoadingList: Story = {
 /** `detail` is the default preset. */
 export const LoadingDetail: Story = {
   render: () => (
-    <Page title={undefined} fallbackTitle="Application" pending>
+    <Page title={undefined} fallbackTitle="Application" loading>
       <QueryState query={pending()} skeleton="detail" errorTitle="Could not load the application">
         {() => null}
       </QueryState>
@@ -145,6 +145,24 @@ export const Failed: Story = {
       </Page>
     );
   },
+};
+
+/**
+ * A refetch that fails keeps the content. For a query with `meta.silent`, where no toast says so,
+ * `staleNotice` adds a line above it.
+ */
+export const Stale: Story = {
+  render: () => (
+    <Page title="Shop">
+      <QueryState
+        query={{ ...succeeded(application), status: 'error', error: new Error('No route to host') }}
+        errorTitle="Could not load the application"
+        staleNotice
+      >
+        {(app) => <ApplicationFacts app={app} />}
+      </QueryState>
+    </Page>
+  ),
 };
 
 /** A 403 has no retry button: trying again cannot grant access. */

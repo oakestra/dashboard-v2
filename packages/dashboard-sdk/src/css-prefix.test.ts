@@ -27,6 +27,14 @@ describe('checkClassPrefix', () => {
     String.raw`.dark .ex\:x{color:red}`,
     String.raw`:root,:host{--ex-spacing:.25rem}`,
     '*,:before,:after,::backdrop{--tw-border-style:solid}',
+    // Inside an element of the addon, whosever class it is.
+    String.raw`.ex\:x .xterm{color:red}`,
+    String.raw`.ex\:x>.a+.b{color:red}`,
+    String.raw`.ex\:\[\&_\.foo\]\:flex .foo{display:flex}`,
+    String.raw`:is(.ex\:a,.ex\:b) .foo{color:red}`,
+    String.raw`.ex\:t{.xterm{color:red}&:hover>.a{color:red}@media print{.b{.c{color:red}}}}`,
+    // The element itself is the addon's, whatever else it must match.
+    String.raw`.ex\:x:has(.foo){color:red}`,
   ])('accepts %s', (css) => {
     expect(unprefixed(css)).toEqual([]);
   });
@@ -38,9 +46,16 @@ describe('checkClassPrefix', () => {
     String.raw`.\@container`,
     '.hidden',
     ':where(.space-y-4>*)',
-    String.raw`.ex\:x .hidden`,
+    String.raw`.hidden .ex\:x`,
+    String.raw`.hidden .ex\:x .foo`,
+    String.raw`.ex\:x+.hidden`,
+    String.raw`.ex\:x~.a .b`,
+    String.raw`:is(.ex\:x,.a) .hidden`,
+    String.raw`:not(.ex\:x) .hidden`,
+    String.raw`.hidden:not(.ex\:x)`,
     String.raw`.exx\:flex`,
     String.raw`.e\:flex`,
+    'div.hidden',
   ])('rejects %s', (selector) => {
     expect(unprefixed(`${selector}{display:none}`)).toEqual([selector]);
   });
@@ -48,14 +63,15 @@ describe('checkClassPrefix', () => {
   it('checks every selector of a list and of nested rules', () => {
     expect(unprefixed(String.raw`.ex\:a,.hidden,.ex\:b{color:red}`)).toEqual(['.hidden']);
     expect(
-      unprefixed(String.raw`.ex\:card{color:red;.title{color:blue}&:hover{color:green}}`),
-    ).toEqual(['.title']);
+      unprefixed(String.raw`.ex\:card{.title &{x:y}&+.next{x:y}~.last{x:y}}.box{.title{x:y}}`),
+    ).toEqual(['.title &', '&+.next', '~.last', '.box', '.title']);
   });
 
   it('reads minified Tailwind output with at-rules', () => {
     const css = String.raw`@layer theme{:root,:host{--ex-spacing:.25rem}}@layer utilities{.ex\:flex{display:flex}@media (min-width:40rem){.ex\:md\:flex{display:flex}.md\:hidden{display:none}}@supports (display:grid){.grid{display:grid}}}@property --tw-x{syntax:"*";inherits:false}@keyframes spin{12.5%{opacity:.5}to{transform:rotate(360deg)}}`;
     expect(checkClassPrefix(css, 'ex')).toEqual({
       unprefixed: [String.raw`.md\:hidden`, '.grid'],
+      global: [],
       prefixed: 2,
     });
   });
@@ -75,6 +91,69 @@ describe('checkClassPrefix', () => {
     expect(unprefixed('.hidden{display:none}@media print{.hidden{display:block}}')).toEqual([
       '.hidden',
     ]);
+  });
+});
+
+describe('rules without a class', () => {
+  const global = (css: string) => checkClassPrefix(css, 'ex').global;
+
+  it.each([
+    'body{margin:20px}',
+    '*{box-sizing:content-box}',
+    ':root{--primary:red}',
+    ':root{--ex-a:1;--primary:red}',
+    'button{all:unset}',
+    '[hidden]{display:block}',
+    '.dark{--background:black}',
+    '@layer base{@media print{a{color:red}}}',
+  ])('reports %s', (css) => {
+    expect(global(css)).toHaveLength(1);
+  });
+
+  it.each([
+    '*,:before,:after,::backdrop{--tw-border-style:solid}',
+    ':root,:host{--ex-spacing:.25rem;--ex-text-sm:.875rem}',
+    '@property --tw-x{syntax:"*";inherits:false}',
+    '@font-face{font-family:x;src:url(x.woff2)}',
+    '@keyframes spin{0%{opacity:.5}to{transform:rotate(360deg)}}',
+    '@-webkit-keyframes spin{from{opacity:.5}}',
+    String.raw`.ex\:prose p{margin:0}`,
+    String.raw`.ex\:prose{p{margin:0}@media print{&:hover{color:red}}}`,
+  ])('accepts %s', (css) => {
+    expect(global(css)).toEqual([]);
+  });
+
+  it('names the usual cause, next to the unprefixed classes', () => {
+    const css = String.raw`.ex\:a{x:y}.hidden{x:y}body{margin:0}`;
+    const message = describePrefixProblem('a.css', 'ex', checkClassPrefix(css, 'ex'));
+    expect(message).toContain('a.css: 1 class selector without');
+    expect(message).toContain('a.css: 1 selector without any class:\n  body\n');
+    expect(message).toContain("not 'tailwindcss'");
+  });
+});
+
+describe('allowed classes of a library', () => {
+  const check = (css: string) => checkClassPrefix(css, 'ex', ['xterm', /^cm-/g]);
+
+  it('accepts rules on elements of the library', () => {
+    expect(
+      check('.xterm{x:y}pre.xterm.focus{x:y}.xterm .cursor{x:y}.cm-editor .cm-line{x:y}'),
+    ).toEqual({ unprefixed: [], global: [], prefixed: 0 });
+  });
+
+  it('still reports other classes and rules without a class', () => {
+    expect(check('.hidden .xterm{x:y}.xterm-viewport{x:y}textarea{x:y}')).toMatchObject({
+      unprefixed: ['.hidden .xterm', '.xterm-viewport'],
+      global: ['textarea'],
+    });
+  });
+
+  it('is named in the message about unprefixed classes', () => {
+    for (const css of ['.xterm{x:y}', String.raw`.ex\:a{x:y}.xterm{x:y}`]) {
+      expect(describePrefixProblem('a.css', 'ex', checkClassPrefix(css, 'ex'))).toContain(
+        'allowedClasses',
+      );
+    }
   });
 });
 
@@ -462,7 +541,7 @@ describe('formatClassIssues', () => {
     );
     expect(text).toBe(
       [
-        "3 style issues in the addon's classes (warnings for now; oakestraAddon({ strict: true }) makes them errors, the default in the next release):",
+        "3 style issues in the addon's classes (warnings for now; oakestraAddon({ strict: true }) makes them errors, the default in a later release):",
         '  src/a.tsx:2  ex:shadow-lg  [heavy-shadow]',
         '    Too heavy.',
         '  src/a.tsx:9  sm:ex:flex  [misplaced-prefix]',

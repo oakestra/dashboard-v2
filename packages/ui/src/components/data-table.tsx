@@ -91,6 +91,11 @@ const emptyRows: never[] = [];
 
 interface DataTableProps<TData extends object> {
   columns: readonly DataTableColumnDef<TData>[];
+  /**
+   * New data keeps the current page, since it is usually a refetch. If you filter the rows
+   * yourself, control `pagination` and go back to page 1 when the filter changes, or use
+   * `useListParams` of the SDK, which does that.
+   */
   data: readonly TData[] | undefined;
   /** Stable row ids keep focus and selection across refetches; defaults to the row index. */
   getRowId?: (row: TData, index: number) => string;
@@ -147,7 +152,14 @@ export function useControllable<T>(
   return [value, set] as const;
 }
 
-/** What `DataTable` and `DataList` do around their row models: keep the page valid, search. */
+/**
+ * Search and paging shared by `DataTable` and `DataList`.
+ *
+ * Both turn off TanStack's `autoResetPageIndex`: it goes back to page 1 whenever `data` changes
+ * identity, so also on every poll, on every render with `data={rows.filter(...)}`, and while the
+ * data for `?page=2` loads. Search and sort reset the page themselves, and a page that no longer
+ * exists is clamped here. Callers that filter `data` have to reset it (`useListParams` does).
+ */
 export function useCollectionPaging({
   filteredCount,
   loading,
@@ -356,8 +368,13 @@ function DataTable<TData extends object>({
     data: data ?? emptyRows,
     getRowId,
     state: { globalFilter, sorting, pagination },
+    autoResetPageIndex: false,
     onGlobalFilterChange: setGlobalFilter,
-    onSortingChange: setSorting,
+    onSortingChange: (updater) => {
+      setSorting(updater);
+      // Another order puts other rows on every page.
+      setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+    },
     onPaginationChange: setPagination,
     globalFilterFn: 'includesString',
   });
@@ -464,7 +481,7 @@ function DataTable<TData extends object>({
               label={label}
               placeholder={searchPlaceholder}
               value={searchText}
-              onChange={onSearchTextChange}
+              onValueChange={onSearchTextChange}
             />
           )}
           {toolbar ? (

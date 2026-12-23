@@ -6,7 +6,7 @@
 
 export const SDK_TESTING_ENTRY = '@oakestra/dashboard-sdk/testing';
 
-/** The shell's own pieces (the query cache policy), for the shell and the SDK's test host only. */
+/** What the shell and the SDK's test host share (definition checks, toast policy); nobody else. */
 export const SDK_HOST_ENTRY = '@oakestra/dashboard-sdk/host';
 
 export const publicEntryPattern = {
@@ -46,6 +46,88 @@ export const apiFactoryPaths = [
 ];
 
 /**
+ * What the packages export for the shell and the SDK's test host only. The names have to be in the
+ * root entries, because a shared context or module state must exist once, but addons must not use
+ * them. Each group's `message` names what to use instead; `host-only.test.js` checks that every name
+ * still exists.
+ */
+export const hostOnlyPaths = [
+  {
+    name: '@oakestra/dashboard-sdk',
+    importNames: [
+      'AddonContext',
+      'ContributionHost',
+      'ContributionHostContext',
+      'ContributionSnapshot',
+      'ContributionViewProps',
+      'HostContext',
+      'HostContextValue',
+      'SlotRendererContext',
+      'useHostContext',
+    ],
+    message:
+      'Host only. Use the hook for what you need: useAddonContext(), useOakestraApi(), useAddonClient(), useCurrentUser(), useNotify(), useFeatureEnabled(), usePlatformPath(), useHostLinks(), useContributions() or <Slot>. Tests render with renderInHost() or renderAddon().',
+  },
+  {
+    name: '@oakestra/dashboard-sdk',
+    importNames: ['createMemoryPreferenceStore', 'preferenceKey', 'PreferenceStore'],
+    message:
+      'Host only. Use usePreference(); tests import these from @oakestra/dashboard-sdk/testing.',
+  },
+  {
+    name: '@oakestra/ui',
+    importNames: [
+      'Sidebar',
+      'SidebarContent',
+      'SidebarFooter',
+      'SidebarGroup',
+      'SidebarGroupAction',
+      'SidebarGroupContent',
+      'SidebarGroupLabel',
+      'SidebarHeader',
+      'SidebarInput',
+      'SidebarInset',
+      'SidebarMenu',
+      'SidebarMenuAction',
+      'SidebarMenuBadge',
+      'SidebarMenuButton',
+      'SidebarMenuItem',
+      'SidebarMenuSkeleton',
+      'SidebarMenuSub',
+      'SidebarMenuSubButton',
+      'SidebarMenuSubItem',
+      'SidebarProvider',
+      'SidebarRail',
+      'SidebarSeparator',
+      'SidebarTrigger',
+      'useSidebar',
+    ],
+    message:
+      'The sidebar belongs to the dashboard. Contribute links with nav.items; for navigation inside a page use TabNav or Tabs.',
+  },
+  {
+    name: '@oakestra/ui',
+    importNames: ['Toaster', 'toast'],
+    message:
+      'Use useNotify() from @oakestra/dashboard-sdk, which tests can see in notify.calls. The dashboard renders the one Toaster.',
+  },
+  {
+    name: '@oakestra/ui',
+    importNames: ['PageChromeProvider', 'PageChrome'],
+    message:
+      'The dashboard provides the page chrome. Set the title with <Page title>, guard edits with UnsavedChangesGuard or a form of @oakestra/ui/form. In tests renderInHost() and renderAddon() provide it.',
+  },
+  {
+    name: '@oakestra/ui',
+    importNames: ['DEFAULT_MAP_STYLES', 'setMapStyles', 'setMapWorkerUrl'],
+    message:
+      'The dashboard configures the maps of every page (MAP_STYLE_URL of the deployment). Use the map components as they are.',
+  },
+];
+
+const restrictedPaths = [...apiFactoryPaths, ...hostOnlyPaths];
+
+/**
  * gitignore semantics: `@oakestra/*` bans every package, the `!` entries let the public ones
  * through, and the entries after them ban subpaths again that a negated package would let pass.
  */
@@ -60,6 +142,8 @@ const allowedPackages = [
   '@oakestra/dashboard-sdk/style-check',
   '!@oakestra/ui',
   '!@oakestra/ui/chart',
+  '!@oakestra/ui/chart-primitives',
+  '!@oakestra/ui/combobox',
   '!@oakestra/ui/data-table',
   '!@oakestra/ui/command',
   '!@oakestra/ui/map',
@@ -78,7 +162,7 @@ const packagesPattern = {
 
 export const addonImportRestrictions = {
   patterns: [packagesPattern, publicEntryPattern, sdkVitePattern],
-  paths: apiFactoryPaths,
+  paths: restrictedPaths,
 };
 
 /**
@@ -96,12 +180,12 @@ export const addonTestImportRestrictions = {
     publicEntryPattern,
     sdkVitePattern,
   ],
-  paths: apiFactoryPaths,
+  paths: restrictedPaths,
 };
 
 export const addonConfigImportRestrictions = {
   patterns: [packagesPattern, publicEntryPattern],
-  paths: apiFactoryPaths,
+  paths: restrictedPaths,
 };
 
 /**

@@ -55,8 +55,9 @@ What each prop is for:
 - `width` is `full` (the default, the whole panel), `readable` (long prose) or `form` (one create
   or edit form). The narrower two stay left-aligned, so the left edge does not move between pages.
 - `fill` makes the page take the height left in the viewport and gives its last child that
-  height, for chat or canvas pages that scroll inside themselves.
-- `pending` and `fallbackTitle` are for detail pages, see
+  height, for chat or canvas pages that scroll inside themselves (see
+  [below](#pages-that-fill-the-window)).
+- `loading` and `fallbackTitle` are for detail pages, see
   [the next section](#loading-errors-and-missing-things).
 
 Inside a page, group content with these pieces. Do not write your own margins between them.
@@ -106,7 +107,7 @@ import { Page, TabNav, TabNavLink } from '@oakestra/ui';
 function PoolsTabs() {
   const addonPath = useAddonPath();
   return (
-    <TabNav aria-label="Pools sections">
+    <TabNav label="Pools sections">
       <TabNavLink href={addonPath()} end>
         Pools
       </TabNavLink>
@@ -126,6 +127,27 @@ export function PoliciesPage() {
 
 The link of the page on screen marks itself with `aria-current`.
 
+### Pages that fill the window
+
+With `fill`, the last child of the page gets the height that is left below the header, whatever
+else sits above it (an `Alert`, a notice of the dashboard). It does not grow with its content, so
+put `overflow-y-auto` on the part that should scroll. When that part is nested, every flex element
+between it and the page needs `min-h-0`:
+
+```tsx
+<Page title="Chat" fill>
+  <div className="ex:flex ex:min-h-80 ex:flex-col ex:rounded-lg ex:border">
+    <div className="ex:min-h-0 ex:flex-1 ex:overflow-y-auto">{messages}</div>
+    <Composer />
+  </div>
+</Page>
+```
+
+`min-h-80` is for very short windows: the child stops shrinking there and the page scrolls. Set it on
+the last child itself. You do not need a `max-h` calculated from the viewport or `contain-size`.
+On a phone the page is at least 32rem tall. The example addon has such a page at
+`/addons/example/full-height`.
+
 ## Loading, errors and missing things
 
 Wrap the content of a page in `QueryState`, not the page. The header stays where it is while the
@@ -141,13 +163,22 @@ and calls `children` with the data once it has arrived:
 - with `notFound`, a missing record shows `NotFoundState` with a way back: a 404, and also a
   query that succeeded with `null` (see below). `children` then only ever receives the found value.
 
+A refetch that fails later leaves the content on screen. Two props change what happens then:
+
+- `keepOnError` is for pages that hold a form. A refetch that answers 404 or 403 otherwise replaces the
+  content, and with it what the user typed. (A `select` that finds nothing any more and returns `null`
+  still shows `notFound`.)
+- `staleNotice` adds the line "Could not refresh. Showing the last known data." above the content. Use
+  it for a polled query with `meta: { silent: true }`; for any other query the dashboard already shows
+  a toast.
+
 A detail page needs one more thing: the title comes from the data, so it is not known while
-loading. Pass `pending` and a plain-text `fallbackTitle`, and the header shows a placeholder where
+loading. Pass `loading` and a plain-text `fallbackTitle`, and the header shows a placeholder where
 the title will be. `addons/demo-flops/src/pages/ProjectDetailPage.tsx` is the worked example; the
 core of it:
 
 ```tsx
-import { useAddonPath } from '@oakestra/dashboard-sdk';
+import { useAddonContext, useAddonPath } from '@oakestra/dashboard-sdk';
 import { Page, QueryState, StatusBadge } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
@@ -156,10 +187,11 @@ import { projectsQuery } from '../queries';
 
 export function ProjectDetailPage() {
   const { projectId } = useParams();
+  const { addonId } = useAddonContext();
   const addonPath = useAddonPath();
   // `null` for an id that is not in the list: the query worked, the project does not exist.
   const query = useQuery({
-    ...projectsQuery(),
+    ...projectsQuery(addonId),
     select: (projects) => projects.find((candidate) => candidate.id === projectId) ?? null,
   });
   const project = query.data;
@@ -168,7 +200,7 @@ export function ProjectDetailPage() {
     <Page
       title={project?.name}
       fallbackTitle="Project"
-      pending={query.isPending}
+      loading={query.isPending}
       meta={project ? <StatusBadge tone="success">Running</StatusBadge> : null}
     >
       <QueryState
@@ -202,7 +234,7 @@ The messages themselves are components you can also use directly:
 | `BodySkeleton`, `PageSkeleton`, `SectionSkeleton` | A placeholder of your own where `QueryState` does not fit.                       |
 
 The shell already catches a contribution that throws while rendering and shows its own message
-with "Reload", so you rarely need `CrashState`. For what the messages should say see
+with "Try again", so you rarely need `CrashState`. For what the messages should say see
 [Words](wording.md).
 
 ## Collections
@@ -233,8 +265,8 @@ import type { Pool } from '../data';
 // Module scope: these feed the row model and must keep their identity.
 const searchValue = (pool: Pool) => `${pool.name} ${pool.region}`;
 const sortOptions = [
-  { id: 'name', label: 'Name', value: (pool: Pool) => pool.name },
-  { id: 'size', label: 'Largest first', value: (pool: Pool) => pool.clusters, desc: true },
+  { value: 'name', label: 'Name', sortValue: (pool: Pool) => pool.name },
+  { value: 'size', label: 'Largest first', sortValue: (pool: Pool) => pool.clusters, desc: true },
 ] as const;
 
 export function PoolList({ pools, loading }: { pools: Pool[] | undefined; loading: boolean }) {
@@ -290,11 +322,15 @@ Things to know:
   same item need `relative z-10` (with your prefix: `ex:relative ex:z-10`) to stay clickable.
 - `searchValue`, `sortOptions` and `pageSizeOptions` belong at module scope. A new array on every
   render makes the table rebuild its rows.
+- A row that changes its layout with the width uses container queries, not breakpoints of the window,
+  because the sidebar takes part of the window: put `ex:@container/pools` on an element around the
+  list and write `ex:@2xl/pools:flex-row` in the row.
 - `emptyState` is for "there is nothing yet", `noResultsState` for "the search matched nothing". The
   default for the second is already right.
-- Search, sort and paging are uncontrolled. To keep them in the URL, pass `globalFilter` with
-  `onGlobalFilterChange` (and the same pairs for `sort` and `pagination`), for example from
-  `useSearchParam`.
+- Search, sort and paging are uncontrolled. To keep them in the URL, spread the result of
+  [`useListParams`](reference.md#hooks-and-helpers) into the list. A list keeps its page when its data
+  changes, so if you filter the rows yourself without that hook, control `pagination` and go back to
+  the first page with the filter.
 
 Use `EmptyState` on its own wherever a section has nothing to show. It always says what will
 appear and how to add the first one.
@@ -378,24 +414,36 @@ For a handful of exclusive filters ("All", "Running", "Failed") use `FilterChips
 `toolbar` of the list. `null` is "All", and chips can carry a count.
 
 ```tsx
+import { useListParams } from '@oakestra/dashboard-sdk';
 import { FilterChips } from '@oakestra/ui';
-import { useSearchParam } from '@oakestra/dashboard-sdk';
+import { DataList } from '@oakestra/ui/data-table';
 
-function StateFilter({ counts }: { counts: { running: number; failed: number } }) {
-  const [state, setState] = useSearchParam('state', '');
+function Jobs({ jobs }: { jobs: Job[] }) {
+  const { filters, dataList } = useListParams({ filters: ['state'] });
+  const state = filters.state.value;
   return (
-    <FilterChips
-      label="Filter by state"
-      value={state === '' ? null : state}
-      onValueChange={(next) => setState(next ?? '')}
-      options={[
-        { value: 'running', label: 'Running', count: counts.running },
-        { value: 'failed', label: 'Failed', count: counts.failed },
-      ]}
+    <DataList
+      {...dataList}
+      data={state ? jobs.filter((job) => job.state === state) : jobs}
+      getRowId={(job) => job.id}
+      renderItem={(job) => <JobItem job={job} />}
+      toolbar={
+        <FilterChips
+          label="Filter by state"
+          options={[
+            { value: 'running', label: 'Running' },
+            { value: 'failed', label: 'Failed' },
+          ]}
+          {...filters.state}
+        />
+      }
     />
   );
 }
 ```
+
+`useListParams` goes back to the first page when a filter changes. If you keep the filter in your own
+state instead, control `pagination` and reset it yourself.
 
 ### Search without a list
 
@@ -411,7 +459,7 @@ function LogSearch() {
   const [query, setQuery] = useSearchParam('q', '');
   const [text, setText] = useSearchText(query, setQuery);
   return (
-    <CollectionSearch label="logs" placeholder="Search logs" value={text} onChange={setText} />
+    <CollectionSearch label="logs" placeholder="Search logs" value={text} onValueChange={setText} />
   );
 }
 ```
@@ -476,7 +524,7 @@ import { StatCard, StatGroup, formatCount } from '@oakestra/ui';
   <StatCard
     label="Failed"
     value={runs.data?.failed ?? '-'}
-    tone={runs.data?.failed ? 'destructive' : 'default'}
+    tone={runs.data?.failed ? 'destructive' : undefined}
     hint="Last 24 hours"
     loading={runs.isPending}
   />
@@ -541,13 +589,36 @@ import { CodeBlock } from '@oakestra/ui';
 <CodeBlock title="Install" language="sh" code="oak addon install my-addon" />;
 ```
 
+### Logs
+
+`LogViewer` shows the text output of a process. Pass the whole text on every refresh: it follows the
+end until the reader scrolls up, and has buttons to wrap, copy and download.
+
+```tsx
+import { LogViewer } from '@oakestra/ui';
+
+<LogViewer
+  text={logs.data}
+  label="Build log"
+  updatedAt={logs.dataUpdatedAt}
+  downloadAs="build.log"
+/>;
+```
+
 ### Charts
 
-Charts live in the subpath `@oakestra/ui/chart`, so pages without a chart do not load the chart
-library. `TimeSeriesChart` draws one series of `{ timestamp: Date, value: number }` points;
-`unit` is `percent`, `bytes`, `number` or a formatting function, and `title` is the accessible
-name. `ChartCard` wraps a chart in a card and keeps one height for loading, empty and loaded, so
-the page does not jump.
+`TimeSeriesChart` from `@oakestra/ui/chart` draws values over time. The chart library is only
+downloaded when the first chart renders.
+
+- `data` is one series of `{ timestamp, value }` points. For several lines with a legend pass
+  `series` instead, a list of `{ key, label, data }`; they need not be sampled at the same times.
+- A `value` of `null` is a gap in the line.
+- `unit` is `percent`, `bytes`, `number` or a formatting function. `percent` starts at 0; `domain` sets
+  the ends of the axis yourself.
+- `label` is the accessible name, and `showLabel` also draws it.
+
+`ChartCard` wraps a chart in a card and keeps one height for loading, empty and loaded, so the page
+does not jump. The chart takes the height of the card.
 
 ```tsx
 import { ChartCard, TimeSeriesChart } from '@oakestra/ui/chart';
@@ -559,11 +630,12 @@ import { ChartCard, TimeSeriesChart } from '@oakestra/ui/chart';
   empty={usage.data?.length === 0}
   emptyLabel="No samples yet"
 >
-  <TimeSeriesChart title="CPU usage" unit="percent" data={usage.data ?? []} />
+  <TimeSeriesChart label="CPU usage" unit="percent" data={usage.data ?? []} />
 </ChartCard>;
 ```
 
-For your own Recharts charts, take colours from the shared palette and never write a colour of
+For any other chart, build your own from the Recharts parts in `@oakestra/ui/chart-primitives` (see the
+[reference](reference.md#oakestraui)). Take colours from the shared palette and never write a colour of
 your own: `seriesColor(index)` is the CSS variable of the n-th series, `assignSeriesColors(keys)`
 gives every key a stable colour, and `useChartColors()` returns concrete colour strings for
 drawing code that cannot use `var()` (canvas), updated when the theme changes.
@@ -629,44 +701,45 @@ colours in `style`, `<h1>` outside `Page`, `fetch()` and `localStorage`. See
 Components get data with TanStack Query. The SDK gives you a few hooks so that the conventions
 cost nothing.
 
-| Hook or helper       | What it does                                                                                       |
-| -------------------- | -------------------------------------------------------------------------------------------------- |
-| `useAddonClient()`   | A typed client for your addon's own backend (`/addon-assets/<id>/api`). It sends the user's token. |
-| `useAddonMutation()` | `useMutation` with one error toast, cache invalidation and a success toast built in.               |
-| `addonQueryKey()`    | Prefixes a query key with your addon id, so keys never collide.                                    |
-| `usePreference()`    | A personal setting of the signed-in user, applied at once and kept in this browser.                |
-| `useTabParam()`      | The active tab of one page, kept in the URL.                                                       |
+| Hook or helper       | What it does                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| `useAddonClient()`   | A typed client for your addon's own backend. It sends the user's token.              |
+| `useAddonEvents()`   | Follows a server-sent event stream of that backend and reconnects.                   |
+| `useAddonMutation()` | `useMutation` with one error toast, cache invalidation and a success toast built in. |
+| `useAddonQueryKey()` | Builds query keys that start with your addon's name, so keys never collide.          |
+| `usePreference()`    | A personal setting of the signed-in user, applied at once and kept in this browser.  |
+| `useTabParam()`      | The active tab of one page, kept in the URL.                                         |
 
 `useAddonClient()` has `get`, `post`, `put`, `patch` and `delete`. Give it a `schema` (any
 Standard Schema such as a `zod` schema) and the answer is validated and typed. A failure is
 an `ApiError` with a readable `message`, the backend's `code` and, for a validation answer,
-`fieldErrors`. `ADDON_ID` comes from `virtual:oakestra-addon`, see
-[Packaging](packaging.md).
+`fieldErrors`. Write a path with an id as an array (`['pools', id]`), which encodes the id. More is in
+[Calling your addon's backend](reference.md#calling-your-addons-backend).
 
 ```tsx
-import { addonQueryKey, useAddonClient, useAddonMutation } from '@oakestra/dashboard-sdk';
+import { useAddonClient, useAddonMutation, useAddonQueryKey } from '@oakestra/dashboard-sdk';
 import { Button, ConfirmDialog, Page, QueryState } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 import { z } from 'zod';
 
 const poolsSchema = z.array(z.object({ id: z.string(), name: z.string() }));
 
 export function PoolsPage() {
   const client = useAddonClient();
+  const poolsKey = useAddonQueryKey()('pools');
   const [pending, setPending] = useState<string | null>(null);
 
   const pools = useQuery({
-    queryKey: addonQueryKey(ADDON_ID, 'pools'),
+    queryKey: poolsKey,
     queryFn: ({ signal }) => client.get('/pools', { signal, schema: poolsSchema }),
   });
 
   const remove = useAddonMutation({
-    mutationFn: (id: string) => client.delete(`/pools/${encodeURIComponent(id)}`),
+    mutationFn: (id: string, client) => client.delete(['pools', id]),
     errorMessage: 'Could not delete the pool',
     success: 'Pool deleted',
-    invalidate: [addonQueryKey(ADDON_ID, 'pools')],
+    invalidate: [poolsKey],
     // Closes whether it worked or not: a failure is already toasted.
     onSettled: () => setPending(null),
   });
@@ -692,7 +765,7 @@ export function PoolsPage() {
         onOpenChange={(open) => !open && setPending(null)}
         title="Delete the pool?"
         description="Its clusters stay, only the grouping is removed."
-        confirmLabel="Delete"
+        confirmLabel="Delete pool"
         destructive
         pending={remove.isPending}
         onConfirm={() => pending && remove.mutate(pending)}

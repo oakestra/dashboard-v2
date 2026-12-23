@@ -1,14 +1,13 @@
 import {
-  addonQueryKey,
   useAddonBasePath,
   useAddonPath,
+  useAddonQueryKey,
   useCurrentUser,
   useNotify,
 } from '@oakestra/dashboard-sdk';
 import { Button, Inline, Page, SectionCard } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 
 import { useSingletonProbe } from '../debug';
 
@@ -18,8 +17,9 @@ export function ExamplePage() {
   const notify = useNotify();
   const basePath = useAddonBasePath();
   const addonPath = useAddonPath();
+  const addonKey = useAddonQueryKey();
   const greeting = useQuery({
-    queryKey: addonQueryKey(ADDON_ID, 'greeting'),
+    queryKey: addonKey('greeting'),
     queryFn: () => Promise.resolve(`Hello ${user?.username ?? 'stranger'}`),
   });
 
@@ -31,7 +31,7 @@ export function ExamplePage() {
         )
       }
       fallbackTitle="Example addon"
-      pending={greeting.isPending}
+      loading={greeting.isPending}
       description={`Mounted at ${basePath}`}
     >
       {/* The fuchsia banner is what the e2e suite checks computed styles on: the shell never uses

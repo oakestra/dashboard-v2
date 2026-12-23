@@ -2,11 +2,13 @@ import {
   describeStatus,
   formatClusterLocation,
   hasMetrics,
+  instanceProblem,
   isAbnormalTone,
   shortWorkerId,
+  type Application,
   type Cluster,
 } from '@oakestra/api';
-import { useAddonPath, useFeatureEnabled } from '@oakestra/dashboard-sdk';
+import { useAddonPath } from '@oakestra/dashboard-sdk';
 import {
   Button,
   CopyButton,
@@ -44,6 +46,7 @@ import {
   workerTitle,
   workerUsage,
 } from '../topology-details';
+import { useServiceAccess } from '../use-service-access';
 
 function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
@@ -180,16 +183,16 @@ function WorkerBody({
   cluster,
   workerId,
   entry,
-  applicationNames,
+  applications,
   onSelect,
 }: {
   cluster: Cluster;
   workerId: string;
   entry: WorkerEntry;
-  applicationNames: ReadonlyMap<string, string>;
+  applications: ReadonlyMap<string, Application>;
   onSelect: Select;
 }) {
-  const applicationsEnabled = useFeatureEnabled('applications');
+  const accessTo = useServiceAccess(applications);
   const known = workerId !== UNKNOWN_WORKER;
   const stale = clusterPresentation(cluster).stale;
   const usage = workerUsage(entry, stale);
@@ -223,9 +226,9 @@ function WorkerBody({
         <ul className="divide-y rounded-lg border">
           {sortWorkerInstances(entry.instances).map(({ service, instance }) => {
             const status = describeStatus(instance.status);
-            const application = service.applicationID
-              ? applicationNames.get(service.applicationID)
-              : undefined;
+            const { application, servicePath, owner } = accessTo(service, instance);
+            // Without a link to the service page, the reason has to be shown here.
+            const problem = servicePath ? undefined : instanceProblem(instance);
             // A failed instance keeps leftover numbers that would read as an idle one.
             const measured = !stale && !isAbnormalTone(status.tone) && hasMetrics(instance);
             return (
@@ -234,9 +237,9 @@ function WorkerBody({
                 className="space-y-0.5 px-3 py-2 text-sm"
               >
                 <div className="flex items-baseline justify-between gap-3">
-                  {applicationsEnabled && service.applicationID ? (
+                  {servicePath ? (
                     <Link
-                      to={`/applications/${service.applicationID}/services/${service._id}`}
+                      to={servicePath}
                       className="text-primary min-w-0 truncate hover:underline"
                     >
                       {service.microservice_name}
@@ -249,11 +252,14 @@ function WorkerBody({
                   </StatusBadge>
                 </div>
                 <div className="text-muted-foreground text-xs">
-                  {application ? `${application}, ` : ''}instance {instance.instance_number}
+                  {application ? `${application.application_name}, ` : ''}instance{' '}
+                  {instance.instance_number}
+                  {owner ? `, owned by ${owner}` : ''}
                   {measured
                     ? `, CPU ${formatPercent(instance.cpu_percent ?? 0, 0)}, memory ${formatBytes(instance.memory_percent ?? 0)}`
                     : ''}
                 </div>
+                {problem ? <p className="text-muted-foreground text-xs">{problem}</p> : null}
               </li>
             );
           })}
@@ -273,14 +279,14 @@ export function TopologyInspector({
   target,
   clusters,
   workers,
-  applicationNames,
+  applications,
   onSelect,
   onClose,
 }: {
   target: InfraNodeRef;
   clusters: readonly Cluster[];
   workers: ReadonlyMap<string, ReadonlyMap<string, WorkerEntry>>;
-  applicationNames: ReadonlyMap<string, string>;
+  applications: ReadonlyMap<string, Application>;
   onSelect: Select;
   onClose: () => void;
 }) {
@@ -346,7 +352,7 @@ export function TopologyInspector({
         cluster={cluster}
         workerId={target.workerId}
         entry={entry}
-        applicationNames={applicationNames}
+        applications={applications}
         onSelect={onSelect}
       />
     </InspectorPanel>

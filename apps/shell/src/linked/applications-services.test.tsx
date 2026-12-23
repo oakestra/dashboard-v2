@@ -92,7 +92,10 @@ describe('service detail page (linked addon)', () => {
     frontend().instance_list = [];
     frontend().status = 'REQUESTED';
     const { user } = renderService();
-    await user.click(await screen.findByRole('tab', { name: /Instances/ }));
+    const tab = await screen.findByRole('tab', { name: /Instances/ });
+    await user.click(tab);
+    // The overview shows the same notice, so its copy must be gone before looking for this one.
+    await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'));
     expect(await screen.findByText('Waiting for the scheduler')).toBeVisible();
     expect(screen.getByRole('button', { name: /Deploy instance/ })).toBeDisabled();
   });
@@ -301,13 +304,16 @@ describe('placement explanation', () => {
     ).toBeVisible();
   });
 
-  it('says what the checks did not look at', async () => {
-    Object.assign(service('trainer'), { vgpus: 1, constraints: [{ type: 'latency' }] });
+  it('says what the checks did not look at, and checks the GPUs', async () => {
+    Object.assign(service('trainer'), { vgpus: 1, vtpus: 1, constraints: [{ type: 'latency' }] });
     renderService(routeOf('trainer'));
 
     expect(
-      await screen.findByText('Not evaluated by these checks: vGPU and latency constraint.'),
+      await screen.findByText('Not evaluated by these checks: vTPU and latency constraint.'),
     ).toBeVisible();
+    expect(screen.getByTestId('placement-row-test-cluster')).toHaveTextContent(
+      'Blocked by memory, vCPU, and GPU',
+    );
   });
 
   it('keeps the explanation and actions when the clusters cannot be loaded', async () => {
@@ -330,11 +336,14 @@ describe('instance detail page (linked addon)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Instance 0' })).toBeVisible();
     expect(screen.getByTestId('status-badge')).toHaveTextContent('Running');
     expect((await screen.findAllByText('test-cluster'))[0]).toBeVisible();
-    expect(screen.getByRole('img', { name: /CPU usage/ })).toBeVisible();
-    expect(screen.getByRole('img', { name: /Memory usage/ })).toBeVisible();
+    expect(screen.getByRole('figure', { name: 'CPU usage' })).toBeVisible();
+    expect(screen.getByRole('figure', { name: 'Memory usage' })).toBeVisible();
     expect(await screen.findByLabelText('Cluster location')).toBeInTheDocument();
-    expect(screen.getByTestId('instance-logs')).toHaveTextContent('start worker process');
-    expect(screen.getByRole('button', { name: 'Copy logs' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Log output' })).toHaveTextContent(
+      'start worker process',
+    );
+    expect(screen.getByRole('button', { name: 'Copy log output' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Download log output' })).toBeVisible();
     expect(screen.getByTestId('breadcrumbs')).toHaveTextContent('frontendInstance 0');
   });
 
@@ -496,7 +505,7 @@ describe('instance detail page (linked addon)', () => {
       expect(error).toHaveAttribute('data-source', 'addon:flops');
 
       await user.click(screen.getByRole('tab', { name: 'Overview' }));
-      expect(screen.getByText('Requirements')).toBeVisible();
+      expect(await screen.findByText('Requirements')).toBeVisible();
     });
   });
 });

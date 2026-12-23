@@ -1,18 +1,18 @@
 import {
   clusterReportState,
-  isPlacementFailure,
   isWorkerPlacementFailure,
+  placementFailureStatus,
   type Cluster,
   type ClusterReportState,
   type Service,
 } from '@oakestra/api';
-import { formatMegabytes, plural } from '@oakestra/ui';
+import { formatMegabytes, plural, type StatusTone } from '@oakestra/ui';
 
 /**
- * A client-side replay of the root scheduler's cluster filter (`MeetsBasicRequirements` in
- * placement.go, `filterRequirements` in cpumemfit.go), so a person can see why a service was not
- * placed. It mirrors that code on purpose: anything the scheduler does not read here is listed by
- * `notEvaluated` instead of being guessed at.
+ * A client-side replay of the root scheduler's cluster filter (`MeetsBasicRequirements` and
+ * `MeetsGPURequirements` in placement.go, `filterRequirements` in cpumemfit.go), so a person can
+ * see why a service was not placed. It mirrors that code on purpose: anything the scheduler does
+ * not read here is listed by `describeNotEvaluated` instead of being guessed at.
  *
  * Cluster figures are sums over workers, so passing every check only means the cluster was not
  * ruled out. That is why the wording stays at "passes cluster checks" and never promises a run.
@@ -24,7 +24,7 @@ export interface PlacementLimits {
   vcpus: number;
 }
 
-export type PlacementBlocker = 'target' | 'runtime' | 'vcpus' | 'memory' | 'csi';
+export type PlacementBlocker = 'target' | 'runtime' | 'vcpus' | 'memory' | 'gpu' | 'csi';
 
 interface RowBase {
   cluster: Cluster;
@@ -39,6 +39,8 @@ export interface CheckedPlacementRow extends RowBase {
   vcpus: number;
   /** Memory available at the last report, in MB. */
   memory: number;
+  /** GPUs with the free VRAM the service asks for, all in one worker. */
+  gpus: number;
   runtimes: readonly string[];
   missingCsiDrivers: readonly string[];
 }
@@ -53,15 +55,6 @@ export type PlacementRow = CheckedPlacementRow | SilentPlacementRow;
 
 const isChecked = (row: PlacementRow): row is CheckedPlacementRow => row.state !== 'silent';
 
-/**
- * The status to explain, if any. The cluster manager writes NO_WORKER_CAPACITY onto the instance,
- * so a service that has other instances running can carry the failure only there.
- */
-export function placementFailureStatus(service: Service): string | undefined {
-  if (isPlacementFailure(service.status)) return service.status;
-  return service.instance_list.find((instance) => isPlacementFailure(instance.status))?.status;
-}
-
 /** The cluster a direct constraint pins the service to. Like the scheduler's map, the last wins. */
 export function directTarget(service: Service): string | undefined {
   const direct = service.constraints.filter((constraint) => constraint.type === 'direct').at(-1);
@@ -74,6 +67,32 @@ export function directTarget(service: Service): string | undefined {
  */
 function requiredRuntime(service: Service): string | undefined {
   return service.virtualization === 'container' ? 'docker' : service.virtualization;
+}
+
+export interface GpuRequest {
+  count: number;
+  /** Free VRAM each of them must have, in MiB. */
+  vram: number;
+}
+
+/**
+ * Only containers get physical GPUs: crosvm uses `vgpus` for virtio devices that run anywhere and
+ * unikernels ignore it. VRAM without a GPU count asks for one GPU.
+ */
+export function requestedGpus(service: Service): GpuRequest | undefined {
+  if (requiredRuntime(service) !== 'docker') return undefined;
+  const vram = service.vram ?? 0;
+  const count = service.vgpus && service.vgpus > 0 ? service.vgpus : vram > 0 ? 1 : 0;
+  return count > 0 ? { count, vram } : undefined;
+}
+
+/** Free VRAM per GPU of a cluster, in any order. */
+function freeVramPerGpu(cluster: Cluster): readonly number[] {
+  if (cluster.gpu_vram_free?.length) return cluster.gpu_vram_free;
+  // Older clusters do not report it. The scheduler then takes the installed VRAM as evenly spread
+  // and entirely free.
+  const installed = cluster.vgpus ?? cluster.total_gpu_cores ?? 0;
+  return Array.from({ length: installed }, () => (cluster.vram ?? 0) / installed);
 }
 
 export function requestedLimits(service: Service): PlacementLimits {
@@ -98,12 +117,16 @@ function checkCluster(
     driver && !cluster.csi_drivers.includes(driver) ? [driver] : [],
   );
 
+  const gpuRequest = requestedGpus(service);
+  const gpus = freeVramPerGpu(cluster).filter((free) => free >= (gpuRequest?.vram ?? 0)).length;
+
   const blockers: PlacementBlocker[] = [];
   if (target !== undefined && !isTarget) blockers.push('target');
   // A service without a runtime is a malformed job to the scheduler: it fails every candidate.
   if (runtime === undefined || !cluster.virtualization.includes(runtime)) blockers.push('runtime');
   if (memory < limits.memory) blockers.push('memory');
   if (vcpus < limits.vcpus) blockers.push('vcpus');
+  if (gpuRequest && gpus < gpuRequest.count) blockers.push('gpu');
   if (missingCsiDrivers.length > 0) blockers.push('csi');
 
   return {
@@ -113,6 +136,7 @@ function checkCluster(
     blockers,
     vcpus,
     memory,
+    gpus,
     runtimes: cluster.virtualization,
     missingCsiDrivers,
   };
@@ -167,6 +191,7 @@ const BLOCKER_LABELS: Record<PlacementBlocker, string> = {
   runtime: 'runtime',
   memory: 'memory',
   vcpus: 'vCPU',
+  gpu: 'GPU',
   csi: 'CSI driver',
 };
 
@@ -177,11 +202,42 @@ const blockerList = (blockers: readonly PlacementBlocker[]) =>
 
 export function describeRowResult(row: PlacementRow): string {
   if (row.state === 'silent') {
+    if (row.isTarget) {
+      return row.report === 'silent' ? 'Target, not reporting' : 'Target, never reported';
+    }
     return row.report === 'silent' ? 'Silent, not considered' : 'Never reported, not considered';
   }
   return row.state === 'passes'
     ? 'Passes cluster checks'
     : `Blocked by ${blockerList(row.blockers)}`;
+}
+
+export interface RowPresentation {
+  /** `warning` marks what stands in the way of the placement, not a fault of the cluster. */
+  tone: Extract<StatusTone, 'success' | 'warning' | 'neutral'>;
+  /** Drawn apart, because the cluster was no candidate. */
+  aside: boolean;
+  /** The reason in a few words, for the edge of the diagram. */
+  tag?: string;
+}
+
+/** How the diagram and the list show a row. */
+export function rowPresentation(row: PlacementRow): RowPresentation {
+  if (row.state === 'silent') {
+    return row.isTarget
+      ? { tone: 'warning', aside: false, tag: describeRowResult(row).toLowerCase() }
+      : { tone: 'neutral', aside: true };
+  }
+  if (row.state === 'passes') return { tone: 'success', aside: false };
+  // Nothing is wrong with a cluster that is not the target.
+  if (row.blockers.includes('target')) {
+    return { tone: 'neutral', aside: true, tag: 'not the target' };
+  }
+  return {
+    tone: 'warning',
+    aside: false,
+    tag: row.blockers.map((blocker) => BLOCKER_LABELS[blocker]).join(', '),
+  };
 }
 
 export interface PlacementExplanation {
@@ -267,10 +323,12 @@ export function explainPlacement(
     };
   }
 
-  const tally = (['target', 'runtime', 'memory', 'vcpus', 'csi'] as const).flatMap((blocker) => {
-    const blocked = active.filter((row) => row.blockers.includes(blocker)).length;
-    return blocked > 0 ? [`${BLOCKER_LABELS[blocker]} on ${plural(blocked, 'cluster')}`] : [];
-  });
+  const tally = (['target', 'runtime', 'memory', 'vcpus', 'gpu', 'csi'] as const).flatMap(
+    (blocker) => {
+      const blocked = active.filter((row) => row.blockers.includes(blocker)).length;
+      return blocked > 0 ? [`${BLOCKER_LABELS[blocker]} on ${plural(blocked, 'cluster')}`] : [];
+    },
+  );
   return {
     title: 'Every active cluster is blocked',
     detail: `Blocked by ${joinList(tally)}.`,
@@ -341,7 +399,7 @@ export function positionToMemory(position: number, max: number): number {
 /** Everything the service asks for that neither the scheduler's cluster filter nor this code read. */
 export function describeNotEvaluated(service: Service): string | undefined {
   const resources = [
-    service.vgpus ? 'vGPU' : undefined,
+    service.vgpus && !requestedGpus(service) ? 'vGPU' : undefined,
     service.vtpus ? 'vTPU' : undefined,
     service.storage ? 'storage' : undefined,
     service.bandwidth_in || service.bandwidth_out ? 'bandwidth' : undefined,

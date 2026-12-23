@@ -24,3 +24,29 @@ export interface OrganizationInput {
 
 /** Name of the organization every user belongs to unless they log in to another one. */
 export const ROOT_ORGANIZATION_NAME = 'root';
+
+const ADMIN_ROLE = 'Admin';
+
+/** Members who hold the Admin role in the organization. */
+export function adminCount(organization: Pick<Organization, 'member'>): number {
+  return organization.member.filter((member) => member.roles.includes(ADMIN_ROLE)).length;
+}
+
+/**
+ * Why `userId` cannot have `nextRoles` (`[]` for a removal) in the organization, or null. The root
+ * organization always keeps one Admin: only its Admins get back into user and organization
+ * management, and the backend stores whatever it is sent.
+ */
+export function lastAdminBlock(
+  organization: Pick<Organization, 'name' | 'member'>,
+  userId: string,
+  nextRoles: readonly string[],
+): string | null {
+  if (organization.name !== ROOT_ORGANIZATION_NAME || nextRoles.includes(ADMIN_ROLE)) return null;
+  const isAdmin = organization.member.some(
+    (member) => member.user_id === userId && member.roles.includes(ADMIN_ROLE),
+  );
+  return isAdmin && adminCount(organization) <= 1
+    ? 'The root organization needs at least one Admin. Make someone else an Admin first.'
+    : null;
+}

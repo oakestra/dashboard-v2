@@ -6,14 +6,14 @@
 
 /**
  * Keyboard focus of anything that is not a bordered input: buttons, links, tabs, rows, tiles.
- * Bordered inputs keep their own recipe (`border-ring` plus a soft ring), because their border is
- * part of the indicator.
+ * Bordered inputs keep their own recipe (`border-ring` plus a 1px ring), because their border is
+ * part of the indicator. The ring is solid: at half opacity it falls below 3:1.
  */
-export const focusRingClassName = 'outline-none focus-visible:ring-2 focus-visible:ring-ring/50';
+export const focusRingClassName = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /** The same ring drawn inside the element, for rows and tiles in a container that clips. */
 export const focusRingInsetClassName =
-  'outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset';
+  'outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset';
 
 /** Hover of a row or tile that can be clicked. One tint everywhere, so lists read alike. */
 export const rowHoverClassName = 'transition-colors hover:bg-accent/50';

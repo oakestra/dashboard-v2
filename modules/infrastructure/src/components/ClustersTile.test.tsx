@@ -1,6 +1,7 @@
 import { renderInHost } from '@oakestra/dashboard-sdk/testing';
-import { screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { CLUSTER_REFETCH_MS } from '@oakestra/dashboard-sdk';
+import { act, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ClustersTile } from './ClustersTile';
 
@@ -14,6 +15,8 @@ const addon = { addonId: 'infrastructure', basePath: '/infrastructure' };
 function tile() {
   return screen.getByText('Clusters').closest<HTMLElement>('[data-slot="stat-card"]')!;
 }
+
+afterEach(() => vi.useRealTimers());
 
 describe('<ClustersTile>', () => {
   it('counts active clusters and their nodes, linking infrastructure roles to the page', async () => {
@@ -46,5 +49,17 @@ describe('<ClustersTile>', () => {
 
     expect(await screen.findByText('Could not load the clusters')).toBeVisible();
     expect(tile()).toHaveTextContent('-');
+  });
+
+  it('keeps the last figures when a poll fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const list = vi.fn().mockResolvedValueOnce(clusters).mockRejectedValue(new Error('down'));
+    renderInHost(<ClustersTile />, { api: { clusters: { list } }, addon });
+    await waitFor(() => expect(tile()).toHaveTextContent('1/2'));
+
+    await act(() => vi.advanceTimersByTimeAsync(CLUSTER_REFETCH_MS + 100));
+
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(tile()).toHaveTextContent('1/2active, 3 nodes');
   });
 });

@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
-export const VIRTUALIZATIONS = ['container', 'unikernel', 'vm'] as const;
-export type Virtualization = (typeof VIRTUALIZATIONS)[number];
+/**
+ * The runtimes the form offers. The scheduler compares the name with what the node engines
+ * advertise as an exact string, except that the system-manager turns `container` into `docker`.
+ */
+export const VIRTUALIZATIONS = ['container', 'unikernel', 'crosvm'] as const;
 
 /** Architectures the Oakestra unikernel runtime documents for `arch`. */
 export const ARCHITECTURES = ['amd64', 'arm64'] as const;
@@ -14,6 +17,10 @@ const NAME_MESSAGE = 'Use 1 to 32 letters or digits';
 // The conversion to numbers happens in convert.ts.
 const required = (message = 'Required') => z.string().trim().min(1, message);
 const wholeNumber = z.string().trim().regex(/^\d*$/, 'Enter a whole number');
+const optionalNonNegative = z
+  .string()
+  .trim()
+  .regex(/^(\d+(\.\d+)?)?$/, 'Enter a number of 0 or more');
 const nonNegative = z
   .string()
   .trim()
@@ -55,7 +62,14 @@ export const portMappingSchema = z.object({
   protocol: z.enum(['tcp', 'udp']),
 });
 
+/**
+ * Keys of an imported object the form has no field for. They are written back when the SLA is
+ * built, so an import or a duplicate does not lose them.
+ */
+const extra = z.record(z.string(), z.unknown());
+
 export const latencyConstraintSchema = z.object({
+  extra,
   kind: z.literal('latency'),
   area: required('Enter an area, for example munich-1'),
   threshold: nonNegative,
@@ -64,6 +78,7 @@ export const latencyConstraintSchema = z.object({
 });
 
 export const geoConstraintSchema = z.object({
+  extra,
   kind: z.literal('geo'),
   latitude: z
     .string()
@@ -87,11 +102,13 @@ export const geoConstraintSchema = z.object({
 });
 
 export const clustersConstraintSchema = z.object({
+  extra,
   kind: z.literal('clusters'),
   allowed: z.array(z.string()).min(1, 'Select at least one cluster'),
 });
 
 export const directConstraintSchema = z.object({
+  extra,
   kind: z.literal('direct'),
   cluster: required('Select a cluster'),
   node: required('Enter a node'),
@@ -115,13 +132,16 @@ export type ConstraintValues = z.infer<typeof constraintSchema>;
 export type ConstraintKind = ConstraintValues['kind'];
 
 export const connectivityConstraintSchema = z.object({
-  type: z.enum(['latency', 'bandwidth']),
+  extra,
+  /** Usually `latency` or `bandwidth`; the backend takes any string. */
+  type: required(),
   threshold: nonNegative,
   rigidness,
   convergence_time: seconds,
 });
 
 export const connectivitySchema = z.object({
+  extra,
   target: required('Select the service to connect to'),
   constraints: z.array(connectivityConstraintSchema),
 });
@@ -134,7 +154,7 @@ export const serviceFormSchema = z
   .object({
     name: z.string().trim().regex(NAME_PATTERN, NAME_MESSAGE),
     namespace: z.string().trim().regex(NAME_PATTERN, NAME_MESSAGE),
-    virtualization: z.enum(VIRTUALIZATIONS),
+    virtualization: required(),
     /** Only sent for unikernels; the backend reads `arch` from unikernel services and nothing else. */
     arch: z.array(z.string()),
     description: z.string(),
@@ -144,6 +164,7 @@ export const serviceFormSchema = z
     memory: wholeNumber,
     vcpus: wholeNumber,
     vgpus: wholeNumber,
+    vram: optionalNonNegative,
     vtpus: wholeNumber,
     bandwidth_in: wholeNumber,
     bandwidth_out: wholeNumber,
@@ -152,7 +173,16 @@ export const serviceFormSchema = z
 
     cmd: z.array(z.string()),
     args: z.array(z.string()),
-    environment: z.array(z.object({ key: required('Enter a name'), value: z.string() })),
+    /** How many rows of each list were imported. Blank ones among them are arguments. */
+    imported_rows: z.object({ cmd: z.number(), args: z.number() }),
+    environment: z.array(
+      z.object({
+        key: required('Enter a name'),
+        value: z.string(),
+        /** Imported as a bare `NAME`, which is not the same as `NAME=`. */
+        bare: z.boolean(),
+      }),
+    ),
 
     one_shot: z.boolean(),
     privileged: z.boolean(),
@@ -179,9 +209,9 @@ export const serviceFormSchema = z
 
     /**
      * SLA keys the form has no field for (volumes, future backend fields). Carried through import,
-     * duplicate and export so none of them is silently dropped.
+     * duplicate and export, and shown in the Advanced section.
      */
-    extra: z.record(z.string(), z.unknown()),
+    extra,
   })
   .superRefine((values, context) => {
     // system-manager indexes `arch` unconditionally for unikernels and answers 500 without it.
@@ -196,13 +226,39 @@ export const serviceFormSchema = z
 
 export type ServiceFormValues = z.infer<typeof serviceFormSchema>;
 
+/** Unique within an application: the cluster addresses a service by name and namespace. */
+export interface ServiceIdentity {
+  readonly microservice_name: string;
+  readonly microservice_namespace: string;
+}
+
+export const serviceKey = (service: ServiceIdentity) =>
+  `${service.microservice_name}.${service.microservice_namespace}`;
+
+/**
+ * The form schema for a service next to `existing` ones. The backend accepts a second service of
+ * the same name, but the clusters then write the reports of one onto the other.
+ */
+export function uniqueServiceSchema(existing: readonly ServiceIdentity[]) {
+  const taken = new Set(existing.map(serviceKey));
+  return serviceFormSchema.superRefine(({ name, namespace }, context) => {
+    const key = serviceKey({ microservice_name: name, microservice_namespace: namespace });
+    if (!taken.has(key)) return;
+    context.addIssue({
+      code: 'custom',
+      path: ['name'],
+      message: `A service ${key} already exists in this application`,
+    });
+  });
+}
+
 export const DEFAULT_RIGIDNESS = '0.9';
 export const DEFAULT_CONVERGENCE_TIME = '300';
 
-export function defaultServiceValues(): ServiceFormValues {
+export function defaultServiceValues(namespace = 'default'): ServiceFormValues {
   return {
     name: '',
-    namespace: 'default',
+    namespace,
     virtualization: 'container',
     arch: [],
     description: '',
@@ -211,6 +267,7 @@ export function defaultServiceValues(): ServiceFormValues {
     memory: '100',
     vcpus: '1',
     vgpus: '',
+    vram: '',
     vtpus: '',
     bandwidth_in: '',
     bandwidth_out: '',
@@ -218,6 +275,7 @@ export function defaultServiceValues(): ServiceFormValues {
     ports: [],
     cmd: [],
     args: [],
+    imported_rows: { cmd: 0, args: 0 },
     environment: [],
     one_shot: false,
     privileged: false,
@@ -235,6 +293,7 @@ export function defaultConstraint(kind: Exclude<ConstraintKind, 'other'>): Const
   switch (kind) {
     case 'latency':
       return {
+        extra: {},
         kind,
         area: '',
         threshold: '',
@@ -243,6 +302,7 @@ export function defaultConstraint(kind: Exclude<ConstraintKind, 'other'>): Const
       };
     case 'geo':
       return {
+        extra: {},
         kind,
         latitude: '',
         longitude: '',
@@ -251,8 +311,8 @@ export function defaultConstraint(kind: Exclude<ConstraintKind, 'other'>): Const
         convergence_time: DEFAULT_CONVERGENCE_TIME,
       };
     case 'clusters':
-      return { kind, allowed: [] };
+      return { extra: {}, kind, allowed: [] };
     case 'direct':
-      return { kind, cluster: '', node: '' };
+      return { extra: {}, kind, cluster: '', node: '' };
   }
 }

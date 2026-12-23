@@ -3,7 +3,6 @@ import './addon.css';
 import { defineAddon } from '@oakestra/dashboard-sdk';
 import { LeafIcon } from 'lucide-react';
 import { lazy } from 'react';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 
 import { EnergyWidget, FootprintWidget } from './widgets/Widgets';
 
@@ -15,7 +14,6 @@ const MethodologyPage = lazy(() =>
 );
 
 export default defineAddon({
-  id: ADDON_ID,
   // First breadcrumb of the addon's pages.
   label: 'Carbon and energy',
   routes: [

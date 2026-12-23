@@ -37,6 +37,8 @@ export const accessTokenClaimsSchema = z.looseObject({
   organization: z.string().optional(),
   /** Expiry in epoch seconds. */
   exp: z.number(),
+  /** Issue time in epoch seconds, on the server's clock like `exp`. */
+  iat: z.number().optional(),
   type: z.string().optional(),
 });
 

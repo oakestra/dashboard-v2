@@ -40,7 +40,7 @@ export function ClusterDetailPage() {
     <Page
       title={cluster?.cluster_name}
       fallbackTitle="Cluster"
-      pending={query.isPending}
+      loading={query.isPending}
       meta={
         cluster ? (
           <StatusBadge tone={cluster.active ? 'success' : 'neutral'}>

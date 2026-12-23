@@ -62,6 +62,7 @@ test.describe('addon manager', () => {
     await expect(row.getByText('Disabled')).toBeVisible({
       timeout: DISABLE_DELAY_MS + SHELL_FAST_POLL_MS + SLACK_MS,
     });
+    await expect(page.getByText('example is disabled')).toBeVisible();
 
     await page.getByRole('button', { name: 'Remove example' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remove addon' }).click();
@@ -189,7 +190,7 @@ test.describe('addon manager as a non-admin', () => {
 
   test('is refused', async ({ page }) => {
     await page.goto('/addon-manager/installed');
-    await expect(page.getByText('Access denied')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
     await expect(page.getByTestId('nav-addon-manager-addon-manager')).toHaveCount(0);
   });
 });

@@ -1,4 +1,4 @@
-import { cn, focusRingClassName } from '@oakestra/ui';
+import { cn, focusRingClassName, useDocumentTitle } from '@oakestra/ui';
 import type { ReactNode } from 'react';
 
 /** The quiet links of the auth pages ("Forgot password?", "Back to login"), all alike. */
@@ -16,6 +16,7 @@ export function AuthCard({
   description?: ReactNode;
   children: ReactNode;
 }) {
+  useDocumentTitle(title);
   return (
     <div className="space-y-6">
       <div className="space-y-1">

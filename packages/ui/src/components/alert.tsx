@@ -27,11 +27,21 @@ const alertVariants = cva(
 
 interface AlertProps extends React.ComponentProps<'div'>, VariantProps<typeof alertVariants> {}
 
+// `alert` interrupts what a screen reader is saying, so it is for problems only. A plain notice is
+// part of the page and announces nothing.
+const VARIANT_ROLES = {
+  default: undefined,
+  destructive: 'alert',
+  warning: 'alert',
+  success: 'status',
+  info: 'status',
+} as const;
+
 function Alert({ className, variant, ...props }: AlertProps) {
   return (
     <div
       data-slot="alert"
-      role="alert"
+      role={VARIANT_ROLES[variant ?? 'default']}
       className={cn(alertVariants({ variant }), className)}
       {...props}
     />
@@ -42,7 +52,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="alert-title"
-      className={cn('col-start-2 line-clamp-1 min-h-4 font-medium', className)}
+      className={cn('col-start-2 min-h-4 font-medium', className)}
       {...props}
     />
   );

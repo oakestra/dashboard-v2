@@ -5,8 +5,9 @@ import {
   compareTones,
   describeStatus,
   serviceAttention,
+  serviceState,
   type ServiceAttention,
-  type StatusTone,
+  type StatusDescription,
 } from '../services/status';
 
 export interface AttentionItem {
@@ -14,10 +15,10 @@ export interface AttentionItem {
   applicationId: string;
   applicationName: string;
   service: Service;
-  /** What the badge shows: the service's or its worst instance's raw status (undefined = not deployed). */
+  /** What the badge shows: the state of the service or of its first failed instance. */
+  state: StatusDescription;
+  /** The raw status behind it (undefined = not deployed). */
   status: string | undefined;
-  detail: string | undefined;
-  tone: StatusTone;
   /** Short explanation next to the service name. */
   note: string;
 }
@@ -27,7 +28,7 @@ function attentionNote(attention: ServiceAttention, service: Service): string {
   if (attention.kind === 'instances') {
     return `${attention.failing} of ${plural(service.instance_list.length, 'instance')} failing`;
   }
-  const own = describeStatus(service.status, service.status_detail);
+  const own = serviceState(service);
   return own.hint || own.label;
 }
 
@@ -49,13 +50,15 @@ export function attentionItems(
         applicationId: application._id,
         applicationName: application.application_name,
         service,
+        state:
+          attention.kind === 'instances'
+            ? describeStatus(attention.status, attention.detail)
+            : serviceState(service),
         status: attention.status,
-        detail: attention.detail,
-        tone: attention.tone,
         note: attentionNote(attention, service),
       });
     }
   }
   // Array.sort is stable, so the backend's order is kept within a severity.
-  return items.sort((a, b) => compareTones(a.tone, b.tone));
+  return items.sort((a, b) => compareTones(a.state.tone, b.state.tone));
 }

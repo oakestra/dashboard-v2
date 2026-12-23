@@ -1,5 +1,5 @@
 import type { OakestraClient } from '../client.ts';
-import { send } from './request.ts';
+import { IGNORE_BODY, send } from './request.ts';
 
 export interface InstanceEndpoints {
   /** Asks the scheduler for one more instance of the service. Placement happens asynchronously. */
@@ -13,6 +13,7 @@ export function createInstanceEndpoints(client: OakestraClient): InstanceEndpoin
       await send({ method: 'POST', path: `/service/${serviceId}/instance` }, () =>
         client.POST('/service/{serviceid}/instance', {
           params: { path: { serviceid: serviceId } },
+          ...IGNORE_BODY,
         }),
       );
     },
@@ -22,6 +23,7 @@ export function createInstanceEndpoints(client: OakestraClient): InstanceEndpoin
         () =>
           client.DELETE('/service/{serviceid}/instance/{instance_number}', {
             params: { path: { serviceid: serviceId, instance_number: String(instanceNumber) } },
+            ...IGNORE_BODY,
           }),
       );
     },

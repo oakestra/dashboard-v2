@@ -18,12 +18,10 @@
     "./testing": "./src/testing.tsx",
     "./testing/setup": "./src/testing-setup.ts",
     "./vite": "./src/vite.ts",
-    "./vite/client": "./vite-client.d.ts",
     "./package.json": "./package.json"
   },
   "files": [
-    "dist",
-    "vite-client.d.ts"
+    "dist"
   ],
   "publishConfig": {
     "exports": {
@@ -52,7 +50,6 @@
         "types": "./dist/vite.d.ts",
         "default": "./dist/vite.js"
       },
-      "./vite/client": "./vite-client.d.ts",
       "./package.json": "./package.json"
     },
     "types": "./dist/index.d.ts"
@@ -76,6 +73,7 @@
   "devDependencies": {
     "@module-federation/vite": "^1.25.1",
     "@oakestra/tsconfig": "workspace:*",
+    "@oakestra/ui": "workspace:^",
     "@tanstack/react-query": "^5.108.4",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^8.0.0",
@@ -92,7 +90,8 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@oakestra/api": "workspace:^"
+    "@oakestra/api": "workspace:^",
+    "zod": "^4.6.7"
   },
   "peerDependenciesMeta": {
     "@module-federation/vite": {

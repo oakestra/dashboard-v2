@@ -5,7 +5,7 @@ import {
   type Organization,
   type OrganizationInput,
 } from '../models/organization.ts';
-import { body, parse, send, type RequestOptions } from './request.ts';
+import { IGNORE_BODY, body, parse, send, type RequestOptions } from './request.ts';
 
 const organizationList = lenientArray(organizationSchema, 'organizations');
 
@@ -43,6 +43,7 @@ export function createOrganizationEndpoints(client: OakestraClient): Organizatio
             name: organization.name,
             member: organization.member.map(({ user_id, roles }) => ({ user_id, roles })),
           }),
+          ...IGNORE_BODY,
         }),
       );
     },
@@ -50,6 +51,7 @@ export function createOrganizationEndpoints(client: OakestraClient): Organizatio
       await send({ method: 'DELETE', path: `/organization/${organizationId}` }, () =>
         client.DELETE('/organization/{organizationid}', {
           params: { path: { organizationid: organizationId } },
+          ...IGNORE_BODY,
         }),
       );
     },

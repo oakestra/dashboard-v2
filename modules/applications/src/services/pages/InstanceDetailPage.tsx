@@ -1,13 +1,12 @@
-import type { Instance } from '@oakestra/api';
+import type { Cluster, Instance } from '@oakestra/api';
 import { LocationMap, toMapLocation } from '@oakestra/ui/location-map';
 import { TimeSeriesChart } from '@oakestra/ui/chart';
 import { parseClusterLocation } from '@oakestra/api';
 import {
-  clustersQuery,
   useAddonPath,
-  useFeatureEnabled,
   useOakestraApi,
   usePermissions,
+  usePlatformPath,
 } from '@oakestra/dashboard-sdk';
 import {
   Alert,
@@ -42,35 +41,33 @@ import {
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import { seededServiceQuery, selectClusterNames } from '../../queries';
+import { seededServiceQuery } from '../../queries';
+import { useClusters } from '../../use-clusters';
 import { useUndeployInstance } from '../mutations';
 import { DefinitionList } from '../components/DefinitionList';
 import { LogsCard } from '../components/LogsCard';
 import { INFRASTRUCTURE_ROLES } from '../infrastructure-roles';
-import { StatusBadge } from '../components/StatusBadge';
+import { InstanceStatusBadge } from '../components/StatusBadge';
 import {
-  describeStatus,
-  hasMetrics,
   instanceHost,
   instanceProblem,
+  instanceState,
   isAbnormalTone,
+  isMeasured,
   usePollWhileTransitional,
 } from '../status';
-
-// Metrics and logs change constantly, so the page refreshes on its own; faster while the
-// scheduler is still placing the instance.
-const REFRESH_MS = 15_000;
+import { useScrollToSection } from './use-scroll-to-section';
 
 export function InstanceDetailPage() {
   const { appId = '', serviceId = '', instanceNumber = '' } = useParams();
   const api = useOakestraApi();
   const addonPath = useAddonPath();
-  const refetchInterval = usePollWhileTransitional(REFRESH_MS);
+  const refetchInterval = usePollWhileTransitional();
   const service = useQuery({
     ...seededServiceQuery(api, useQueryClient(), serviceId),
     refetchInterval,
   });
-  const clusterNames = useQuery({ ...clustersQuery(api), select: selectClusterNames }).data;
+  const clusters = useClusters();
   const navigate = useNavigate();
   const undeploy = useUndeployInstance();
   const [confirming, setConfirming] = useState(false);
@@ -78,9 +75,9 @@ export function InstanceDetailPage() {
   const instance = service.data?.instance_list.find(
     (candidate) => String(candidate.instance_number) === instanceNumber,
   );
-  const clusterName =
-    (instance?.cluster_id ? clusterNames?.[instance.cluster_id] : undefined) ??
-    instance?.cluster_id;
+  const cluster = instance?.cluster_id ? clusters.get(instance.cluster_id) : undefined;
+  const clusterName = cluster?.cluster_name ?? instance?.cluster_id;
+  useScrollToSection('logs', instance !== undefined);
 
   const locations = useMemo(() => {
     const location = toMapLocation(
@@ -102,12 +99,8 @@ export function InstanceDetailPage() {
           : undefined
       }
       fallbackTitle="Instance"
-      pending={service.isPending}
-      meta={
-        instance ? (
-          <StatusBadge status={instance.status} detail={instanceProblem(instance)} />
-        ) : null
-      }
+      loading={service.isPending}
+      meta={instance ? <InstanceStatusBadge instance={instance} clusters={clusters} /> : null}
       actions={
         instance ? (
           <Button variant="outline" onClick={() => setConfirming(true)}>
@@ -131,6 +124,7 @@ export function InstanceDetailPage() {
               <InstanceBody
                 serviceName={loaded.microservice_name}
                 instance={instance}
+                cluster={cluster}
                 clusterName={clusterName}
                 locations={locations}
                 updatedAt={service.dataUpdatedAt}
@@ -171,18 +165,21 @@ export function InstanceDetailPage() {
 function InstanceBody({
   serviceName,
   instance,
+  cluster,
   clusterName,
   locations,
   updatedAt,
 }: {
   serviceName: string;
   instance: Instance;
+  /** Undefined while the clusters load, or when it is not registered any more. */
+  cluster: Cluster | undefined;
   clusterName: string | undefined;
   locations: NonNullable<ReturnType<typeof toMapLocation>>[];
   updatedAt: number;
 }) {
   const permissions = usePermissions();
-  const infrastructureEnabled = useFeatureEnabled('infrastructure');
+  const infrastructurePath = usePlatformPath('infrastructure');
   const host = instanceHost(instance);
   const mono = (value: string | undefined) =>
     value ? (
@@ -191,17 +188,17 @@ function InstanceBody({
         <CopyButton value={value} label={`Copy ${value}`} size="icon-xs" />
       </span>
     ) : undefined;
-  const { tone: statusTone, label: statusLabel } = describeStatus(instance.status);
+  const state = instanceState(instance, new Map(cluster && [[cluster._id, cluster]]));
+  const { tone: statusTone, label: statusLabel } = state;
   const problem = instanceProblem(instance);
-  const measured = hasMetrics(instance);
+  const measured = isMeasured(instance, state);
   const cpuLabel = measured ? formatPercent(instance.cpu_percent) : '-';
   const memoryLabel = measured ? formatBytes(instance.memory_percent) : '-';
-  const canOpenCluster = infrastructureEnabled && permissions.hasAnyRole(INFRASTRUCTURE_ROLES);
   const clusterValue =
     clusterName && instance.cluster_id ? (
-      canOpenCluster ? (
+      infrastructurePath && permissions.hasAnyRole(INFRASTRUCTURE_ROLES) ? (
         <Link
-          to={`/infrastructure/clusters/${instance.cluster_id}`}
+          to={infrastructurePath('clusters', instance.cluster_id)}
           className={cn('rounded-sm font-medium text-primary hover:underline', focusRingClassName)}
         >
           {clusterName}
@@ -213,6 +210,19 @@ function InstanceBody({
 
   return (
     <>
+      {state.stale ? (
+        <Alert role="status">
+          <AlertTitle>Last known state</AlertTitle>
+          <AlertDescription>
+            {clusterName} stopped reporting
+            {cluster?.last_modified_timestamp
+              ? `, its last report was ${formatRelativeTime(cluster.last_modified_timestamp)}`
+              : null}
+            . The instance may have changed since.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       {problem ? (
         <Alert variant={isAbnormalTone(statusTone) ? statusTone : 'default'}>
           <AlertTitle>{statusLabel}</AlertTitle>
@@ -250,7 +260,7 @@ function InstanceBody({
           empty="Not placed on a node yet."
         />
         {locations.length > 0 ? (
-          <LocationMap locations={locations} ariaLabel="Cluster location" className="h-44 w-full" />
+          <LocationMap locations={locations} label="Cluster location" className="h-44 w-full" />
         ) : (
           <EmptyState icon={<MapPinOffIcon />} title="No location reported yet" size="sm" />
         )}
@@ -262,14 +272,14 @@ function InstanceBody({
         contentClassName="grid gap-x-8 gap-y-4 lg:grid-cols-2"
       >
         <Subsection title="CPU" actions={<span className="text-sm tabular-nums">{cpuLabel}</span>}>
-          <TimeSeriesChart title="CPU usage" unit="percent" data={instance.cpu_history} />
+          <TimeSeriesChart label="CPU usage" unit="percent" data={instance.cpu_history} />
         </Subsection>
         <Subsection
           title="Memory"
           actions={<span className="text-sm tabular-nums">{memoryLabel}</span>}
         >
           <TimeSeriesChart
-            title="Memory usage"
+            label="Memory usage"
             color="var(--chart-2)"
             unit="bytes"
             data={instance.memory_history}

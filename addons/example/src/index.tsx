@@ -7,12 +7,12 @@ import {
   type CommandSource,
 } from '@oakestra/dashboard-sdk';
 import { FlaskConicalIcon } from 'lucide-react';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 
 import { AboutPage } from './pages/AboutPage';
 import { DetailsPage } from './pages/DetailsPage';
-import { SettingsPage } from './pages/SettingsPage';
 import { ExamplePage } from './pages/ExamplePage';
+import { FullHeightPage } from './pages/FullHeightPage';
+import { SettingsPage } from './pages/SettingsPage';
 import {
   ApplicationTab,
   ClusterWidget,
@@ -39,12 +39,12 @@ const searchSamples: CommandSource['search'] = (query, { addon }) => {
 };
 
 export default defineAddon({
-  id: ADDON_ID,
   label: 'Example',
   routes: [
     { index: true, Component: ExamplePage },
     { path: 'details/:itemId', crumb: 'Details', Component: DetailsPage },
     { path: 'about', crumb: 'About', Component: AboutPage },
+    { path: 'full-height', crumb: 'Full height', Component: FullHeightPage },
     // `roles` on the nav sub-item below only hides the link; this keeps a typed URL out as well.
     { path: 'settings', crumb: 'Settings', roles: ['Admin'], Component: SettingsPage },
   ],
@@ -59,6 +59,7 @@ export default defineAddon({
           { id: 'overview', label: 'Overview', path: '' },
           { id: 'settings', label: 'Settings', path: 'settings', roles: ['Admin'] },
           { id: 'about', label: 'About', path: 'about' },
+          { id: 'full-height', label: 'Full height', path: 'full-height' },
         ],
       },
     ],

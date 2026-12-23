@@ -1,6 +1,6 @@
+import { navGroupSchema, parseAppPath } from '@oakestra/dashboard-sdk/host';
 import { z } from 'zod';
 
-import { navGroupSchema } from '../addons/definition';
 import { ADDON_NAME_PATTERN, isHttpUrl, uiAddonSchema } from '../addons/ui-addons';
 import { fetchConfigFile, parseConfigFile } from './config';
 
@@ -10,28 +10,11 @@ import { fetchConfigFile, parseConfigFile } from './config';
  */
 const MOUNT_PATTERN = /^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/;
 
-const DUMMY_ORIGIN = 'http://preset.invalid';
-
-/**
- * The parsed form of a same-origin path, or undefined when it is not one. Checked by parsing, as
- * the browser would: `//host` and `/\\host` both start with "/" but resolve to another origin.
- */
-function parseLocalPath(value: string): URL | undefined {
-  if (!value.startsWith('/') || value.includes('\\')) return undefined;
-  try {
-    const url = new URL(value, DUMMY_ORIGIN);
-    return url.origin === DUMMY_ORIGIN ? url : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Same-origin paths or absolute http(s) URLs. The prefix check is for `http:foo`, which parses. */
 const entrySchema = z
   .string()
   .refine(
-    (value) =>
-      parseLocalPath(value) !== undefined || (/^https?:\/\//.test(value) && isHttpUrl(value)),
+    (value) => parseAppPath(value) !== null || (/^https?:\/\//.test(value) && isHttpUrl(value)),
     'must be an absolute http(s) URL or a path starting with "/" that stays on this origin',
   );
 
@@ -74,10 +57,10 @@ export const presetSchema = z
       .describe('Built-in modules to enable, by id. Omitted means all of them; auth is always on.'),
     home: z
       .string()
-      .refine((value) => parseLocalPath(value) !== undefined, 'must be a path starting with "/"')
+      .refine((value) => parseAppPath(value) !== null, 'must be a path starting with "/"')
       // `/` redirecting to `/` would loop forever in the index route.
       .refine(
-        (value) => parseLocalPath(value)?.pathname !== '/',
+        (value) => !/^\/(?:[?#]|$)/.test(parseAppPath(value) ?? ''),
         'must not be "/" itself, which would redirect to itself: name the page to start on',
       )
       .optional()

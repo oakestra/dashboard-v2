@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { RouterProvider } from 'react-router';
 
+import { AddonRuntime } from '../core/addons/AddonRuntime';
 import type { LinkedAddon } from '../core/addons/linked-addons';
-import { useAddonSync } from '../core/addons/use-addon-sync';
 import type { AppConfig } from '../core/config/config';
 import { watchThemeInOtherTabs } from '../core/theme/theme';
 import type { CoreModule } from '../core/modules';
@@ -10,11 +10,6 @@ import { Providers } from './providers';
 import { createAppRouter } from './router';
 import type { AppServices } from './services';
 import { SessionWatcher } from './SessionWatcher';
-
-function AddonRuntime() {
-  useAddonSync();
-  return null;
-}
 
 interface AppProps {
   config: AppConfig;
@@ -42,11 +37,12 @@ export function App({ config, modules, linked, services }: AppProps) {
 
   return (
     <Providers config={config} services={services}>
-      <AddonRuntime />
-      <SessionWatcher router={router} />
-      {/* RouterProvider from the package root, not react-router/dom: the /dom entry bundles its
-          own copies of the router contexts, which addons (sharing only "react-router") would not see. */}
-      <RouterProvider router={router} />
+      <AddonRuntime>
+        <SessionWatcher router={router} />
+        {/* RouterProvider from the package root, not react-router/dom: the /dom entry bundles its
+            own copies of the router contexts, which addons (sharing only "react-router") would not see. */}
+        <RouterProvider router={router} />
+      </AddonRuntime>
     </Providers>
   );
 }

@@ -8,11 +8,13 @@ import {
   buildAddonPath,
   useAddonBasePath,
   useAddonPath,
+  useAddonQueryKey,
   useCurrentUser,
   useFeatureEnabled,
   useHostContext,
   useHostLinks,
   usePermissions,
+  usePlatformPath,
 } from './hooks';
 import { hasAnyRole } from './permissions';
 import { createMemoryPreferenceStore } from './preferences';
@@ -33,6 +35,7 @@ function host(overrides: Partial<HostContextValue> = {}): HostContextValue {
     notify: { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn() },
     addonBackendFetch: vi.fn(),
     isFeatureEnabled: () => true,
+    featurePath: (id) => `/${id}`,
     links: {},
     preferences: createMemoryPreferenceStore(),
     ...overrides,
@@ -66,6 +69,24 @@ describe('host hooks', () => {
       true,
     );
     expect(renderHook(() => useFeatureEnabled('help'), { wrapper }).result.current).toBe(false);
+  });
+
+  it('build links into another feature where the deployment mounts it', () => {
+    const paths: Record<string, string> = { applications: '/fleet/apps', overview: '/' };
+    const wrapper = withHost(host({ featurePath: (id) => paths[id] }));
+    const { result, rerender } = renderHook(() => usePlatformPath('applications'), { wrapper });
+    const applicationPath = result.current;
+    expect(applicationPath?.('a/1', { search: { tab: 'logs' } })).toBe(
+      '/fleet/apps/a%2F1?tab=logs',
+    );
+    rerender();
+    expect(result.current).toBe(applicationPath);
+
+    const overview = renderHook(() => usePlatformPath('overview'), { wrapper }).result.current;
+    expect(overview?.()).toBe('/');
+    expect(overview?.('x')).toBe('/x');
+    expect(overview?.({ search: { a: 1 } })).toBe('/?a=1');
+    expect(renderHook(() => usePlatformPath('help'), { wrapper }).result.current).toBeUndefined();
   });
 
   it('hand out the links the deployment configures', () => {
@@ -152,6 +173,12 @@ describe('addon hooks', () => {
 
   it('namespace query keys by addon', () => {
     expect(addonQueryKey('flops', 'jobs', 3)).toEqual(['addon', 'flops', 'jobs', 3]);
+
+    const { result, rerender } = renderHook(() => useAddonQueryKey(), { wrapper: withAddon });
+    const addonKey = result.current;
+    expect(addonKey('jobs', 3)).toEqual(addonQueryKey('flops', 'jobs', 3));
+    rerender();
+    expect(result.current).toBe(addonKey);
   });
 });
 

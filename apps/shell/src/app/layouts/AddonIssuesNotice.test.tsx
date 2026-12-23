@@ -31,6 +31,7 @@ const failed = (name: string, extra: Partial<AddonEntry> = {}) =>
     name,
     basePath: `/addons/${name}`,
     state: 'failed',
+    reason: 'unreachable',
     error: 'boom',
     ...extra,
   }) as AddonEntry;
@@ -123,7 +124,7 @@ describe('<AddonIssuesNotice>', () => {
       name: 'flops',
       basePath: '/addons/flops',
       state: 'loaded',
-      definition: { id: 'flops' },
+      definition: {},
     });
     passGrace();
     expect(notice()).not.toBeInTheDocument();
@@ -135,6 +136,16 @@ describe('<AddonIssuesNotice>', () => {
     renderNotice(registry);
     expect(notice()).toHaveTextContent('old is not compatible with this dashboard version.');
   });
+
+  it.each(['invalid', 'crashed'] as const)(
+    'shows an addon with %s code at once, since retrying cannot help',
+    (reason) => {
+      const registry = createAddonRegistry();
+      setEntry(registry, failed('flops', { reason }));
+      renderNotice(registry);
+      expect(notice()).toHaveTextContent('flops failed to load.');
+    },
+  );
 
   it('lists every addon with a problem in one notice', () => {
     const registry = createAddonRegistry();

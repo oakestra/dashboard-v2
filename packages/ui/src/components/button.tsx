@@ -9,20 +9,25 @@ import { Slot } from 'radix-ui';
 // variant, including the transparent ones, and keeps the colours of the theme untouched.
 const pressed = 'active:translate-y-px';
 
+// A gap between a solid fill and the ring, or the ring only looks like a bigger button.
+const filledFocus = 'focus-visible:ring-offset-1 focus-visible:ring-offset-background';
+
 const buttonVariants = cva(
   [
     focusRingClassName,
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   ],
   {
     variants: {
       variant: {
         default: cn(
           'bg-primary-fill text-primary-fill-foreground shadow-xs hover:bg-primary-fill/90',
+          filledFocus,
           pressed,
         ),
         destructive: cn(
-          'bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-destructive/50',
+          'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+          filledFocus,
           pressed,
         ),
         outline: cn(
@@ -58,7 +63,7 @@ interface ButtonProps extends React.ComponentProps<'button'>, VariantProps<typeo
    * label), the button is disabled and `aria-busy`. Ignored with `asChild`, because the child
    * (usually a link) owns its content and has no disabled state.
    */
-  loading?: boolean;
+  pending?: boolean;
 }
 
 // A leading icon is an element that is not a plain HTML text element, such as a lucide icon or
@@ -80,14 +85,15 @@ function Button({
   variant = 'default',
   size = 'default',
   asChild = false,
-  loading = false,
+  pending = false,
   disabled,
+  type,
   children,
   ...props
 }: ButtonProps) {
   const classes = cn(buttonVariants({ variant, size, className }));
   if (asChild) {
-    const slotProps = { ...props, disabled };
+    const slotProps = { ...props, type, disabled };
     return (
       <Slot.Root
         data-slot="button"
@@ -103,15 +109,17 @@ function Button({
 
   return (
     <button
+      // HTML defaults to `submit`, which makes any button placed in a form save it.
+      type={type ?? 'button'}
       data-slot="button"
       data-variant={variant}
       data-size={size}
       className={classes}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
+      disabled={disabled || pending}
+      aria-busy={pending || undefined}
       {...props}
     >
-      {loading ? withSpinner(children) : children}
+      {pending ? withSpinner(children) : children}
     </button>
   );
 }

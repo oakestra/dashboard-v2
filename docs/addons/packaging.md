@@ -12,7 +12,7 @@ Contents:
 - [Testing the production build locally](#testing-the-production-build-locally)
 - [SDK versions and compatibility](#sdk-versions-and-compatibility)
 - [Upgrades](#upgrades)
-- [Current limitation: addons live in this repository](#current-limitation-addons-live-in-this-repository)
+- [An addon in its own repository](#an-addon-in-its-own-repository)
 
 ## Build configuration
 
@@ -30,8 +30,8 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    // `name` is the addon name in /ui-addons and the definition id (ADDON_ID); `prefix` the one of
-    // prefix(ex) in src/addon.css.
+    // `name` is the addon name in /ui-addons and names the container (addonui-<name>); `prefix` must
+    // equal the one in prefix(ex) in src/addon.css.
     oakestraAddon({ name: 'example', prefix: 'ex', port: 5174 }),
   ],
 });
@@ -39,55 +39,54 @@ export default defineConfig({
 
 The options:
 
-| Option   | Default             | Meaning                                                                                                                                                                                   |
-| -------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`   | required            | The addon name: Module Federation container name (the shell loads `<name>/addon`), the name in `/ui-addons` and the container suffix `addonui-<name>`. Lowercase letters, digits and `-`. |
-| `prefix` | required            | Your Tailwind prefix, the same as `prefix(...)` in `addon.css`. Lowercase letters only. See [styling](#styling).                                                                          |
-| `entry`  | `'./src/index.tsx'` | The module the shell loads. Its default export must be your `defineAddon({...})`.                                                                                                         |
-| `port`   | derived from `name` | Port of the dev server and of `vite preview`. Without it a stable hash of the name picks one from 5200 to 5999 (`defaultAddonPort(name)`); set it when something else names the port.     |
+| Option           | Default             | Meaning                                                                                                                                                                               |
+| ---------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`           | required            | The name of the build. Use the name from the marketplace definition. The dashboard may run the build under [another one](#the-name-of-an-addon). Lowercase letters, digits and `-`.   |
+| `prefix`         | required            | Your Tailwind prefix, the same as `prefix(...)` in `addon.css`. Lowercase letters only. See [styling](#styling).                                                                      |
+| `entry`          | `'./src/index.tsx'` | The module the shell loads. Its default export must be your `defineAddon({...})`.                                                                                                     |
+| `port`           | derived from `name` | Port of the dev server and of `vite preview`. Without it a stable hash of the name picks one from 5200 to 5999 (`defaultAddonPort(name)`); set it when something else names the port. |
+| `backend`        | none                | Your addon's backend during development, see [below](#the-backend-during-development).                                                                                                |
+| `allowedClasses` | none                | Class names of a library whose stylesheet you ship, see [third-party stylesheets](#third-party-stylesheets).                                                                          |
+| `strict`         | `false`             | Whether the [class checks](#styling) of your source fail the build instead of warning. The default will become `true` in a later release.                                             |
 
 Invalid values fail when Vite loads the config, with a message that names the option.
 
 What the plugin sets up:
 
-| Setting                                      | Purpose                                                                                                                            |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `exposes: { './addon': entry }`              | The module the shell loads. The key `./addon` is fixed.                                                                            |
-| `shared: { ...withoutFallback(sharedDeps) }` | Take React, React Router, TanStack Query, the SDK and `@oakestra/ui` from the shell. See below.                                    |
-| `manifest: true`                             | Emits `mf-manifest.json`. The shell loads addons by this manifest.                                                                 |
-| `filename: 'remoteEntry.js'`                 | Name of the remote entry file. The container's nginx config marks it `no-cache` by this name.                                      |
-| `publicPath: 'auto'`                         | Chunk URLs are resolved relative to the manifest URL, so the same build works under `/addon-assets/<name>/` and from a dev server. |
-| `dts: false`                                 | No type generation for remotes; the SDK provides the types.                                                                        |
-| `base: './'` in builds, `'/'` in dev         | Relative asset URLs in the production build, for the same reason.                                                                  |
-| `build.target: 'esnext'`                     | The federation runtime uses top-level `await`.                                                                                     |
-| `server.port`, `server.strictPort`           | `port`. A port in use is an error instead of a silent switch to another port, which would break the override URL.                  |
-| `server.origin: http://localhost:<port>`     | Makes dev asset URLs absolute, so the shell (on another port) fetches them from the dev server.                                    |
-| `server.cors`, `preview.cors`, preview port  | The shell runs on another origin (`localhost:5173`) and needs CORS to load your files.                                             |
+| Setting                                      | Purpose                                                                                                                                                                    |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `exposes: { './addon': entry }`              | The module the shell loads. The key `./addon` is fixed.                                                                                                                    |
+| `shared: { ...withoutFallback(sharedDeps) }` | Take React, React Router, TanStack Query, the SDK and `@oakestra/ui` from the shell. See below.                                                                            |
+| `manifest`                                   | Emits `mf-manifest.json`, by which the shell loads the addon, with an [`oakestra` block](#sdk-versions-and-compatibility) that names the build and the SDK range it needs. |
+| `name: 'oakestra_addon_<name>'`              | Module Federation container name (`-` becomes `_`), so an addon called `history` does not take over `window.history`.                                                      |
+| `filename: 'remoteEntry-[hash].js'`          | The entry file. A new build gets a new name, so an open page can run an upgraded addon. Only the manifest knows the name.                                                  |
+| `publicPath: 'auto'`                         | Chunk URLs are resolved relative to the manifest URL, so the same build works under `/addon-assets/<name>/` and from a dev server.                                         |
+| `dts: false`                                 | No type generation for remotes; the SDK provides the types.                                                                                                                |
+| `base: './'` in builds, `'/'` in dev         | Relative asset URLs in the production build, for the same reason.                                                                                                          |
+| `build.target: 'esnext'`                     | The federation runtime uses top-level `await`.                                                                                                                             |
+| `server.port`, `server.strictPort`           | `port`. A port in use is an error instead of a silent switch to another port, which would break the override URL.                                                          |
+| `server.origin: http://localhost:<port>`     | Makes dev asset URLs absolute, so the shell (on another port) fetches them from the dev server.                                                                            |
+| `server.cors`, `preview.cors`, preview port  | The shell runs on another origin (`localhost:5173`) and needs CORS to load your files.                                                                                     |
 
-The federation options (the first six rows) are the contract with the shell and cannot be
+The federation options (the first seven rows) are the contract with the shell and cannot be
 changed. The others are defaults: a value in your own `vite.config.ts` wins, for example
 `server: { host: true }` or another `base`.
 
-The plugin also does two checks for you:
+The plugin also does this for you:
 
-- **Prefix check.** `vite build` fails when the CSS it emits contains a class selector without
-  your prefix, and `vite` (dev) prints the same message as a warning. See [styling](#styling).
-- **One addon name.** Source files import the name instead of repeating it, so the definition id
-  cannot differ from `name`:
-
-  ```ts
-  import { ADDON_ID } from 'virtual:oakestra-addon';
-
-  export default defineAddon({ id: ADDON_ID /* ... */ });
-  ```
-
-  For the types, `tsconfig.json` lists `"@oakestra/dashboard-sdk/vite/client"` in
-  `compilerOptions.types`. Tests get it from the same plugin, see below.
-
+- **Prefix check.** `vite build` fails when the CSS it emits could style the dashboard: a class
+  selector without your prefix, or a rule without any class (`body`, `*`). `vite` (dev) prints the
+  same message as a warning. See [styling](#styling).
+- **SDK range check.** `vite build` fails when `ui.sdk` in `marketplace-definition.json` belongs to
+  another breaking version than the SDK you build with.
 - **Test defaults.** Vitest reads `vite.config.ts` when there is no `vitest.config.ts`, and the
   plugin fills in `test.environment: 'jsdom'`, `test.css: false` (the Tailwind entry is not
-  processed) and `test.setupFiles: ['@oakestra/dashboard-sdk/testing/setup']` (jest-dom matchers,
-  cleanup after each test, the jsdom gaps). Module Federation switches itself off under Vitest. A
+  processed), `test.testTimeout: 30000` and `test.setupFiles: ['@oakestra/dashboard-sdk/testing/setup']` (jest-dom matchers,
+  cleanup after each test, 10 s for async queries, the jsdom gaps). It also has Vitest process
+  `@oakestra/ui`, `@oakestra/dashboard-sdk` and `@xyflow/react` (`test.server.deps.inline`) and
+  resolves `@oakestra/ui` from the addon (`resolve.dedupe`), so that the test host and your components
+  share one copy of it. Module Federation switches
+  itself off under Vitest. A
   `test` block in your own config wins key by key; a `setupFiles` of your own replaces the SDK's, so
   list `'@oakestra/dashboard-sdk/testing/setup'` there as well to keep it. The setup needs
   `jsdom` and `@testing-library/jest-dom` as dev dependencies.
@@ -95,21 +94,50 @@ The plugin also does two checks for you:
 `vite`, `@module-federation/vite` and `@tailwindcss/vite` are dev dependencies of the addon. The
 first two are optional peer dependencies of the SDK, needed only for `@oakestra/dashboard-sdk/vite`.
 
+### The name of an addon
+
+An addon gets its name when it is installed, not when it is built. The addons manager can list it as
+`insights`, as `<tap>--insights` when it comes from a tap, or as `local--insights` when it was
+registered by hand (the last two are planned in the real addons manager). That name is used for the URL (`/addons/local--insights`), the container
+(`addonui-local--insights`), the query keys and the path of the addon's backend.
+
+One image therefore works under every name, as long as no source file repeats it. Use
+`useAddonPath()`, `useAddonQueryKey()` and `useAddonClient()`, and `useAddonContext().addonId` where
+you need the name itself.
+
+### The backend during development
+
+An addon with its own backend names the address it has on your machine:
+
+```ts
+oakestraAddon({ name: 'insights', prefix: 'ins', backend: 'http://localhost:8000' });
+```
+
+The dev server and `vite preview` then pass `/api/...` on to it, WebSockets included, with `/api`
+removed like the nginx of the addon template does. With the
+[dev override](README.md#step-10-run-it-locally-with-the-dev-override) the dashboard sends the
+requests of `useAddonClient()` there too, so nothing else needs to be configured. If your backend
+expects other paths, pass an object: `backend: { target, rewrite: (path) => path }` keeps `/api`.
+
 ### Shared dependencies
 
 `sharedDeps` (in `packages/dashboard-sdk/src/federation.ts`) is the single list of shared
 libraries for the shell and every addon. All of them are **singletons**: exactly one copy exists
 on the page.
 
-| Package                                                                                                                                       | `requiredVersion`              |
-| --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `react`                                                                                                                                       | `^19.0.0`                      |
-| `react-dom`                                                                                                                                   | `^19.0.0`                      |
-| `react-router`                                                                                                                                | `^8.0.0`                       |
-| `@tanstack/react-query`                                                                                                                       | `^5.0.0`                       |
-| `@oakestra/dashboard-sdk`                                                                                                                     | `^0.1.0` (`^` + `SDK_VERSION`) |
-| `@oakestra/ui`                                                                                                                                | `^0.1.0` (`^` + ui version)    |
-| `@oakestra/ui/chart`, `@oakestra/ui/data-table`, `@oakestra/ui/command`, `@oakestra/ui/map`, `@oakestra/ui/location-map`, `@oakestra/ui/flow` | `^0.1.0`                       |
+| Package                                                                                                                                         | `requiredVersion`    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `react`, `react-dom`                                                                                                                            | `^19.0.0`            |
+| `react-router`                                                                                                                                  | `^8.0.0`             |
+| `@tanstack/react-query`                                                                                                                         | `^5.0.0`             |
+| `@oakestra/dashboard-sdk`, `@oakestra/api`                                                                                                      | `^` + `SDK_VERSION`  |
+| `@oakestra/ui` and its entries `/form`, `/chart`, `/chart-primitives`, `/data-table`, `/combobox`, `/command`, `/map`, `/location-map`, `/flow` | `^` + the ui version |
+| `react-hook-form`, `@hookform/resolvers`                                                                                                        | `^7.50.0`, `^7.0.0`  |
+| `zod`                                                                                                                                           | `^4.0.0`             |
+
+List `react-hook-form`, `@hookform/resolvers` and `zod` in your `package.json` when you use forms or
+schemas. The build takes the types from there, at runtime the shell's copies are used. The shell's
+Zod has only the English messages: `z.locales.de` and the other locales are `undefined`.
 
 The `@oakestra/ui` range is `^` plus the version of the `@oakestra/ui` your addon resolves at
 build time (from the project that runs `vite`), so it follows the ui copy you compile against. If
@@ -188,12 +216,12 @@ Rules:
   addons with the same prefix can override each other's responsive classes, so use something
   unique: your addon name without the other characters is a safe choice (`ex` is the example's).
 - **The build checks it.** `vite build` fails when the emitted CSS contains a class selector
-  without your prefix, and lists the selectors and the file. The only exception is the bare
+  without your prefix or a rule without any class (`body`, `*`, `:root` with variables that are not
+  yours), and lists the selectors and the file. The only exception is the bare
   `.dark` theme class, which the `dark:` variant refers to (`.ex\:dark\:x:is(.dark *)`). With
   the prefix in `addon.css`, such selectors come from CSS written by hand or imported: define
   custom classes with `@utility card-title { ... }` in `addon.css` and use them as
-  `ex:card-title` (Tailwind prefixes them too), and do not import stylesheets with global class
-  names. When no class has your prefix at all, the error says whether `addon.css` uses another
+  `ex:card-title` (Tailwind prefixes them too). When no class has your prefix at all, the error says whether `addon.css` uses another
   prefix or none. `vite` (dev) prints the same message as a warning.
 - **Prefix classes you pass to `@oakestra/ui` components too** (`<Button className="ex:w-full">`).
   `cn()` keeps both your class and the component's conflicting one (it does not know your
@@ -209,9 +237,25 @@ Rules:
   follow light and dark mode automatically. Dark mode is the `.dark` class on the page; use the
   `dark:` variant for anything extra.
 - **Your CSS is global.** Prefixed utilities are safe, but any custom CSS you write applies to the
-  whole dashboard, so keep it rare and use `@utility` for your own classes.
+  whole dashboard, so keep it rare, use `@utility` for your own classes and put every other rule
+  below a class of yours (`.ex\:editor .title`).
 - Classes used inside `@oakestra/ui` components are generated by the shell, not by your build.
 - If you keep class names outside `src/`, add another `@source` line for them.
+
+### Third-party stylesheets
+
+A library such as a terminal or a code editor brings its own class names. The build accepts any
+class inside an element that carries one of yours, so put its rules below your own class first
+(`.ins\:editor .cm-line`). When that is not possible, import its stylesheet and list the names,
+exact or as a pattern:
+
+```ts
+oakestraAddon({ name: 'insights', prefix: 'ins', allowedClasses: ['xterm', /^cm-/] });
+```
+
+Selectors on elements with such a class then pass the check. Never list a name that the dashboard
+could use too, because the rules would apply there as well. A rule of the library without any class
+(`body`, `*`) still fails the build.
 
 ## Linting
 
@@ -233,15 +277,15 @@ it.
 
 What it checks:
 
-| Rules                                                                                                                             | Level | What                                                                                                                                                                                                                                                                  |
-| --------------------------------------------------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| typescript-eslint `recommendedTypeChecked`, `react-hooks`, `jsx-a11y` recommended                                                 | error | The usual mistakes, hook rules and accessibility.                                                                                                                                                                                                                     |
-| `@typescript-eslint/no-restricted-imports`                                                                                        | error | [What an addon may import](reference.md#what-an-addon-may-import): the SDK (not `/host`, `/federation` or `/style-check`), `@oakestra/ui` and its subpaths, `@oakestra/api` without its client factories, `/testing` in tests only, `/vite` in `vite.config.ts` only. |
-| `oakestra/no-raw-fetch`                                                                                                           | warn  | `fetch()` and `XMLHttpRequest`. Use `useAddonClient()` for your backend or `useOakestraApi()` for the system-manager: they send the user's token.                                                                                                                     |
-| `oakestra/no-direct-storage`                                                                                                      | warn  | `localStorage` and `sessionStorage`. Use `usePreference()`, which keeps a value per user.                                                                                                                                                                             |
-| `oakestra/no-inline-color`                                                                                                        | warn  | Literal colours in `style` props, colour attributes (`fill`, `stroke`) and strings (`'#3b82f6'`, `'rgb(...)'`). Use tokens, `var(--chart-1)` or `seriesColor()`.                                                                                                      |
-| `oakestra/no-raw-heading`                                                                                                         | warn  | `<h1>`. The page title comes from `<Page title>`.                                                                                                                                                                                                                     |
-| `oakestra/misplaced-prefix`, `important`, `arbitrary-color`, `arbitrary-font-size`, `default-palette`, `gradient`, `heavy-shadow` | warn  | The class checks of `oakestraAddon()`, in the editor. They run the build's own scanner, so both report the same classes.                                                                                                                                              |
+| Rules                                                                                                                             | Level | What                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| typescript-eslint `recommendedTypeChecked`, `react-hooks`, `jsx-a11y` recommended                                                 | error | The usual mistakes, hook rules and accessibility.                                                                                                                                                                                                                                                                                          |
+| `@typescript-eslint/no-restricted-imports`                                                                                        | error | [What an addon may import](reference.md#what-an-addon-may-import): the SDK (not `/host`, `/federation` or `/style-check`), `@oakestra/ui` and its subpaths (neither with their [host-only names](reference.md#host-only-names)), `@oakestra/api` without its client factories, `/testing` in tests only, `/vite` in `vite.config.ts` only. |
+| `oakestra/no-raw-fetch`                                                                                                           | warn  | `fetch()` and `XMLHttpRequest`. Use `useAddonClient()` for your backend or `useOakestraApi()` for the system-manager: they send the user's token.                                                                                                                                                                                          |
+| `oakestra/no-direct-storage`                                                                                                      | warn  | `localStorage` and `sessionStorage`. Use `usePreference()`, which keeps a value per user.                                                                                                                                                                                                                                                  |
+| `oakestra/no-inline-color`                                                                                                        | warn  | Literal colours in `style` props, colour attributes (`fill`, `stroke`) and strings (`'#3b82f6'`, `'rgb(...)'`). Use tokens, `var(--chart-1)` or `seriesColor()`.                                                                                                                                                                           |
+| `oakestra/no-raw-heading`                                                                                                         | warn  | `<h1>`. The page title comes from `<Page title>`.                                                                                                                                                                                                                                                                                          |
+| `oakestra/misplaced-prefix`, `important`, `arbitrary-color`, `arbitrary-font-size`, `default-palette`, `gradient`, `heavy-shadow` | warn  | The class checks of `oakestraAddon()`, in the editor. They run the build's own scanner, so both report the same classes.                                                                                                                                                                                                                   |
 
 `no-raw-fetch` and `no-direct-storage` are off in test files. The class rules honour the build's
 comment, `// oakestra-style-ignore <rule>` on the same or the previous line, so one comment
@@ -258,29 +302,23 @@ bundles your addon; it only downloads it at runtime.
 | Requirement           | Value                                                                                                                                                  |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Protocol and port     | Plain HTTP on port 80                                                                                                                                  |
-| Container name        | `addonui-<name>`, for example `addonui-insights`                                                                                                       |
+| Container name        | `addonui-<name>` with the name in `/ui-addons`, for example `addonui-insights`                                                                         |
 | Network               | A Docker network that the dashboard container is on. The dashboard's nginx resolves the name with Docker's DNS (`DNS_RESOLVER`, default `127.0.0.11`). |
-| Files at the web root | `mf-manifest.json`, `remoteEntry.js`, `assets/...` (the Vite `dist/` folder)                                                                           |
+| Files at the web root | The Vite `dist/` folder: `mf-manifest.json`, `remoteEntry-<hash>.js`, `assets/...`                                                                     |
 | Cache headers         | See below                                                                                                                                              |
 
-The dashboard's nginx (`apps/shell/docker/nginx.conf.template`) has this location:
+The dashboard's nginx (`apps/shell/docker/nginx.conf.template`) forwards
+`/addon-assets/<name>/...` to that container with the prefix removed: `/addon-assets/insights/mf-manifest.json`
+becomes `http://addonui-insights:80/mf-manifest.json`. Only `a-z`, `0-9` and `-` are allowed in the
+name, which keeps the proxy from reaching other containers. The dashboard starts even when no addon
+container exists; a missing one gives an HTTP 502 for its files.
 
-```nginx
-location ~ ^/addon-assets/([a-z0-9-]+)/(.*)$ {
-  set $addon_upstream addonui-$1;
-  proxy_pass http://$addon_upstream:80/$2$is_args$args;
-  ...
-}
-```
+The dashboard sends `mf-manifest.json` with `Cache-Control: no-cache` whatever your container says.
+All other headers of your container reach the browser.
 
-So `/addon-assets/insights/mf-manifest.json` becomes `http://addonui-insights:80/mf-manifest.json`.
-The name pattern `[a-z0-9-]+` keeps the proxy from reaching other containers. Because the
-upstream is a variable, the dashboard starts even when no addon container exists; a missing
-container gives an HTTP 502 for its files. The dashboard's nginx adds no cache headers of its own
-on this path; the headers your container sends reach the browser. The same path carries your
-addon's backend: `/addon-assets/insights/api/...` reaches your container as `/api/...`, which is
-what `useAddonApi()` calls. Add a `/api/` location to your container's nginx config (including the
-server-sent events settings) as described in
+The same path carries your addon's backend: `/addon-assets/insights/api/...` reaches your container
+as `/api/...`, which is what `useAddonClient()` calls. Add a `/api/` location to your container's
+nginx config as described in
 [Calling your addon's backend](reference.md#calling-your-addons-backend); the `create-addon`
 template already has it, driven by the `API_UPSTREAM` environment variable.
 
@@ -326,12 +364,11 @@ docker build -f addons/insights/Dockerfile -t addon-insights-ui .
 | Path                | `Cache-Control`                       | Why                                                                        |
 | ------------------- | ------------------------------------- | -------------------------------------------------------------------------- |
 | `/mf-manifest.json` | `no-cache`                            | Same name in every release. Cached, it would keep loading the old version. |
-| `/remoteEntry.js`   | `no-cache`                            | Same reason.                                                               |
 | `/assets/...`       | `public, max-age=31536000, immutable` | File names contain a content hash, so a new release has new names.         |
-| anything else       | none; missing files are 404           |                                                                            |
+| anything else       | none; missing files are 404           | The entry file has a hash in its name too, so it needs no rule.            |
 
 An addon made with `pnpm create:addon` has this file as `docker/default.conf.template` and also an
-optional `/api/` proxy for the addon's own backend (`useAddonApi()`). Its Dockerfile copies the
+optional `/api/` proxy for the addon's own backend (`useAddonClient()`). Its Dockerfile copies the
 template to `/etc/nginx/templates/` and defines `API_UPSTREAM` as empty, so a UI-only addon answers
 `/api/` with 404. Run the container with `-e API_UPSTREAM=http://<backend>:<port>` to enable it
 (scheme, host and port only: a path or trailing slash would replace every request's path).
@@ -364,18 +401,17 @@ An addon is described by a definition in the marketplace: name, description, ser
     }
   ],
   "networks": [{ "name": "oakestra-net", "driver": "bridge" }],
-  "ui": { "service": "insights-ui", "sdk": "^0.1.0" }
+  "ui": { "service": "insights-ui", "sdk": "^0.2.0" }
 }
 ```
 
 | Field        | Meaning                                                                                      |
 | ------------ | -------------------------------------------------------------------------------------------- |
 | `ui.service` | The `service_name` of the service that serves the UI. Must be one of the addon's `services`. |
-| `ui.sdk`     | Semver range of the dashboard SDK the UI was built against, for example `^0.1.0`.            |
+| `ui.sdk`     | Semver range of the dashboard SDK the UI was built against, for example `^0.2.0`.            |
 
-The definition `name` is the addon name. It must match `name` in `oakestraAddon()` (and thereby
-the `defineAddon` `id`, see [build configuration](#build-configuration)), and it gives the
-container name `addonui-<name>`.
+The definition `name` is the addon name. The addons manager may put a tap or `local--` in front of
+it, see [the name of an addon](#the-name-of-an-addon).
 
 The dashboard's addon manager (`/addon-manager/marketplace`, Admin only) can register such a
 definition. Its form checks that `ui.service` is one of the services and that `ui.sdk` is a valid
@@ -388,14 +424,14 @@ The shell calls `GET /ui-addons`. The dashboard's nginx proxies it to
 an array:
 
 ```json
-[{ "name": "insights", "version": "0.1.0", "sdk": "^0.1.0" }]
+[{ "name": "insights", "version": "0.1.0", "sdk": "^0.2.0" }]
 ```
 
 | Field     | Rules in the shell               | Source in the mock                                                                                                                       |
 | --------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`    | Required, matches `^[a-z0-9-]+$` | Name of the installed addon                                                                                                              |
 | `version` | Required, non-empty string       | Stored separately, default `0.1.0`; set with `PUT /__test/addons/<name>` `{ "version": "..." }`. No addon model has a version field yet. |
-| `sdk`     | Required, valid semver range     | `ui.sdk` of the addon's marketplace definition                                                                                           |
+| `sdk`     | Optional, valid semver range     | `ui.sdk` of the addon's marketplace definition                                                                                           |
 
 The mock lists an addon when it is installed, its status is `active`, and its marketplace
 definition has a `ui` block. The shell ignores invalid entries (console warning) and duplicate
@@ -416,7 +452,7 @@ Shell config (from the dashboard container's environment, rendered into `config.
 
 ## Testing the production build locally
 
-The dev override (see the [tutorial](README.md#step-9-run-it-locally-with-the-dev-override))
+The dev override (see the [tutorial](README.md#step-10-run-it-locally-with-the-dev-override))
 loads your Vite dev server. To test the **production build** with caching, relative URLs and the
 `/ui-addons` flow, use one of these.
 
@@ -444,7 +480,7 @@ Then make the mock list your addon (installed, active, with a `ui` block):
 ```sh
 curl -X PUT http://localhost:11101/__test/addons/insights \
   -H 'content-type: application/json' \
-  -d '{"enabled": true, "version": "0.1.0", "sdk": "^0.1.0"}'
+  -d '{"enabled": true, "version": "0.1.0"}'
 ```
 
 Open `http://localhost:5173` and log in as `Admin` / `Admin`. `pnpm dev` proxies `/ui-addons` to
@@ -477,22 +513,30 @@ is what the dashboard's nginx looks up.
 
 ## SDK versions and compatibility
 
-The SDK is the contract between the shell and addons. Its version is `SDK_VERSION`, currently
-`0.1.0`.
+The SDK is the contract between the shell and addons. Its version is `SDK_VERSION`.
 
 How the check works:
 
-1. Your addon declares a semver range in the marketplace definition (`ui.sdk`), which reaches the
-   shell as `sdk` in `/ui-addons`.
-2. Before downloading anything, the shell checks `semver.satisfies(shellSdkVersion, range)`.
-   Prerelease versions of the shell (for example `1.1.0-rc.1`) are accepted by matching ranges.
-3. If the version does not satisfy the range, the addon gets the state `incompatible` with the
-   message `Addon requires dashboard SDK <range>, this dashboard provides <version>`. Its files
-   are not downloaded and none of its UI appears. Its page shows "Addon not compatible".
+1. `oakestraAddon()` writes the SDK version you build with into `mf-manifest.json`:
 
-The shell does not read the range from your bundle. It trusts `/ui-addons`, so **keep `ui.sdk`
-in sync with the SDK version you build against**. Use `^` plus that version, for example
-`^0.1.0`.
+   ```json
+   "oakestra": { "contract": 1, "sdk": "^0.2.0" }
+   ```
+
+   `contract` is the version of this block and of the `./addon` module.
+
+2. The shell reads the manifest before it runs any code of the addon, and checks
+   `semver.satisfies(shellSdkVersion, sdk)`. Prerelease versions of the shell (for example
+   `1.1.0-rc.1`) are accepted by matching ranges.
+3. If the version does not satisfy the range, the addon gets the state `incompatible` with the
+   message `Addon requires dashboard SDK <range>, this dashboard provides <version>`. None of its UI
+   appears. Its page shows "Addon not compatible".
+
+You do not maintain a range by hand for this. `ui.sdk` in the marketplace definition (and `sdk` in
+`/ui-addons` or a preset) is an early hint: a range that excludes the shell blocks the addon without
+downloading anything, so a wrong one keeps a working addon out. `vite build` fails when it belongs to
+another breaking version than the SDK you build with. A build without the `oakestra` block, made with
+an older SDK, still loads, with a warning in the console.
 
 The SDK's release rules for extension points (from `packages/dashboard-sdk/src/extension-points.ts`):
 
@@ -503,6 +547,8 @@ The SDK's release rules for extension points (from `packages/dashboard-sdk/src/e
 
 Other changes follow normal semver: additions are minor, anything that breaks existing addons is
 major.
+
+The steps to move an addon to a new version are in the SDK's `CHANGELOG.md`.
 
 While the SDK is `0.x`, a caret range only allows patch releases: `^0.1.0` means
 `>=0.1.0 <0.2.0`. The SDK treats a `0.x` minor release as possibly breaking.
@@ -517,55 +563,62 @@ point's contributions are dropped with a console warning, and the rest of the ad
 | A new addon appears                           | Loads it. Nav items, widgets and tabs appear without a reload.                                                                                                      |
 | A loaded addon reports a new `version`        | Keeps running the old code. Shows a toast once per version: "A new version of `<name>` is available" with a **Reload** button. After the reload, the new code runs. |
 | An addon disappears (disabled or uninstalled) | Removes its contributions. Its pages show "Addon disabled".                                                                                                         |
-| A `failed` addon is still listed              | Retries the load on every poll (a container can be `active` before it serves files).                                                                                |
-| An `incompatible` addon is still listed       | Retries only when its `version` or `sdk` changes.                                                                                                                   |
+| It comes back as a new version, same UI build | Runs it as the new version, without a reload.                                                                                                                       |
+| It comes back with a new build                | Loads the new code without a reload, because its entry file has a new name.                                                                                         |
+| A `failed` addon is still listed              | Tries again with growing waits, see [addon states](troubleshooting.md#addon-states).                                                                                |
+| An `incompatible` addon is still listed       | Tries again only when its `version` or `sdk` changes.                                                                                                               |
 
 A loaded Module Federation module cannot be replaced inside a running React app, which is why an
-upgrade needs a reload. When an admin installs an addon through the dashboard's addon manager,
-the shell refreshes `/ui-addons` at once instead of waiting for the next poll.
+upgrade of a running addon needs a reload. When an admin installs an addon through the dashboard's
+addon manager, the shell refreshes `/ui-addons` at once instead of waiting for the next poll.
 
 Always change `version` when you ship new code. If the version stays the same, users get no
-prompt; they get the new code only at their next page load (the manifest and `remoteEntry.js`
-are `no-cache`).
+prompt; they get the new code only at their next page load.
 
-## Current limitation: addons live in this repository
+## An addon in its own repository
 
-`@oakestra/dashboard-sdk`, `@oakestra/ui`, `@oakestra/api` and `@oakestra/eslint-config` are
-**not published to npm yet**.
-Addons therefore
-live in this monorepo under `addons/`, depend on them with `workspace:*`, and build from the
-repository root (see the Dockerfile above). `pnpm-workspace.yaml` already includes `addons/*`,
-so a new folder there becomes a workspace package after `pnpm install`.
+An addon can live in this repository under `addons/`, where it depends on the packages with
+`workspace:*` and builds from the repository root (see the Dockerfile above), or in a repository of
+its own. Create the second kind with:
 
-Running `pnpm lint`, `pnpm typecheck` and `pnpm build` at the root also checks and builds every
-addon.
+```sh
+pnpm create:addon insights --prefix ins --dir ../insights
+```
 
-The packages are ready for that: each one builds to `dist/` (ES modules and type declarations),
-and CI copies `addons/example` out of the repository, installs the packed packages into it and
-runs its typecheck, tests and build (`pnpm pack:check`). Once they are on npm, an addon can live
-in its own repository:
+It writes the addon outside the repository with `@oakestra/*` as semver ranges of the current
+package versions, a self-contained `tsconfig.json`, `eslint.config.js`, a Dockerfile that builds from
+the addon's own directory and a short README.
 
-- Install `@oakestra/dashboard-sdk` and `@oakestra/ui` from npm, in the versions of the dashboard
-  you target. `@oakestra/api` comes with the SDK; add it yourself only if you import from it.
+`@oakestra/dashboard-sdk`, `@oakestra/ui`, `@oakestra/api` and `@oakestra/eslint-config` are published
+to GitHub Packages, not to npmjs.com yet. Installing from there needs a GitHub token with
+`read:packages`, also for public packages:
+
+```ini
+# .npmrc
+@oakestra:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+```
+
+The generated Dockerfile does not set up that token. Pass it to `pnpm install` as a build secret
+and copy the `.npmrc` before it, or build `dist/` outside the image.
+
+To move an existing addon out of the monorepo by hand:
+
+- Replace `workspace:*` with the version of the dashboard you target. `@oakestra/api` comes with the
+  SDK; add it yourself only if you import from it.
 - Install the peer dependencies as well: `react`, `react-dom`, `react-router`,
   `@tanstack/react-query` and `tailwindcss`, `vite` and `@module-federation/vite` for
-  `@oakestra/dashboard-sdk/vite`, plus `@testing-library/react` if your tests use
-  `@oakestra/dashboard-sdk/testing`.
+  `@oakestra/dashboard-sdk/vite`, plus `vitest`, `@testing-library/react` and
+  `@testing-library/jest-dom` for the test helpers.
 - `@oakestra/tsconfig` is internal to this repository and not published. Replace the `extends`
   in `tsconfig.json` with the compiler options of `packages/tsconfig/base.json` and
   `packages/tsconfig/react.json`.
-- The Dockerfile builds the addon from its own directory (`pnpm install --frozen-lockfile`, then
+- Let the Dockerfile build the addon from its own directory (`pnpm install --frozen-lockfile`, then
   `pnpm build`) instead of filtering the workspace.
 
-`pnpm create:addon <name> --dir <path>` does all of this for a new addon: it writes the addon
-outside the repository with `@oakestra/*` as semver ranges of the current package versions, a
-self-contained `tsconfig.json`, a Dockerfile that builds from the addon's own directory and a
-short README. The packages must be on npm before `pnpm install` works there; `pnpm pack:check`
-builds such a generated addon against the packed tarballs on every CI run.
-
 `vite.config.ts`, `src/addon.css` and the code stay as they are: they import the same
-specifiers. To try this before the first release, `pnpm pack:check --dir <dir>` (an empty
-directory outside the repository) keeps such a copy, installed from the packed tarballs.
+specifiers. CI builds `addons/example` and a generated addon this way on every run
+(`pnpm pack:check`).
 
 ### Working against unreleased packages
 
@@ -599,10 +652,10 @@ repository (create the file if there is none) and run `pnpm install`:
 
 ```yaml
 overrides:
-  '@oakestra/api': 'file:/path/to/dashboard-v2/.local-packages/oakestra-api-0.1.0.tgz'
-  '@oakestra/dashboard-sdk': 'file:/path/to/dashboard-v2/.local-packages/oakestra-dashboard-sdk-0.1.0.tgz'
-  '@oakestra/ui': 'file:/path/to/dashboard-v2/.local-packages/oakestra-ui-0.1.0.tgz'
-  '@oakestra/eslint-config': 'file:/path/to/dashboard-v2/.local-packages/oakestra-eslint-config-0.1.0.tgz'
+  '@oakestra/api': 'file:/path/to/dashboard-v2/.local-packages/oakestra-api-0.1.1.tgz'
+  '@oakestra/dashboard-sdk': 'file:/path/to/dashboard-v2/.local-packages/oakestra-dashboard-sdk-0.1.1.tgz'
+  '@oakestra/ui': 'file:/path/to/dashboard-v2/.local-packages/oakestra-ui-0.1.1.tgz'
+  '@oakestra/eslint-config': 'file:/path/to/dashboard-v2/.local-packages/oakestra-eslint-config-0.1.1.tgz'
 ```
 
 The overrides cover the addon's own dependencies and the packages' dependencies on each other, so

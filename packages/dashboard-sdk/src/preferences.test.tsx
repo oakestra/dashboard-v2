@@ -48,6 +48,52 @@ describe('usePreference', () => {
     expect(result.current[0]).toBe(first);
   });
 
+  it('keeps value and setter while an inline isValid changes', () => {
+    const { wrapper } = setup({
+      initial: { [preferenceKey('alice', 'carbon', 'filter')]: '{"pool":"ci"}' },
+    });
+    let allowed = 'ci';
+    const { result, rerender } = renderHook(
+      () =>
+        usePreference(
+          'filter',
+          { pool: 'all' },
+          {
+            isValid: (value): value is { pool: string } =>
+              (value as { pool: string }).pool === allowed,
+          },
+        ),
+      { wrapper },
+    );
+    const [value, setValue] = result.current;
+    rerender();
+    expect(result.current[0]).toBe(value);
+    expect(result.current[1]).toBe(setValue);
+
+    allowed = 'mine';
+    rerender();
+    expect(result.current[0]).toEqual({ pool: 'all' });
+    act(() => setValue((current) => ({ pool: current.pool === 'all' ? 'mine' : 'stale' })));
+    expect(result.current[0]).toEqual({ pool: 'mine' });
+  });
+
+  it('follows a fallback that changes while nothing is stored', () => {
+    const { wrapper } = setup();
+    let fallback = { pool: 'all' };
+    const { result, rerender } = renderHook(() => usePreference('pool', { ...fallback }), {
+      wrapper,
+    });
+    const first = result.current[0];
+    rerender();
+    expect(result.current[0]).toBe(first);
+
+    fallback = { pool: 'mine' };
+    rerender();
+    expect(result.current[0]).toEqual({ pool: 'mine' });
+    act(() => result.current[1]((current) => ({ pool: `${current.pool}!` })));
+    expect(result.current[0]).toEqual({ pool: 'mine!' });
+  });
+
   it('falls back when the stored value is broken or no longer valid', () => {
     const { wrapper } = setup({
       initial: {

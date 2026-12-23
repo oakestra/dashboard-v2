@@ -36,6 +36,7 @@ export const slaMicroserviceSchema = z.looseObject({
   microserviceID: z.string().optional(),
   microservice_name: slaName,
   microservice_namespace: slaName,
+  description: z.string().optional(),
   virtualization: z.string().min(1),
   /** Required by the backend for `unikernel`, e.g. `["amd64"]`. */
   arch: z.array(z.string()).optional(),
@@ -43,6 +44,8 @@ export const slaMicroserviceSchema = z.looseObject({
   memory: resource,
   vcpus: resource,
   vgpus: resource,
+  /** Free VRAM per GPU in MiB; without `vgpus` it asks for one GPU. */
+  vram: z.number().min(0).optional(),
   vtpus: resource,
   bandwidth_in: resource,
   bandwidth_out: resource,

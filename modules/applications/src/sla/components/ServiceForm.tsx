@@ -1,20 +1,14 @@
-import type { Application, ServiceCreateResult, SlaMicroservice } from '@oakestra/api';
-import { useAddonPath, useNotify } from '@oakestra/dashboard-sdk';
+import type { Application, Service, ServiceCreateResult, SlaMicroservice } from '@oakestra/api';
 import {
-  Button,
-  ConfirmDialog,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  FormAlert,
-  FormLayout,
-  downloadJson,
-} from '@oakestra/ui';
+  servicesByApplicationQuery,
+  useAddonPath,
+  useNotify,
+  useOakestraApi,
+} from '@oakestra/dashboard-sdk';
+import { Button, ConfirmDialog, FormAlert, FormLayout, downloadJson } from '@oakestra/ui';
 import { Form, FormSaveBar, FormServerAlert, useSchemaForm } from '@oakestra/ui/form';
-import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 
@@ -22,15 +16,23 @@ import { useDeleteService } from '../../services/mutations';
 import { useCreateServices } from '../mutations';
 import { buildSla, importSla, type SlaContext } from '../model/document';
 import { formFieldOfSlaPath, fromSlaMicroservice, toSlaMicroservice } from '../model/convert';
-import { serviceFormSchema, type ServiceFormValues } from '../model/schema';
+import { uniqueServiceSchema, type ServiceFormValues } from '../model/schema';
 import { AddressesSection } from './AddressesSection';
 import { AdvancedSection } from './AdvancedSection';
 import { BasicsSection } from './BasicsSection';
 import { CommandSection } from './CommandSection';
 import { ConnectivitySection } from './ConnectivitySection';
 import { ConstraintsSection } from './ConstraintsSection';
+import {
+  ImportedServicesDialog,
+  importedServices,
+  leftOver,
+  type ImportedServices,
+} from './ImportedServicesDialog';
 import { ImportPanel } from './ImportPanel';
 import { ResourcesSection } from './ResourcesSection';
+
+const NO_SERVICES: readonly Service[] = [];
 
 /** The save bar's status: where the service will go and what it is called. */
 function DraftName({ applicationName }: { applicationName: string }) {
@@ -59,6 +61,7 @@ export function ServiceForm({
   /** The service this form copies; offers to delete it once the copy exists. */
   source?: { id: string; name: string };
 }) {
+  const api = useOakestraApi();
   const navigate = useNavigate();
   const notify = useNotify();
   const create = useCreateServices(application._id);
@@ -67,32 +70,47 @@ export function ServiceForm({
   const addonPath = useAddonPath();
   const appPath = addonPath(application._id);
   const removeSource = useDeleteService();
+  // While the list is loading or failed, taken names are not detected.
+  const existing = useQuery(servicesByApplicationQuery(api, application._id)).data ?? NO_SERVICES;
+  const schema = useMemo(() => uniqueServiceSchema(existing), [existing]);
   const [landing, setLanding] = useState<string | null>(null);
 
+  /** Replaces the form's history entry, so Back does not open an empty form. */
+  function leaveTo(path: string) {
+    void navigate(path, { replace: true });
+  }
+
+  function cancel() {
+    // Not navigate(-1): after a login on the way here, the entry behind is this form again.
+    leaveTo(source ? addonPath(application._id, 'services', source.id) : appPath);
+  }
+
   function finish(result: ServiceCreateResult) {
-    // `job_id` is the last inserted service, which after a partial failure may be one that was
-    // rolled back, and with several services there is no single page to land on.
-    const single = result.deployed_services.length === 1 && result.failed_services.length === 0;
-    const id = single ? result.job_id : undefined;
+    // With several services there is no single page to land on.
+    const id = result.deployed_services.length === 1 ? result.job_id : undefined;
     const target =
       typeof id === 'string' && id ? addonPath(application._id, 'services', id) : appPath;
     if (source) setLanding(target);
-    else void navigate(target);
+    else leaveTo(target);
   }
 
   const form = useSchemaForm({
-    schema: serviceFormSchema,
+    schema,
     defaultValues: initialValues,
     // A 200 that refused the only service rejects in the mutation, so the form keeps the draft
     // and shows the backend's reason instead of navigating away.
     onSubmit: (values) => create.mutateAsync(buildSla(context, [toSlaMicroservice(values)])),
     onSaved: (_values, result) => finish(result),
-    mapServerField: formFieldOfSlaPath,
+    mapServerField: (path): string | undefined =>
+      formFieldOfSlaPath(path, form.getValues('added_files')),
   });
 
   const [importError, setImportError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [pending, setPending] = useState<SlaMicroservice[] | null>(null);
+  const [imported, setImported] = useState<ImportedServices | null>(null);
+  /** Imported service waiting for the user to confirm that it replaces the draft. */
+  const [replacement, setReplacement] = useState<SlaMicroservice | null>(null);
+  const { isDirty } = form.formState;
   const [bulkError, setBulkError] = useState<unknown>(null);
 
   /**
@@ -102,6 +120,15 @@ export function ServiceForm({
   function load(service: SlaMicroservice) {
     form.discard();
     form.reset(fromSlaMicroservice(service), { keepDefaultValues: true, keepDirtyValues: false });
+    setImported(null);
+    setReplacement(null);
+    notify.success('SLA imported', { description: 'Review the values and create the service.' });
+  }
+
+  function requestLoad(service: SlaMicroservice) {
+    if (!isDirty) return load(service);
+    setImported(null);
+    setReplacement(service);
   }
 
   function onImport(text: string) {
@@ -115,12 +142,8 @@ export function ServiceForm({
     setBulkError(null);
     setWarnings(result.warnings);
     const [only, ...rest] = result.microservices;
-    if (only && rest.length === 0) {
-      load(only);
-      notify.success('SLA imported', { description: 'Review the values and create the service.' });
-    } else {
-      setPending(result.microservices);
-    }
+    if (only && rest.length === 0) requestLoad(only);
+    else setImported(importedServices(result.microservices, existing));
   }
 
   async function onExport() {
@@ -137,11 +160,12 @@ export function ServiceForm({
     setBulkError(null);
     create.mutate(buildSla(context, services), {
       onSuccess: (result) => {
-        setPending(null);
+        if (result.failed_services.length > 0) return setImported(leftOver(services, result));
+        setImported(null);
         finish(result);
       },
       onError: (error) => {
-        setPending(null);
+        setImported(null);
         setBulkError(error);
       },
     });
@@ -166,7 +190,7 @@ export function ServiceForm({
           mode="create"
           submitLabel="Create service"
           pendingLabel="Creating..."
-          cancel={{ onClick: () => void navigate(appPath) }}
+          cancel={{ onClick: cancel }}
           status={<DraftName applicationName={application.application_name} />}
           extraActions={
             <Button type="button" variant="outline" onClick={() => void onExport()}>
@@ -180,7 +204,7 @@ export function ServiceForm({
         <ConfirmDialog
           open={landing !== null}
           onOpenChange={(open) => {
-            if (!open && landing) void navigate(landing);
+            if (!open && landing) leaveTo(landing);
           }}
           title={`Delete the original ${source.name}?`}
           description="The copy was created. Services cannot be edited yet, so the original is only needed if you want to keep both."
@@ -193,7 +217,7 @@ export function ServiceForm({
               { id: source.id, name: source.name },
               {
                 onSettled: () => {
-                  if (landing) void navigate(landing);
+                  if (landing) leaveTo(landing);
                 },
               },
             )
@@ -201,55 +225,24 @@ export function ServiceForm({
         />
       ) : null}
 
-      <Dialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>This file contains {pending?.length} services</DialogTitle>
-            <DialogDescription>
-              The form edits one service at a time. Load one into the form to review it, or create
-              all of them as they are.
-            </DialogDescription>
-          </DialogHeader>
-          <ul className="flex flex-col gap-2">
-            {pending?.map((service, index) => (
-              <li
-                key={`${service.microservice_name}-${index}`}
-                className="flex items-center justify-between gap-3 rounded-md border py-2 pr-2 pl-3"
-              >
-                <span className="min-w-0 truncate font-mono text-sm">
-                  {service.microservice_name}.{service.microservice_namespace}
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  aria-label={`Load ${service.microservice_name} into the form`}
-                  onClick={() => {
-                    load(service);
-                    setPending(null);
-                  }}
-                >
-                  Load into form
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setPending(null)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              loading={create.isPending}
-              onClick={() => {
-                if (pending) createAll(pending);
-              }}
-            >
-              {create.isPending ? 'Creating...' : `Create all ${pending?.length} services`}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={replacement !== null}
+        onOpenChange={(open) => !open && setReplacement(null)}
+        title="Replace the values in the form?"
+        description={`The form has unsaved changes. Importing ${replacement?.microservice_name ?? 'the service'} overwrites all of them.`}
+        confirmLabel="Replace with imported values"
+        cancelLabel="Keep my values"
+        onConfirm={() => replacement && load(replacement)}
+      />
+
+      <ImportedServicesDialog
+        imported={imported}
+        pending={create.isPending}
+        onClose={() => setImported(null)}
+        onLoad={requestLoad}
+        onCreate={createAll}
+        onOpenApplication={() => leaveTo(appPath)}
+      />
     </>
   );
 }

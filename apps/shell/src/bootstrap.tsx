@@ -10,7 +10,7 @@ import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './app/App';
-import { ConfigErrorPage } from './app/errors/ConfigErrorPage';
+import { ConfigErrorPage, type StartupStep } from './app/errors/ConfigErrorPage';
 import { coreModules, linkedAddons } from './app/modules';
 import { applyPreset } from './app/preset';
 import { createAppServices } from './app/services';
@@ -22,15 +22,18 @@ setMapWorkerUrl(maplibreWorkerUrl);
 
 const root = createRoot(document.getElementById('root')!);
 
+let step: StartupStep = 'config';
 try {
   const config = await loadConfig();
   const mapStyles = mapStylesFromConfig(config);
   if (mapStyles) setMapStyles(mapStyles);
+  step = 'preset';
   const { modules, linked, preset } = applyPreset(
     coreModules,
     linkedAddons,
     await loadPreset(config.presetUrl),
   );
+  step = 'start';
   // `pnpm dev:mock` and the static demo: the system-manager is replaced by MSW in the browser.
   // The conditions are constants at build time, so production bundles contain neither MSW nor
   // the fixtures. They have to be written out here: Rolldown splits chunks before it inlines
@@ -56,5 +59,10 @@ try {
     </StrictMode>,
   );
 } catch (error) {
-  root.render(<ConfigErrorPage message={error instanceof Error ? error.message : String(error)} />);
+  root.render(
+    <ConfigErrorPage
+      step={step}
+      message={error instanceof Error ? error.message : String(error)}
+    />,
+  );
 }

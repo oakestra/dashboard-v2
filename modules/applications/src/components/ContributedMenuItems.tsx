@@ -1,5 +1,5 @@
 import type { ContributedAction } from '@oakestra/dashboard-sdk';
-import { DropdownMenuItem, DropdownMenuSeparator, SourceTag } from '@oakestra/ui';
+import { DropdownMenuSeparator, RowMenuItem, SourceTag } from '@oakestra/ui';
 
 /**
  * The entries addons contribute to a page's "More actions" menu, behind a separator after the
@@ -10,9 +10,11 @@ export function ContributedMenuItems({ actions }: { actions: readonly Contribute
   return (
     <>
       <DropdownMenuSeparator />
-      {actions.map(({ key, label, icon: Icon, destructive, source, select }) => (
-        <DropdownMenuItem
+      {actions.map(({ key, label, icon: Icon, destructive, disabledReason, source, select }) => (
+        <RowMenuItem
           key={key}
+          disabled={disabledReason !== undefined}
+          disabledReason={disabledReason}
           variant={destructive ? 'destructive' : 'default'}
           onSelect={select}
         >
@@ -25,7 +27,7 @@ export function ContributedMenuItems({ actions }: { actions: readonly Contribute
               version={source.version}
             />
           ) : null}
-        </DropdownMenuItem>
+        </RowMenuItem>
       ))}
     </>
   );

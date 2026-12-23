@@ -51,7 +51,7 @@ function HoverLines({ title, lines }: { title: string; lines: readonly string[] 
  * It reads the same cache entries as the applications pages.
  */
 export function InfrastructureTopology({ clusters }: { clusters: readonly Cluster[] }) {
-  const { services, applicationNames, pending, failed } = useTopologyServices();
+  const { services, applications, pending, failed, outdated } = useTopologyServices();
   const [nodeParam, setNodeParam] = useSearchParam('node', '');
 
   const graph = useMemo(
@@ -135,7 +135,7 @@ export function InfrastructureTopology({ clusters }: { clusters: readonly Cluste
           </ul>
         ) : null}
         <FlowGraph
-          ariaLabel="Infrastructure topology"
+          label="Infrastructure topology"
           direction="TB"
           nodes={graph.nodes}
           edges={graph.edges}
@@ -149,7 +149,7 @@ export function InfrastructureTopology({ clusters }: { clusters: readonly Cluste
                 target={selected}
                 clusters={clusters}
                 workers={workers}
-                applicationNames={applicationNames}
+                applications={applications}
                 onSelect={setNodeParam}
                 onClose={() => setNodeParam('')}
               />
@@ -160,12 +160,14 @@ export function InfrastructureTopology({ clusters }: { clusters: readonly Cluste
         {pending ? (
           <Skeleton className="h-4 w-48" data-testid="topology-workers-loading" />
         ) : (
-          <p role={failed ? 'status' : undefined} className={captionClassName}>
+          <p role={failed || outdated ? 'status' : undefined} className={captionClassName}>
             Hatched clusters have stopped reporting. Hover a node for a preview, click it for
             details.{' '}
             {failed
               ? 'Workers are not shown: the services could not be loaded.'
-              : 'Workers appear once an instance you can see runs on them; idle workers are not listed.'}
+              : outdated
+                ? 'Workers are shown as last loaded: the services could not be refreshed.'
+                : 'Workers appear once an instance you can see runs on them; idle workers are not listed.'}
           </p>
         )}
       </Stack>

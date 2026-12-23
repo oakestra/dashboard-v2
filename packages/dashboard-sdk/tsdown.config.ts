@@ -14,8 +14,7 @@ export default defineConfig({
   ],
   format: 'esm',
   // `federation` and `vite` run in Node (addons' vite.config.ts), `style-check` in ESLint, the
-  // rest in the browser and in test runners. vite-client.d.ts is hand-written and published as it
-  // is (package.json `files`).
+  // rest in the browser and in test runners.
   platform: 'neutral',
   // One output file per source file. `testing` and the root entry must import the very same
   // `context.js`, otherwise the test providers and the hooks hold different React contexts.
@@ -23,7 +22,8 @@ export default defineConfig({
   // Declarations come from tsc with this package's tsconfig.json, which sets stableTypeOrdering.
   dts: true,
   fixedExtension: false,
-  deps: { neverBundle: [/^node:/], onlyBundle: [] },
+  // @oakestra/ui: see test-page-chrome.tsx for why it is not a peer dependency.
+  deps: { neverBundle: [/^node:/, '@oakestra/ui'], onlyBundle: [] },
   failOnWarn: true,
   // One line per emitted file would bury the rest of the root `pnpm build` output.
   report: false,

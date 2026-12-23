@@ -3,19 +3,20 @@ import { focusRingInsetClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { PageLink, type PageLinkProps } from './page-chrome';
 
-interface TabNavProps extends React.ComponentProps<'nav'> {
+interface TabNavProps extends Omit<React.ComponentProps<'nav'>, 'aria-label'> {
   /** Names the navigation for screen readers: "Addon sections". */
-  'aria-label': string;
+  label: string;
 }
 
 /**
  * Tabs that are links: sibling pages below one header, each with its own URL. For views of one
  * page that live in its state or a search param, use `Tabs`.
  */
-function TabNav({ className, ...props }: TabNavProps) {
+function TabNav({ label, className, ...props }: TabNavProps) {
   return (
     <nav
       data-slot="tab-nav"
+      aria-label={label}
       // Same reason as TabsList: without overflow-y-hidden the links' -mb-px underline makes the
       // bar scroll vertically by a pixel.
       className={cn(

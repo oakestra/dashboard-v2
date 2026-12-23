@@ -24,7 +24,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('test API (legacy model on top of the two backends)', () => {
   it('lists enabled addons with only the public fields', async () => {
-    expect(await uiAddons()).toEqual([{ name: 'example', version: '0.1.0', sdk: '^0.1.0' }]);
+    expect(await uiAddons()).toEqual([{ name: 'example', version: '0.1.0', sdk: '*' }]);
   });
 
   it('toggles and upgrades addons', async () => {
@@ -38,7 +38,7 @@ describe('test API (legacy model on top of the two backends)', () => {
     ).toBeDefined();
 
     await put('example', { enabled: true, version: '0.2.0' });
-    expect(await uiAddons()).toEqual([{ name: 'example', version: '0.2.0', sdk: '^0.1.0' }]);
+    expect(await uiAddons()).toEqual([{ name: 'example', version: '0.2.0', sdk: '*' }]);
 
     await put('example', { sdk: '^9.0.0' });
     expect(await uiAddons()).toEqual([{ name: 'example', version: '0.2.0', sdk: '^9.0.0' }]);
@@ -47,7 +47,7 @@ describe('test API (legacy model on top of the two backends)', () => {
     expect((await uiAddons()).map((a) => a.name)).toEqual(['example', 'ghost']);
 
     await fetch(`${baseUrl}/__test/reset`, { method: 'POST' });
-    expect(await uiAddons()).toEqual([{ name: 'example', version: '0.1.0', sdk: '^0.1.0' }]);
+    expect(await uiAddons()).toEqual([{ name: 'example', version: '0.1.0', sdk: '*' }]);
   });
 });
 
@@ -97,7 +97,7 @@ describe('addons-manager and marketplace over HTTP', () => {
       body: JSON.stringify({ marketplace_id: example!.marketplace_id }),
     });
     await wait(80);
-    expect(await uiAddons()).toEqual([{ name: 'example', version: '0.1.0', sdk: '^0.1.0' }]);
+    expect(await uiAddons()).toEqual([{ name: 'example', version: '0.1.0', sdk: '*' }]);
   });
 
   it('lets e2e change the delays', async () => {

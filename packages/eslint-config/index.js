@@ -127,6 +127,14 @@ const policies = [
   // The SDK is the public contract and the UI library is below it; neither may reach upwards.
   // The SDK types its API facade with @oakestra/api, which itself depends on nothing internal.
   allow('sdk', 'sdk', 'api'),
+  // Only the test host may use the components, when they are installed: the root and ./host are loaded by
+  // the shell and by addons that may not have them.
+  {
+    from: {
+      element: { type: 'sdk', fileInternalPath: 'src/test-page-chrome{,.test}.tsx' },
+    },
+    allow: { to: { element: { type: 'ui' } } },
+  },
   allow('ui', 'ui'),
   allow('api', 'api'),
   allow('mocks', 'mocks', 'api'),
@@ -162,14 +170,12 @@ const policies = [
 
 /**
  * Module packages (modules/*) get the addon rules minus what only a remote build has: no
- * stylesheet (the shell's Tailwind scans them, without a prefix), no federation config and no
- * `virtual:oakestra-addon`, which only the SDK's Vite plugin provides.
+ * stylesheet (the shell's Tailwind scans them, without a prefix).
  */
 const moduleOnlyPatterns = [
   {
-    group: ['@oakestra/ui/*.css', '@oakestra/dashboard-sdk/federation', 'virtual:oakestra-addon'],
-    message:
-      'Linked module packages have no stylesheet, federation config or virtual:oakestra-addon; write the addon id as a literal.',
+    group: ['@oakestra/ui/*.css'],
+    message: 'Linked module packages have no stylesheet, the shell scans their classes.',
   },
 ];
 const moduleImportRestrictions = {

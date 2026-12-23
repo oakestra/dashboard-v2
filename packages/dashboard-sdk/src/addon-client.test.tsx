@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { isSessionError, useAddonClient } from './addon-client';
 import { useAddonMutation } from './mutations';
-import { createTestHost, TestHostProvider } from './testing';
+import { createTestHost, deferred, TestHostProvider } from './testing';
 
 function setup(addonFetch: (request: Request) => Promise<Response>) {
   const testHost = createTestHost({ addon: { addonId: 'carbon' }, backend: addonFetch });
@@ -68,6 +68,126 @@ describe('useAddonClient', () => {
 });
 
 describe('useAddonMutation', () => {
+  it('hands the addon client to mutationFn', async () => {
+    const addonFetch = vi.fn((_request: Request) => Promise.resolve(json({ id: 'a b' })));
+    const { wrapper } = setup(addonFetch);
+    const { result } = renderHook(
+      () =>
+        useAddonMutation({
+          mutationFn: (id: string, client) => client.delete(['pools', id]),
+          errorMessage: 'Could not delete the pool',
+        }),
+      { wrapper },
+    );
+    await act(() => result.current.mutateAsync('a b'));
+    const request = addonFetch.mock.calls[0]![0];
+    expect(`${request.method} ${new URL(request.url).pathname}`).toBe(
+      'DELETE /addon-assets/carbon/api/pools/a%20b',
+    );
+  });
+
+  it('toasts a description and an action made from the result', async () => {
+    const { wrapper, testHost } = setup(() => Promise.resolve(json({ id: 'r-1' })));
+    const open = vi.fn<(id: string) => void>();
+    const { result } = renderHook(
+      () =>
+        useAddonMutation({
+          mutationFn: (_: void, client) => client.post<{ id: string }>('/runs'),
+          errorMessage: 'Could not start the run',
+          success: ({ id }) => ({
+            message: 'Run started',
+            description: 'It takes a minute.',
+            action: { label: 'Open run', onClick: () => open(id) },
+          }),
+        }),
+      { wrapper },
+    );
+    await act(() => result.current.mutateAsync());
+
+    const [call] = testHost.notify.calls;
+    expect(testHost.notify.calls).toHaveLength(1);
+    expect(call).toMatchObject({
+      level: 'success',
+      message: 'Run started',
+      options: { description: 'It takes a minute.', action: { label: 'Open run' } },
+    });
+    call?.options?.action?.onClick();
+    expect(open).toHaveBeenCalledWith('r-1');
+  });
+
+  it.each([
+    ['success', () => Promise.resolve({ token: 'hunter2' })],
+    ['failure', () => Promise.reject(new Error('nope'))],
+  ])('leaves nothing of a sensitive call behind after %s', async (_, mutationFn) => {
+    const { wrapper, queryClient } = setup(() => Promise.resolve(json({})));
+    const onSettled = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useAddonMutation<{ token: string }, { secret: string }>({
+          mutationFn,
+          errorMessage: 'Could not save the secret',
+          sensitive: true,
+        }),
+      { wrapper },
+    );
+    act(() => result.current.mutate({ secret: 'hunter2' }, { onSettled }));
+    await waitFor(() => expect(queryClient.getMutationCache().getAll()).toEqual([]));
+    // The callbacks of the call still ran, with the result.
+    expect(onSettled).toHaveBeenCalledOnce();
+    expect(result.current).toMatchObject({
+      status: 'idle',
+      data: undefined,
+      variables: undefined,
+    });
+  });
+
+  it('does not reset a sensitive call that starts while another one ends', async () => {
+    const { wrapper } = setup(() => Promise.resolve(json({})));
+    const second = deferred<string>();
+    const { result } = renderHook(
+      () =>
+        useAddonMutation({
+          mutationFn: (name: string) => (name === 'first' ? Promise.resolve(name) : second.promise),
+          errorMessage: false,
+          sensitive: true,
+        }),
+      { wrapper },
+    );
+    await act(async () => {
+      await result.current.mutateAsync('first');
+      result.current.mutate('second');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(result.current.isPending).toBe(true);
+    second.resolve('second');
+    await waitFor(() => expect(result.current.isIdle).toBe(true));
+  });
+
+  it('keeps a sensitive call that is pending when an older one ends', async () => {
+    const { wrapper } = setup(() => Promise.resolve(json({})));
+    const calls = { first: deferred<string>(), second: deferred<string>() };
+    const { result } = renderHook(
+      () =>
+        useAddonMutation({
+          mutationFn: (name: 'first' | 'second') => calls[name].promise,
+          errorMessage: false,
+          sensitive: true,
+        }),
+      { wrapper },
+    );
+    const onSuccess = vi.fn();
+    act(() => result.current.mutate('first'));
+    act(() => result.current.mutate('second', { onSuccess }));
+    await act(async () => {
+      calls.first.resolve('first');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(result.current.isPending).toBe(true);
+    calls.second.resolve('second');
+    await waitFor(() => expect(result.current.isIdle).toBe(true));
+    expect(onSuccess).toHaveBeenCalledOnce();
+  });
+
   it('invalidates, then toasts success, and leaves the error toast to the shell', async () => {
     const { wrapper, queryClient, testHost } = setup(() => Promise.resolve(json({})));
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');

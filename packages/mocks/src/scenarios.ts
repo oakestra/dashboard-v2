@@ -27,6 +27,7 @@ const SERVICE_IDS = {
   bigmem: '6c00000000000000000d0001',
   wideload: '6c00000000000000000d0002',
   munichgw: '6c00000000000000000d0003',
+  gputrain: '6c00000000000000000d0004',
 } as const;
 
 const MLBATCH_APP_ID = '6ae75bea77578493c2f80311';
@@ -70,11 +71,17 @@ interface ClusterSpec {
   cpuPercent: number;
   memoryPercent: number;
   port: string;
+  /** Free VRAM of each GPU in MiB; without it the cluster has none. */
+  gpuVramFree?: number[];
   /** Epoch ms of the last report. */
   reportedAt: number;
 }
 
+/** Installed VRAM of every demo GPU, in MiB. */
+const GPU_VRAM = 16_384;
+
 function cluster(spec: ClusterSpec, active: boolean): MockCluster {
+  const gpus = spec.gpuVramFree ?? [];
   return {
     _id: spec.id,
     active,
@@ -90,6 +97,7 @@ function cluster(spec: ClusterSpec, active: boolean): MockCluster {
     gpu_drivers: null,
     gpu_percent: 0,
     gpu_temp: 0,
+    gpu_vram_free: gpus,
     ip: `cluster_manager_${spec.name}`,
     last_modified_timestamp: spec.reportedAt / 1000,
     memory: Math.round(spec.memoryMb * (1 - spec.memoryPercent / 100)),
@@ -99,11 +107,11 @@ function cluster(spec: ClusterSpec, active: boolean): MockCluster {
     port: spec.port,
     supported_addons: [],
     total_cpu_cores: spec.cores,
-    total_gpu_cores: 0,
+    total_gpu_cores: gpus.length,
     vcpus: spec.cores,
-    vgpus: 0,
+    vgpus: gpus.length,
     virtualization: Array.from({ length: spec.nodes }, () => ['runc', 'docker']).flat(),
-    vram: 0,
+    vram: gpus.length * GPU_VRAM,
     vram_percent: 0,
   };
 }
@@ -195,7 +203,7 @@ function newService(
 
 /**
  * Four reporting clusters at different loads, the silent `edge-munich` with its last report, and
- * instances spread over all of them, so the by-cluster board has content. Three services fail to be
+ * instances spread over all of them, so the by-cluster board has content. Four services fail to be
  * placed, each for one cause the explanation can name (the seed's `trainer` fails memory and CPU
  * at once).
  *
@@ -254,6 +262,7 @@ export function withPlacementDemo(data: MockData): void {
         cpuPercent: 24,
         memoryPercent: 38,
         port: '10100',
+        gpuVramFree: [12_288, 4_096],
         reportedAt: now,
       },
       true,
@@ -406,6 +415,17 @@ export function withPlacementDemo(data: MockData): void {
       constraints: [{ type: 'direct', cluster: 'edge-munich' }],
       status: 'TargetClusterNotActive',
       status_detail: 'Target cluster edge-munich is not active',
+    }),
+    // plant-leipzig has two GPUs, but only one with that much VRAM free.
+    newService(mlbatch, {
+      _id: SERVICE_IDS.gputrain,
+      microservice_name: 'gputrain',
+      memory: 2_000,
+      vcpus: 2,
+      vgpus: 2,
+      vram: 8_000,
+      status: 'NoGpuCapacity',
+      status_detail: 'No active cluster has 2 GPUs with 8000 MiB of free VRAM',
     }),
   ];
   data.services.push(...placementFailures);

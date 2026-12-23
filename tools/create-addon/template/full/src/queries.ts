@@ -1,15 +1,12 @@
-import { addonQueryKey, type AddonClient, type OakestraApi } from '@oakestra/dashboard-sdk';
-import { queryOptions } from '@tanstack/react-query';
-import { ADDON_ID } from 'virtual:oakestra-addon';
+import type { AddonClient } from '@oakestra/dashboard-sdk';
+import { queryOptions, type QueryKey } from '@tanstack/react-query';
 import { z } from 'zod';
-
-// From the API facade instead of `@oakestra/api`, which is not a dependency of the addon.
-export type Cluster = Awaited<ReturnType<OakestraApi['clusters']['list']>>[number];
 
 /**
  * What the addon's own backend stores under `GET` and `PUT /settings` (below
- * `/addon-assets/__NAME__/api`). Until there is one, set API_UPSTREAM of the UI container; in
- * `pnpm dev` of the shell, ADDON_ASSETS. The settings page shows the error until then.
+ * `/addon-assets/__NAME__/api`). It is found through `backend` in vite.config.ts during development
+ * and API_UPSTREAM of the UI container in a deployment. Without one the settings page shows the
+ * error.
  */
 export const settingsSchema = z.object({
   refreshSeconds: z
@@ -21,12 +18,10 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
-// The shell and all addons share one QueryClient, so the addon id keeps the keys apart. Clusters
-// come from the SDK's `clustersQuery` instead, which shares the shell's cache entry and poll.
-export const settingsKey = addonQueryKey(ADDON_ID, 'settings');
-
-export const settingsQuery = (client: AddonClient) =>
+// Clusters come from the SDK's `clustersQuery` instead, which shares the shell's cache entry. For a
+// path with an id, pass its segments (`client.get(['pools', id])`): each one is encoded.
+export const settingsQuery = (client: AddonClient, queryKey: QueryKey) =>
   queryOptions({
-    queryKey: settingsKey,
+    queryKey,
     queryFn: ({ signal }) => client.get('/settings', { signal, schema: settingsSchema }),
   });

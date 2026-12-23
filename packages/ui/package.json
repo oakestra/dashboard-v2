@@ -15,8 +15,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./chart": "./src/chart.ts",
+    "./chart-primitives": "./src/chart-primitives.ts",
     "./data-table": "./src/data-table.ts",
     "./command": "./src/command.ts",
+    "./combobox": "./src/combobox.ts",
     "./map": "./src/map.ts",
     "./location-map": "./src/location-map.ts",
     "./flow": "./src/flow.ts",
@@ -39,6 +41,10 @@
         "types": "./dist/chart.d.ts",
         "default": "./dist/chart.js"
       },
+      "./chart-primitives": {
+        "types": "./dist/chart-primitives.d.ts",
+        "default": "./dist/chart-primitives.js"
+      },
       "./data-table": {
         "types": "./dist/data-table.d.ts",
         "default": "./dist/data-table.js"
@@ -46,6 +52,10 @@
       "./command": {
         "types": "./dist/command.d.ts",
         "default": "./dist/command.js"
+      },
+      "./combobox": {
+        "types": "./dist/combobox.d.ts",
+        "default": "./dist/combobox.js"
       },
       "./map": {
         "types": "./dist/map.d.ts",
@@ -83,13 +93,17 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.50.0",
-    "tailwindcss": "^4.0.0"
+    "tailwindcss": "^4.0.0",
+    "zod": "^4.0.0"
   },
   "peerDependenciesMeta": {
     "@hookform/resolvers": {
       "optional": true
     },
     "react-hook-form": {
+      "optional": true
+    },
+    "zod": {
       "optional": true
     }
   },

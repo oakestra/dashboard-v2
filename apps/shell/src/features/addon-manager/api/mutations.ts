@@ -4,19 +4,21 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useAddonsAdminApi } from '../../../core/addons/addons-admin';
 import { addonManagerKeys } from '../keys';
-import { pendingReviewsFor } from './pending-reviews';
+import { useAddonOperationStore } from './operations';
 
 export function useInstallAddon() {
   const { manager } = useAddonsAdminApi();
   const queryClient = useQueryClient();
   const notify = useNotify();
+  const operations = useAddonOperationStore();
   return useMutation({
     mutationFn: (addon: { marketplaceId: string; name: string }) =>
       manager.install(addon.marketplaceId),
     meta: { errorMessage: 'Could not install the addon' },
-    onSuccess: async (_installed, addon) => {
+    onSuccess: async (installed, addon) => {
+      operations.start('install', { id: installed._id, name: addon.name });
       // Not a success: the install has only been accepted. The outcome toast comes from
-      // useInstallOutcomeToasts once the status settles.
+      // useAddonOutcomeToasts once the status settles.
       notify.info(`Installing ${addon.name}`, {
         description: 'You will be notified when it is active or if it fails.',
       });
@@ -35,7 +37,7 @@ const isNotFound = (error: unknown) => isApiError(error) && error.status === 404
 /**
  * First DELETE: the addon moves to `disabling` and ends `disabled` on its own.
  *
- * `/ui-addons` is not refetched here: useUiAddonsSync in the layout does that as soon as the
+ * `/ui-addons` is not refetched here: useUiAddonsSync (AddonStatusWatcher) does that as soon as the
  * refetched list shows the addon is no longer `active`.
  *
  * The backend deletes the record when it receives a DELETE for an addon that is already
@@ -47,6 +49,7 @@ export function useDisableAddon() {
   const { manager } = useAddonsAdminApi();
   const queryClient = useQueryClient();
   const notify = useNotify();
+  const operations = useAddonOperationStore();
   return useMutation({
     mutationFn: async (addon: { id: string; name: string }): Promise<DisableOutcome> => {
       try {
@@ -61,8 +64,11 @@ export function useDisableAddon() {
     },
     meta: { errorMessage: 'Could not disable the addon' },
     onSuccess: async (outcome, addon) => {
-      if (outcome === 'disabling') notify.success(`Disabling ${addon.name}`);
-      else if (outcome === 'already-disabled') {
+      if (outcome === 'disabling') {
+        // Only accepted so far. useAddonOutcomeToasts announces the end.
+        operations.start('disable', addon);
+        notify.info(`Disabling ${addon.name}`);
+      } else if (outcome === 'already-disabled') {
         notify.info(`Addon ${addon.name} was already disabled`, {
           description: 'The list was out of date. Use Remove to delete it.',
         });
@@ -102,17 +108,18 @@ export function useRemoveAddon() {
 }
 
 export function useRegisterAddon() {
-  const api = useAddonsAdminApi();
+  const { marketplace } = useAddonsAdminApi();
   const queryClient = useQueryClient();
   const notify = useNotify();
+  const operations = useAddonOperationStore();
   return useMutation({
-    mutationFn: (input: RegisterAddonInput) => api.marketplace.register(input),
+    mutationFn: (input: RegisterAddonInput) => marketplace.register(input),
     // The dialog shows the reason next to the input.
     meta: { silent: true },
     onSuccess: async (definition) => {
       if (definition.status === 'under_review') {
-        // useReviewOutcomes (in the layout) polls it and announces the result.
-        pendingReviewsFor(api).add(definition);
+        // useReviewOutcomes polls it and announces the result.
+        operations.start('review', { id: definition._id, name: definition.name });
         notify.success(`Submitted ${definition.name} for review`, {
           description: 'You will be notified when it is listed in the marketplace.',
         });

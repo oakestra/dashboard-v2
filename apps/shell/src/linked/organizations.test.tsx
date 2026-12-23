@@ -1,5 +1,6 @@
+import { platformQueryKeys } from '@oakestra/dashboard-sdk';
 import { HttpResponse, http } from '@oakestra/mocks';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { linkedAddons } from '../app/modules';
@@ -97,7 +98,135 @@ describe('organizations list', () => {
   });
 });
 
+describe('organization names', () => {
+  it.each([
+    ['root', 'reserved for the default organization'],
+    ['ROOT', 'reserved for the default organization'],
+    [' Edge-Lab ', 'An organization with this name already exists'],
+  ])('does not create a second %s', async (name, message) => {
+    const { user } = renderOrgs('/organizations?new=1');
+    const dialog = await screen.findByRole('dialog', { name: 'Create organization' });
+    await user.type(within(dialog).getByLabelText('Name'), name);
+    await user.click(within(dialog).getByRole('button', { name: 'Create organization' }));
+
+    expect(await within(dialog).findByText(new RegExp(message))).toBeVisible();
+    expect(mockStore.data.organizations).toHaveLength(2);
+  });
+
+  it('lets a rename keep or change the case of the own name, but not take another', async () => {
+    mockStore.data.organizations.push({ _id: 'campus', name: 'campus', member: [] });
+    const { user } = renderOrgs('/organizations/campus');
+    await user.click(await screen.findByRole('button', { name: 'Rename' }));
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByLabelText('Name');
+    await user.clear(name);
+    await user.type(name, 'edge-lab');
+    await user.click(within(dialog).getByRole('button', { name: 'Rename organization' }));
+    expect(await within(dialog).findByText(/already exists/)).toBeVisible();
+
+    await user.clear(name);
+    await user.type(name, 'Campus');
+    await user.click(within(dialog).getByRole('button', { name: 'Rename organization' }));
+    expect(await screen.findByRole('heading', { name: 'Campus' })).toBeVisible();
+  });
+});
+
+describe('the organization of the session', () => {
+  it('cannot be deleted from the list or its page', async () => {
+    const edge = orgByName('edge-lab');
+    const alice = mockStore.data.users.find((u) => u.name === 'alice')!;
+    edge.member = [{ user_id: alice._id, roles: ['Admin'] }];
+    const session = { username: 'alice', organizationName: 'edge-lab' };
+    const { user } = renderOrgs('/organizations', session);
+
+    await user.click(await screen.findByRole('button', { name: 'Actions for edge-lab' }));
+    const item = await screen.findByRole('menuitem', { name: /^Delete organization/ });
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(item).toHaveTextContent('You are logged in to this organization');
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('link', { name: 'edge-lab' }));
+    await user.click(await screen.findByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: /^Delete organization/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+});
+
 describe('organization detail', () => {
+  it('keeps members somebody else added since the page loaded', async () => {
+    const edge = orgByName('edge-lab');
+    const [, alice, bob, carol] = mockStore.data.users;
+    edge.member = [
+      { user_id: alice!._id, roles: ['Application_Provider'] },
+      { user_id: bob!._id, roles: ['Infrastructure_Provider'] },
+    ];
+    const { user } = renderOrgs(`/organizations/${edge._id}`);
+    await screen.findByRole('button', { name: 'Actions for bob' });
+    const added = { user_id: carol!._id, roles: ['Application_Provider'] };
+    edge.member = [...edge.member, added];
+
+    await user.click(screen.getByRole('button', { name: 'Actions for bob' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Remove member' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove member' }));
+    await waitFor(() =>
+      expect(orgByName('edge-lab').member.map((member) => member.user_id)).toEqual([
+        alice!._id,
+        carol!._id,
+      ]),
+    );
+  });
+
+  it('keeps members somebody else added when renaming', async () => {
+    const edge = orgByName('edge-lab');
+    const { user } = renderOrgs(`/organizations/${edge._id}`);
+    await user.click(await screen.findByRole('button', { name: 'Rename' }));
+    const added = { user_id: mockStore.data.users[1]!._id, roles: ['Application_Provider'] };
+    edge.member = [added];
+
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Name'), '-2');
+    await user.click(within(dialog).getByRole('button', { name: 'Rename organization' }));
+
+    expect(await screen.findByRole('heading', { name: 'edge-lab-2' })).toBeVisible();
+    expect(orgByName('edge-lab-2').member).toEqual([added]);
+  });
+
+  it('keeps the page and an open dialog when a refetch fails', async () => {
+    const { user, services } = renderOrgs(`/organizations/${orgByName('root')._id}`);
+    await user.click(await screen.findByRole('button', { name: 'Actions for alice' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit roles' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('checkbox', { name: /Infrastructure Provider/ }));
+
+    mockServer.use(
+      http.get(`${TEST_API_URL}/organization/`, () =>
+        HttpResponse.json({ message: 'boom' }, { status: 500 }),
+      ),
+    );
+    await act(() =>
+      services.queryClient.refetchQueries({ queryKey: platformQueryKeys.organizations() }),
+    );
+
+    expect(
+      within(screen.getByRole('dialog', { name: 'Edit roles of alice' })).getByRole('checkbox', {
+        name: /Infrastructure Provider/,
+      }),
+    ).toBeChecked();
+  });
+
+  it('keeps the member search in the URL', async () => {
+    const { user, router } = renderOrgs(`/organizations/${orgByName('root')._id}?q=bob`);
+    await screen.findByRole('button', { name: 'Actions for bob' });
+    expect(screen.queryByRole('button', { name: 'Actions for alice' })).not.toBeInTheDocument();
+
+    const search = screen.getByRole('searchbox', { name: 'Search Members' });
+    await user.clear(search);
+    await user.type(search, 'ali');
+    await waitFor(() => expect(router.state.location.search).toBe('?q=ali'));
+  });
+
   it('resolves member names and sends the full member list when adding', async () => {
     const edge = orgByName('edge-lab');
     let body: unknown;
@@ -114,7 +243,9 @@ describe('organization detail', () => {
     await user.click(screen.getAllByRole('button', { name: 'Add member' })[0]!);
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('combobox', { name: 'User' }));
-    await user.click(await screen.findByRole('option', { name: 'bob' }));
+    await user.type(await screen.findByRole('combobox', { name: 'Search User' }), 'bo');
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+    await user.click(screen.getByRole('option', { name: 'bob' }));
     await user.click(within(dialog).getByRole('checkbox', { name: /Infrastructure Provider/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Add member' }));
 
