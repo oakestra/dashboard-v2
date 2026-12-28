@@ -2,9 +2,9 @@
  * Proves that an addon builds outside this repository against the packed packages: packs
  * `@oakestra/api`, `@oakestra/dashboard-sdk`, `@oakestra/ui` and `@oakestra/eslint-config`
  * (prepack builds `dist/`; the same step as `pnpm pack:local`), copies `addons/example` and
- * generates a fresh addon with `pnpm create:addon --dir` (both outside the workspace), points
- * their `@oakestra/*` dependencies at the tarballs, installs, and runs each addon's typecheck,
- * tests and build, plus the scaffolded addon's lint.
+ * generates a fresh addon with `pnpm create:addon --dir` (both outside the workspace), installs
+ * them against the tarballs (the scaffolded one with its own `pnpm deps:local`), and runs each
+ * addon's typecheck, tests and build, plus the scaffolded addon's lint.
  *
  * Usage: `pnpm pack:check [--dir <empty directory outside the repository>]`. Without `--dir` it
  * works in a fresh temp directory, removed again on success and kept on failure for inspection.
@@ -40,12 +40,18 @@ if (args.dir && existsSync(workDir) && readdirSync(workDir).length > 0) {
   throw new Error(`--dir must be empty or missing: ${workDir}`);
 }
 
-const tarballDir = join(workDir, 'tarballs');
+// Where `pnpm pack:local` puts them, so that `deps:local` finds them with DASHBOARD_DIR=workDir.
+const tarballDir = join(workDir, '.local-packages');
 const exampleDir = join(repoRoot, 'addons/example');
 
-function run(command: string, commandArgs: string[], cwd: string): void {
+function run(
+  command: string,
+  commandArgs: string[],
+  cwd: string,
+  env: Record<string, string> = {},
+): void {
   console.log(`\n$ ${command} ${commandArgs.join(' ')}  (in ${cwd})`);
-  execFileSync(command, commandArgs, { cwd, stdio: 'inherit' });
+  execFileSync(command, commandArgs, { cwd, stdio: 'inherit', env: { ...process.env, ...env } });
 }
 
 function readJson<T>(path: string): T {
@@ -77,7 +83,8 @@ try {
     filter: (source) =>
       !['node_modules', 'dist', '.__mf__temp'].includes(basename(source)) || source === exampleDir,
   });
-  verifyAddon(exampleCopy, tarballs, 'example addon', true, false);
+  installExample(exampleCopy, tarballs);
+  verifyAddon(exampleCopy, tarballs, 'example addon', false);
 
   const scaffolded = join(workDir, 'scaffolded');
   run(
@@ -85,7 +92,9 @@ try {
     ['tools/create-addon/src/cli.ts', 'scaffold-check', '--prefix', 'sc', '--dir', scaffolded],
     repoRoot,
   );
-  verifyAddon(scaffolded, tarballs, 'scaffolded addon', false, true);
+  // Its package.json, .npmrc and pnpm-workspace.yaml stay as generated.
+  run('pnpm', ['run', 'deps:local'], scaffolded, { DASHBOARD_DIR: workDir });
+  verifyAddon(scaffolded, tarballs, 'scaffolded addon', true);
 
   succeeded = true;
   console.log(
@@ -97,25 +106,14 @@ try {
 }
 
 /**
- * Points the addon in `addonDir` at the tarballs, installs it and runs what an addon author runs.
- * `inlineTsconfig`: the example still extends the private @oakestra/tsconfig; a scaffolded addon
- * is already self-contained. `lint`: a scaffolded addon has its own eslint.config.js with the
- * published preset; the example is linted by the repository's config.
+ * Makes the copy of the example standalone and installs it: the @oakestra packages come from the
+ * tarballs instead of the workspace. @oakestra/tsconfig is private and never published, so its
+ * settings are inlined, which is what an addon in its own repository does as well.
  */
-function verifyAddon(
-  addonDir: string,
-  tarballs: Map<string, string>,
-  label: string,
-  inlineTsconfig: boolean,
-  lint: boolean,
-): void {
-  console.log(`\n=== ${label} ===`);
+function installExample(addonDir: string, tarballs: Map<string, string>): void {
   const fileSpec = (name: string) =>
     `file:${relative(addonDir, tarballs.get(name)!).split(sep).join('/')}`;
 
-  // 3. Make it standalone. The @oakestra packages come from the tarballs instead of the
-  // workspace. @oakestra/tsconfig is private and never published, so its settings are inlined,
-  // which is what an addon in its own repository does as well.
   const pkgPath = join(addonDir, 'package.json');
   const pkg = readJson<PackageJson>(pkgPath);
   for (const field of ['dependencies', 'devDependencies'] as const) {
@@ -133,25 +131,21 @@ function verifyAddon(
 
   const tsconfigPath = join(addonDir, 'tsconfig.json');
   const tsconfig = readJson<{ extends?: string; compilerOptions?: object }>(tsconfigPath);
-  if (inlineTsconfig) {
-    if (tsconfig.extends !== '@oakestra/tsconfig/react.json') {
-      throw new Error(`unexpected tsconfig extends in addons/example: ${tsconfig.extends}`);
-    }
-    const sharedConfig = (file: string) =>
-      readJson<{ compilerOptions: object }>(join(repoRoot, 'packages/tsconfig', file))
-        .compilerOptions;
-    const { extends: _extends, ...ownConfig } = tsconfig;
-    writeJson(tsconfigPath, {
-      ...ownConfig,
-      compilerOptions: {
-        ...sharedConfig('base.json'),
-        ...sharedConfig('react.json'),
-        ...tsconfig.compilerOptions,
-      },
-    });
-  } else if (tsconfig.extends) {
-    throw new Error(`a scaffolded addon must not extend anything: ${tsconfig.extends}`);
+  if (tsconfig.extends !== '@oakestra/tsconfig/react.json') {
+    throw new Error(`unexpected tsconfig extends in addons/example: ${tsconfig.extends}`);
   }
+  const sharedConfig = (file: string) =>
+    readJson<{ compilerOptions: object }>(join(repoRoot, 'packages/tsconfig', file))
+      .compilerOptions;
+  const { extends: _extends, ...ownConfig } = tsconfig;
+  writeJson(tsconfigPath, {
+    ...ownConfig,
+    compilerOptions: {
+      ...sharedConfig('base.json'),
+      ...sharedConfig('react.json'),
+      ...tsconfig.compilerOptions,
+    },
+  });
 
   // The SDK depends on @oakestra/api by version, which is not on the registry yet, so the
   // override points it at its tarball (the eslint config's peer range on the SDK likewise). The
@@ -166,8 +160,21 @@ function verifyAddon(
     `${workspaceSettings}\noverrides:\n${overrides.join('\n')}\n`,
   );
 
-  // 4. Install and run what an addon author runs.
   run('pnpm', ['install', '--no-frozen-lockfile'], addonDir);
+}
+
+/**
+ * Checks what is installed in `addonDir` and runs what an addon author runs. `lint`: a scaffolded
+ * addon has its own eslint.config.js with the published preset; the example is linted by the
+ * repository's config.
+ */
+function verifyAddon(
+  addonDir: string,
+  tarballs: Map<string, string>,
+  label: string,
+  lint: boolean,
+): void {
+  console.log(`\n=== ${label} ===`);
 
   // Every installed @oakestra package must be the packed build, and every export in its
   // (rewritten) package.json, CSS included, must point at a file that was packed. @oakestra/api is

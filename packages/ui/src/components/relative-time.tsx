@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-
+import { useNow } from '../hooks/use-now';
 import { formatDateTime, formatRelativeTime } from '../lib/format';
 
 interface RelativeTimeProps {
@@ -24,11 +23,7 @@ function RelativeTime({
   allowFuture = false,
   className,
 }: RelativeTimeProps) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useNow(REFRESH_MS);
 
   const date = value === null || value === undefined ? null : new Date(value);
   if (!date || Number.isNaN(date.getTime())) return <>{fallback}</>;

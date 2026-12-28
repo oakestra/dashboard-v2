@@ -83,6 +83,29 @@ describe('useAddonEvents', () => {
     expect(result.current).toEqual({ status: 'reconnecting', error: null });
   });
 
+  it('starts after a known event and then keeps its own place', async () => {
+    const { streams, resumedFrom, render } = setup();
+    const options = { lastEventId: '41' };
+    const { rerender } = render(options);
+    await advance();
+    streams[0]!.fail();
+    await advance(1_000);
+    streams[1]!.send({}, { id: '42' });
+    await advance();
+    // The history grows with the events, which is no reason to connect again.
+    options.lastEventId = '99';
+    rerender({ id: 'r 1', enabled: true });
+    await advance();
+    expect(resumedFrom).toEqual(['41', '41']);
+    streams[1]!.fail();
+    await advance(1_000);
+    expect(resumedFrom).toEqual(['41', '41', '42']);
+
+    rerender({ id: 'r2', enabled: true });
+    await advance();
+    expect(resumedFrom.at(-1)).toBe('99');
+  });
+
   it('takes id and delay from the server when they come without an event', async () => {
     const quiet = () =>
       new Response('retry: 4000\nid: 7\n\nid: 8\ndata: cut off', {

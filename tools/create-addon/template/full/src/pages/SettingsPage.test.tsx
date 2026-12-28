@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { Settings } from '../queries';
-import { SettingsPage } from './SettingsPage';
+import SettingsPage from './SettingsPage';
 
 const saved: Settings = { refreshSeconds: 30, highlightInactive: false, contact: '' };
 

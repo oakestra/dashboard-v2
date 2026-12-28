@@ -33,6 +33,7 @@ interface MultiSeriesProps {
     // (undocumented)
     data?: never;
     series: readonly TimeSeries[];
+    stacked?: boolean;
 }
 
 // @public
@@ -44,6 +45,8 @@ interface SingleSeriesProps {
     data: readonly TimeSeriesPoint[];
     // (undocumented)
     series?: never;
+    // (undocumented)
+    stacked?: never;
 }
 
 // @public (undocumented)
@@ -89,6 +92,11 @@ export type TimeSeriesUnit = 'percent' | 'bytes' | 'number';
 
 // @public
 export function useChartColors(): string[];
+
+// @public
+export function useSeriesColors(keys: readonly string[], input?: {
+    other?: string;
+}): Record<string, string>;
 
 // @public (undocumented)
 interface WidgetFrameProps extends Omit<React_2.ComponentProps<'section'>, 'title'> {

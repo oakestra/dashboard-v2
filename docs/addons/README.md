@@ -224,12 +224,14 @@ import './addon.css';
 
 import { defineAddon } from '@oakestra/dashboard-sdk';
 import { ChartLineIcon } from 'lucide-react';
+import { lazy } from 'react';
 
 import { ActiveClustersWidget } from './contributions/ActiveClustersWidget';
 import { ApplicationInsightsTab } from './contributions/ApplicationInsightsTab';
-import { ClusterPage } from './pages/ClusterPage';
-import { ClustersPage } from './pages/ClustersPage';
-import { SettingsPage } from './pages/SettingsPage';
+
+const ClustersPage = lazy(() => import('./pages/ClustersPage'));
+const ClusterPage = lazy(() => import('./pages/ClusterPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 export default defineAddon({
   // Shown as the first breadcrumb of the addon's pages, e.g. "Home > Insights > Cluster".
@@ -266,6 +268,13 @@ export default defineAddon({
 
 Keep `import './addon.css';` as the first line. It loads your Tailwind styles together with the
 module (see [packaging](packaging.md#styling)).
+
+**Load every page with `lazy()`** and make the page the default export of its file. The dashboard
+runs `src/index.tsx` on every page it shows, also for people who never open your addon, so only
+what the sidebar, widgets, tabs and breadcrumbs need belongs there. The dashboard shows a placeholder
+while a page loads. Don't import anything else from a page's file in `index.tsx`, a crumb component
+for example: the page would then load with it. The build warns when an addon loads too much at
+startup, see [packaging](packaging.md#build-configuration).
 
 The next steps create the imported files. Delete the template's `src/pages`, `src/widgets`,
 `src/queries.ts` and `src/index.test.tsx` when you no longer need them, step 9 adds a test for the
@@ -340,7 +349,7 @@ import { Link } from 'react-router';
 // At module scope: DataList rebuilds its rows when this function changes.
 const searchValue = (cluster: Cluster) => `${cluster.cluster_name} ${cluster._id}`;
 
-export function ClustersPage() {
+export default function ClustersPage() {
   const api = useOakestraApi();
   const notify = useNotify();
   const addonPath = useAddonPath();
@@ -438,7 +447,7 @@ import { Button, Fact, FactList, Page, QueryState, SectionCard, StatusBadge } fr
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 
-export function ClusterPage() {
+export default function ClusterPage() {
   const { clusterId } = useParams();
   const api = useOakestraApi();
   const addonPath = useAddonPath();
@@ -523,7 +532,7 @@ check. This one has nothing to set yet, so it only shows a message:
 // src/pages/SettingsPage.tsx
 import { EmptyState, Page } from '@oakestra/ui';
 
-export function SettingsPage() {
+export default function SettingsPage() {
   return (
     <Page title="Insights settings">
       <EmptyState
@@ -721,10 +730,10 @@ contract, the marketplace definition and how to test the production build locall
 ## Rules of thumb
 
 - Import only `@oakestra/dashboard-sdk`, `@oakestra/ui` (root or the subpaths `/form`, `/chart`,
-  `/chart-primitives`, `/data-table`, `/combobox`, `/command`, `/map`, `/location-map`, `/flow`), and
-  `@oakestra/api`. Lint
-  enforces this: in this repository `pnpm lint`, in an addon of its own the preset from
-  `@oakestra/eslint-config`, see [linting](packaging.md#linting).
+  `/chart-primitives`, `/data-table`, `/combobox`, `/chat`, `/command`, `/map`, `/location-map`,
+  `/flow`), and `@oakestra/api`. Lint enforces this: in this repository `pnpm lint`, in an addon of
+  its own the preset from `@oakestra/eslint-config`, see [linting](packaging.md#linting).
+- Load pages with `lazy(() => import('./pages/JobsPage'))`, never with a direct import.
 - Start every page with `Page` and put its data in `QueryState`; use the parts listed in the
   [component catalogue](components.md) before building your own.
 - Have one `checkAddon` test, and test pages against a fake backend, see [Testing](testing.md).

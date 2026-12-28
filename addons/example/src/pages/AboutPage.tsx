@@ -1,7 +1,7 @@
 import { useAddonContext } from '@oakestra/dashboard-sdk';
 import { Fact, FactList, InlineCode, Page, SectionCard } from '@oakestra/ui';
 
-export function AboutPage() {
+export default function AboutPage() {
   const { addonId, version, basePath } = useAddonContext();
   return (
     <Page

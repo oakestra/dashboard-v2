@@ -128,3 +128,15 @@ export const Empty: Story = {
     />
   ),
 };
+
+/** The backend pages: all loaded rows, and a button for the next ones. */
+export const LoadMore: Story = {
+  render: () => (
+    <DataTable
+      label="Clusters"
+      columns={columns}
+      data={clusters.slice(0, 12)}
+      more={{ hasMore: true, pending: false, onLoadMore: fn() }}
+    />
+  ),
+};

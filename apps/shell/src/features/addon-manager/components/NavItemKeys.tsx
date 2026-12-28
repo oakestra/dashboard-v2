@@ -1,4 +1,4 @@
-import { CopyButton } from '@oakestra/ui';
+import { CopyableValue } from '@oakestra/ui';
 import type { AddonEntry } from '../../../core/addons/addon-registry';
 import { navItemKey } from '../../../core/extensions/registry';
 
@@ -21,9 +21,8 @@ export function NavItemKeys({ entry }: { entry: AddonEntry | undefined }) {
   return (
     <ul className="space-y-1" data-testid="nav-item-keys">
       {keys.map((key) => (
-        <li key={key} className="flex min-w-0 items-center gap-1">
-          <code className="truncate font-mono text-xs">{key}</code>
-          <CopyButton value={key} label={`Copy ${key}`} />
+        <li key={key} className="flex min-w-0">
+          <CopyableValue value={key} label={`Copy ${key}`} className="text-xs" />
         </li>
       ))}
     </ul>

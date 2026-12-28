@@ -3,6 +3,7 @@
 export {
   createDataTableColumnHelper,
   DataTable,
+  type CollectionMore,
   type DataTableColumnDef,
   type DataTableColumnMeta,
   type DataTableProps,

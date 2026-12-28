@@ -201,7 +201,7 @@ Start with the [addon developer guide](docs/addons/README.md). The reference add
 | `pnpm api:check`                            | Compare the public types of the npm packages with their API reports |
 | `pnpm api:update`                           | Rewrite the API reports after an intended API change           |
 | `pnpm pack:check`                           | Build the example addon and a freshly generated one outside the repository against the packed packages |
-| `pnpm pack:local`                           | Pack the npm packages into `.local-packages/` and print the overrides for an addon repository ([docs](docs/addons/packaging.md#working-against-unreleased-packages)) |
+| `pnpm pack:local`                           | Pack the npm packages into `.local-packages/` for an addon repository's `pnpm deps:local` ([docs](docs/addons/packaging.md#working-against-unreleased-packages)) |
 | `pnpm create:addon <name>`                  | Create a new addon UI in `addons/<name>` (`--prefix`, `--label`, `--port`, `--dir`) |
 
 Before you open a pull request, run:
@@ -234,13 +234,8 @@ mutations, tests, styling, import boundaries).
 repositories. [`release-packages.yml`](.github/workflows/release-packages.yml) publishes them to
 GitHub Packages for now, and to npmjs.com as well once we own the `@oakestra` scope there.
 Installing from GitHub Packages needs a GitHub token with `read:packages`, even for public
-packages:
-
-```ini
-# .npmrc
-@oakestra:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
-```
+packages, see
+[An addon in its own repository](docs/addons/packaging.md#an-addon-in-its-own-repository).
 
 Every published version goes under one of three dist-tags:
 

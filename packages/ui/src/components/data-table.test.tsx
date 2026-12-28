@@ -264,4 +264,25 @@ describe('DataTable', () => {
     await user.click(screen.getByRole('button', { name: 'Name' }));
     expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
   });
+
+  it('loads more instead of paging, and tells filters from an empty table', async () => {
+    const onLoadMore = vi.fn();
+    const onClearFilters = vi.fn();
+    const props = {
+      label: 'People',
+      columns,
+      pageSizeOptions: [1],
+      more: { hasMore: true, pending: false, onLoadMore },
+      onClearFilters,
+    };
+    const { rerender } = render(<DataTable {...props} data={rows} />);
+    expect(screen.getAllByRole('row')).toHaveLength(rows.length + 1);
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(onLoadMore).toHaveBeenCalledOnce();
+
+    rerender(<DataTable {...props} data={[]} filtered />);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(onClearFilters).toHaveBeenCalledOnce();
+  });
 });

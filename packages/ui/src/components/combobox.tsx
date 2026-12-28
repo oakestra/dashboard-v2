@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type * as React from 'react';
 // By package name: this subpath is its own chunk, and a popover of a second copy would not count
 // as a layer above the dialog it is opened from (Escape would close both).
@@ -7,17 +7,24 @@ import { CheckIcon, ChevronsUpDownIcon } from 'lucide-react';
 
 import { plural } from '../lib/format';
 import type { Option } from '../lib/option';
-import { Command, CommandInput, CommandItem, CommandList } from './command';
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from './command';
+
+interface ComboboxOption<Value extends string = string> extends Option<Value> {
+  /** Heading the option is listed under. Groups keep the order in which they first appear. */
+  group?: string;
+  /** More words that find it, besides label, description and value. */
+  keywords?: readonly string[];
+}
 
 /** Finds the options for what was typed. `signal` aborts when the next search replaces this one. */
 type LoadOptions<Value extends string = string> = (
   query: string,
   signal: AbortSignal,
-) => Promise<readonly Option<Value>[]>;
+) => Promise<readonly ComboboxOption<Value>[]>;
 
 /** Where the choices come from: a list that is searched here, or a search by the backend. */
 type ComboboxSource<Value extends string = string> =
-  | { options: readonly Option<Value>[]; loadOptions?: undefined }
+  | { options: readonly ComboboxOption<Value>[]; loadOptions?: undefined }
   | { loadOptions: LoadOptions<Value>; options?: undefined };
 
 interface ComboboxBaseProps<Value extends string> {
@@ -33,7 +40,12 @@ interface ComboboxBaseProps<Value extends string> {
   /** Shown when the search finds nothing. */
   emptyText?: React.ReactNode;
   /** Draws an option in the list. The default is its label with the description below. */
-  renderOption?: (option: Option<Value>) => React.ReactNode;
+  renderOption?: (option: ComboboxOption<Value>) => React.ReactNode;
+  /**
+   * Offers the typed text as a value of its own. A function can refuse it: the string it returns
+   * says why and is shown below the list.
+   */
+  allowCustom?: true | ((text: string) => string | undefined);
   disabled?: boolean;
   id?: string;
   className?: string;
@@ -52,16 +64,45 @@ const SEARCH_DELAY_MS = 250;
 /** Keeps the list fast to redraw on every key. */
 const MAX_SHOWN = 100;
 
-const matches = (option: Option, words: readonly string[]) => {
-  const { label, description } = option;
-  const text = `${label} ${typeof description === 'string' ? description : ''}`.toLowerCase();
-  return words.every((word) => text.includes(word));
+const WORD_CHARACTER = /[\p{L}\p{N}]/u;
+
+/** Whether `word` starts a word of `text`. */
+function startsWord(text: string, word: string) {
+  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+    if (at === 0 || !WORD_CHARACTER.test(text[at - 1]!) || !WORD_CHARACTER.test(word[0]!)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const matches = (option: ComboboxOption, words: readonly string[]) => {
+  const { label, description, keywords = [] } = option;
+  const text = [label, typeof description === 'string' ? description : '', ...keywords]
+    .join(' ')
+    .toLowerCase();
+  const value = option.value.toLowerCase();
+  // A pasted id or address finds its option. Not from the middle of a word: two letters of a name
+  // are in almost every generated id.
+  return words.every((word) => text.includes(word) || startsWord(value, word));
 };
+
+/** The options by group, those without a heading under `''`. */
+function byGroup<Value extends string>(options: readonly ComboboxOption<Value>[]) {
+  const groups = new Map<string, ComboboxOption<Value>[]>();
+  for (const option of options) {
+    const heading = option.group ?? '';
+    const members = groups.get(heading);
+    if (members) members.push(option);
+    else groups.set(heading, [option]);
+  }
+  return [...groups];
+}
 
 interface Loaded<Value extends string> {
   query: string;
   attempt: number;
-  options: readonly Option<Value>[];
+  options: readonly ComboboxOption<Value>[];
   error?: unknown;
 }
 
@@ -126,11 +167,12 @@ const keyOf = (value: string) => `option:${encodeURIComponent(value)}`;
 interface ComboboxListProps<Value extends string> {
   source: ComboboxSource<Value>;
   value: Value | null;
-  onChoose: (option: Option<Value>) => void;
+  onChoose: (option: ComboboxOption<Value>) => void;
   label: string;
   searchPlaceholder: string;
   emptyText: React.ReactNode;
-  renderOption: (option: Option<Value>) => React.ReactNode;
+  renderOption: (option: ComboboxOption<Value>) => React.ReactNode;
+  allowCustom: ComboboxBaseProps<Value>['allowCustom'];
 }
 
 /** The search box and its list. Mounted while open, so every opening starts from scratch. */
@@ -142,21 +184,40 @@ function ComboboxList<Value extends string>({
   searchPlaceholder,
   emptyText,
   renderOption,
+  allowCustom,
 }: ComboboxListProps<Value>) {
   const prefix = useId();
   const [text, setText] = useState('');
   const query = text.trim();
   const { found, batch, pending, error, retry } = useFoundOptions(source, query);
-  const shown = found.slice(0, MAX_SHOWN);
+  // Cut after grouping, so that the order here is the one on screen.
+  const groups = byGroup(
+    byGroup(found)
+      .flatMap(([, members]) => members)
+      .slice(0, MAX_SHOWN),
+  );
+  const shown = groups.flatMap(([, members]) => members);
+
+  // The text of an option means that option.
+  const isNew =
+    query !== '' && !found.some(({ value, label }) => value === query || label === query);
+  const refusal = isNew && typeof allowCustom === 'function' ? allowCustom(query) : undefined;
+  const custom: ComboboxOption<Value> | undefined =
+    allowCustom && isNew && refusal === undefined
+      ? { value: query as Value, label: query }
+      : undefined;
 
   const [marked, setMarked] = useState<{ key: string; batch: unknown } | null>(null);
   // Results of the previous search stay visible, but Enter must not pick one of them.
-  const choices = pending ? [] : shown.filter((option) => !option.disabled);
+  const choices = pending
+    ? []
+    : [...(error ? [] : shown.filter((option) => !option.disabled)), ...(custom ? [custom] : [])];
   const active =
     choices.find((option) => marked?.batch === batch && keyOf(option.value) === marked.key) ??
     (query === '' ? choices.find((option) => option.value === value) : undefined) ??
     choices[0];
-  const idOf = (option: Option<Value>) => `${prefix}-${shown.indexOf(option)}`;
+  const idOf = (option: ComboboxOption<Value>) =>
+    `${prefix}-${option === custom ? 'custom' : shown.indexOf(option)}`;
   const activeId = active && idOf(active);
 
   // cmdk scrolls too, but with a controlled value it does so one step late. Only the list may
@@ -172,7 +233,11 @@ function ComboboxList<Value extends string>({
       if (pointed.current) return;
       const outer = box.getBoundingClientRect();
       const inner = row.getBoundingClientRect();
-      if (inner.top < outer.top) box.scrollTop -= outer.top - inner.top;
+      // The first option of a group brings its heading along.
+      const group = row.closest('[data-slot=command-group]');
+      const start = group?.querySelector('[role=option]') === row ? group : row;
+      const { top } = start.getBoundingClientRect();
+      if (top < outer.top) box.scrollTop -= outer.top - top;
       else if (inner.bottom > outer.bottom) box.scrollTop += inner.bottom - outer.bottom;
     };
     reveal();
@@ -189,14 +254,35 @@ function ComboboxList<Value extends string>({
     </>
   ) : pending ? (
     shown.length === 0 && 'Loading...'
+  ) : refusal ? (
+    <p className={cn(shown.length > 0 && 'text-xs')}>{refusal}</p>
   ) : shown.length === 0 ? (
-    emptyText
+    !custom && emptyText
   ) : found.length > shown.length ? (
     <p className="text-xs">
       The first {shown.length} of {found.length}. Type to narrow them down.
     </p>
   ) : null;
   const listed = shown.length > 0 && !error;
+
+  const row = (option: ComboboxOption<Value>, content: React.ReactNode) => (
+    <CommandItem
+      key={option.value}
+      asChild
+      value={keyOf(option.value)}
+      disabled={pending || option.disabled}
+      onSelect={() => onChoose(option)}
+    >
+      {/* cmdk uses aria-selected for the highlighted row; this is the chosen one. */}
+      <div id={idOf(option)} aria-checked={option.value === value}>
+        <div className="min-w-0 flex-1">{content}</div>
+        <CheckIcon
+          aria-hidden
+          className={cn('self-center', option.value !== value && 'invisible')}
+        />
+      </div>
+    </CommandItem>
+  );
 
   return (
     <>
@@ -221,28 +307,28 @@ function ComboboxList<Value extends string>({
           aria-busy={pending}
           className={cn(
             'max-h-[min(18rem,calc(var(--radix-popover-content-available-height)-6rem))]',
-            listed ? 'p-1' : 'hidden',
+            listed || custom ? 'p-1' : 'hidden',
           )}
         >
           {listed
-            ? shown.map((option) => (
-                <CommandItem
-                  key={option.value}
-                  asChild
-                  value={keyOf(option.value)}
-                  disabled={pending || option.disabled}
-                  onSelect={() => onChoose(option)}
-                >
-                  {/* cmdk uses aria-selected for the highlighted row; this is the chosen one. */}
-                  <div id={idOf(option)} aria-checked={option.value === value}>
-                    <div className="min-w-0 flex-1">{renderOption(option)}</div>
-                    <CheckIcon
-                      aria-hidden
-                      className={cn('self-center', option.value !== value && 'invisible')}
-                    />
-                  </div>
-                </CommandItem>
-              ))
+            ? groups.map(([heading, members]) => {
+                const rows = members.map((option) => row(option, renderOption(option)));
+                return heading ? (
+                  <CommandGroup key={heading} heading={heading} className="p-0 not-first:pt-1">
+                    {rows}
+                  </CommandGroup>
+                ) : (
+                  <Fragment key="">{rows}</Fragment>
+                );
+              })
+            : null}
+          {custom
+            ? row(
+                custom,
+                <div className="wrap-anywhere">
+                  Use <span className="font-medium">{query}</span>
+                </div>,
+              )
             : null}
         </CommandList>
       </Command>
@@ -265,7 +351,7 @@ function ComboboxList<Value extends string>({
   );
 }
 
-function defaultOption({ label, description }: Option) {
+function defaultOption({ label, description }: ComboboxOption) {
   return (
     <>
       <div className="wrap-anywhere">{label}</div>
@@ -289,6 +375,7 @@ function Combobox<Value extends string = string>({
   searchPlaceholder = 'Search',
   emptyText = 'No matches',
   renderOption = defaultOption,
+  allowCustom,
   disabled,
   className,
   onBlur,
@@ -298,7 +385,7 @@ function Combobox<Value extends string = string>({
 }: ComboboxProps<Value>) {
   const [open, setOpen] = useState(false);
   // A backend search does not return the chosen option again on the next opening.
-  const [chosen, setChosen] = useState<Option<Value> | null>(null);
+  const [chosen, setChosen] = useState<ComboboxOption<Value> | null>(null);
   const known =
     options?.find((option) => option.value === value) ?? (chosen?.value === value ? chosen : null);
   const shownValue = known?.label ?? (value ? (valueLabel ?? value) : null);
@@ -353,6 +440,7 @@ function Combobox<Value extends string = string>({
           searchPlaceholder={searchPlaceholder}
           emptyText={emptyText}
           renderOption={renderOption}
+          allowCustom={allowCustom}
         />
       </PopoverContent>
     </Popover>
@@ -360,4 +448,4 @@ function Combobox<Value extends string = string>({
 }
 
 export { Combobox };
-export type { ComboboxProps, ComboboxSource, LoadOptions };
+export type { ComboboxOption, ComboboxProps, ComboboxSource, LoadOptions };

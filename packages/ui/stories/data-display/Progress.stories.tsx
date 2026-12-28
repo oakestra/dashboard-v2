@@ -25,6 +25,18 @@ export const Empty: Story = { args: { value: 0 } };
 
 export const Full: Story = { args: { value: 100 } };
 
+/** `null`: something is running, but nobody knows how far it is. */
+export const Unknown: Story = { args: { value: null, 'aria-label': 'Generating a draft' } };
+
+export const Tones: Story = {
+  render: () => (
+    <div className="space-y-4">
+      <Progress value={85} tone="warning" aria-label="Budget used, 85%" />
+      <Progress value={100} tone="destructive" aria-label="Budget used up" />
+    </div>
+  ),
+};
+
 export const WithLabel: Story = {
   render: (args) => (
     <div className="space-y-1.5">

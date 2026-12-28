@@ -1,0 +1,35 @@
+# GitHub only runs workflows from the root of a repository. If this addon is in a subfolder, move the
+# file there and point `working-directory`, `package_json_file` and `cache-dependency-path` at it.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  # @oakestra/* comes from GitHub Packages.
+  packages: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      # Takes the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@v6
+      # registry-url makes setup-node write a user config that reads NODE_AUTH_TOKEN.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: '@oakestra'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build

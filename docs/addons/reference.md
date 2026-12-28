@@ -861,6 +861,8 @@ const rows = useMemo(
   a `layout="grid"`.
 - `params` renames the params (`{ search: 'find', page: 'p' }`) for a page with two lists.
 - `list.search` and `list.setSearch` are there for a search box outside a `DataList`.
+- `list.filtered` is true while a filter or the search is set, and `list.clearFilters()` clears them all.
+  `dataList` carries both, so an empty list says "No results" and offers "Clear filters".
 
 `useListParams`, `useSearchParam`, `useTabParam` and `SlotTabs` write to the URL together, so several
 setters in one event handler all apply.
@@ -1068,8 +1070,76 @@ export function RunPage() {
 - It closes for good on a 4xx answer (except 408 and 429), a 204, data that does not match `schema`,
   and an `onEvent` that throws.
 - Another `path` or `query` starts a new stream, `enabled: false` closes it.
+- `lastEventId` is the event to start after. It is read when a stream opens and does not reconnect
+  an open one.
 - `data` is the parsed JSON, or the text when it is not JSON. For a stream of plain text pass
   `parse: 'text'`, otherwise a chunk like `1.0` or `true` arrives as a number or a boolean.
+
+To show what happened before and then follow it, load the history first and start the stream after its
+last event. Here the events go into the cached history, so the page has one list, and a visitor who
+comes back continues where it ended:
+
+```tsx
+import { useAddonClient, useAddonEvents, useAddonQueryKey } from '@oakestra/dashboard-sdk';
+import { LogViewer, QueryState } from '@oakestra/ui';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+import { z } from 'zod';
+
+const lineSchema = z.object({ text: z.string() });
+const historySchema = z.object({ lines: z.array(lineSchema), last_event_id: z.string() });
+
+export function RunLog({ runId }: { runId: string }) {
+  const client = useAddonClient();
+  const addonKey = useAddonQueryKey();
+  const queryClient = useQueryClient();
+  const historyKey = addonKey('run-log', runId);
+
+  const history = useQuery({
+    queryKey: historyKey,
+    queryFn: ({ signal }) => client.get(['runs', runId, 'log'], { schema: historySchema, signal }),
+    // The stream keeps it up to date.
+    staleTime: Infinity,
+  });
+
+  // A busy run sends many events at once, and one refetch every half second is enough.
+  const refresh = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(refresh.current);
+      refresh.current = undefined;
+    },
+    [runId],
+  );
+
+  useAddonEvents(['runs', runId, 'events'], {
+    schema: lineSchema,
+    enabled: history.isSuccess,
+    lastEventId: history.data?.last_event_id,
+    onEvent: ({ data, id }) => {
+      queryClient.setQueryData<z.infer<typeof historySchema>>(
+        historyKey,
+        (log) => log && { lines: [...log.lines, data], last_event_id: id },
+      );
+      refresh.current ??= setTimeout(() => {
+        refresh.current = undefined;
+        void queryClient.invalidateQueries({ queryKey: addonKey('runs') });
+      }, 500);
+    },
+  });
+
+  return (
+    <QueryState query={history} errorTitle="Could not load the log">
+      {({ lines }) => (
+        <LogViewer label="Run log" text={lines.map((line) => line.text).join('\n')} />
+      )}
+    </QueryState>
+  );
+}
+```
+
+The key of the history is not below the one that is refreshed, or each refresh would load the history
+again.
 
 For a stream that answers one request, such as a chat reply, iterate `client.events()` instead. It
 opens one connection and never reconnects:
@@ -1161,7 +1231,7 @@ server {
   # ...
   location /api/ {
     resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
-    set $api_upstream "${API_UPSTREAM}";   # e.g. http://my-addon-api:8000, no path or trailing slash
+    set $api_upstream "${API_UPSTREAM}";   # e.g. http://my-addon-api:8000, may end in a path, not in a slash
     if ($api_upstream = "") { return 404; }
     if ($api_path = "") { return 400; }
     client_max_body_size 1m;               # raise for larger uploads, the dashboard allows 32m
@@ -1185,8 +1255,9 @@ server {
 
 Render the file with the nginx image's templates: copy it to
 `/etc/nginx/templates/default.conf.template` and set `NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1` and
-`API_UPSTREAM` (define it as empty in the image for a UI-only addon). If your backend serves under
-`/api` itself, use `proxy_pass $api_upstream/api$api_path`.
+`API_UPSTREAM` (define it as empty in the image for a UI-only addon). If your
+backend serves below a path, put it at the end: `http://my-addon-api:8000/admin` turns `/api/pools`
+into `/admin/pools`, and `http://my-addon-api:8000/api` keeps the prefix.
 
 During development, `oakestraAddon({ backend })` does the same, see
 [the backend during development](packaging.md#the-backend-during-development). In tests, `backend`
@@ -1271,6 +1342,33 @@ The shell and all addons share **one** TanStack Query `QueryClient`, so:
   a local network without internet.
 
 The `meta` fields are typed, so a misspelled one is a type error.
+
+To follow something that changes by itself, poll with `refetchInterval`. Given a function, it can ask
+often while something is under way and rarely otherwise:
+
+```tsx
+import { isApiError, useAddonClient, useAddonQueryKey } from '@oakestra/dashboard-sdk';
+import { useQuery } from '@tanstack/react-query';
+
+const FAST_MS = 3_000;
+const SLOW_MS = 15_000;
+
+export function usePool(poolId: string) {
+  const client = useAddonClient();
+  const addonKey = useAddonQueryKey();
+  return useQuery({
+    queryKey: addonKey('pools', poolId),
+    queryFn: ({ signal }) => client.get(['pools', poolId], { schema: poolSchema, signal }),
+    refetchInterval: ({ state }) => {
+      // Deleted. It will not come back, so stop asking.
+      if (isApiError(state.error) && state.error.status === 404) return false;
+      return state.data?.state === 'starting' ? FAST_MS : SLOW_MS;
+    },
+  });
+}
+```
+
+Polling pauses while the browser tab is in the background, and other errors do not stop it.
 
 `useAddonMutation()` has these rules built in:
 
@@ -1396,13 +1494,13 @@ The [component catalogue](components.md) lists every export by purpose.
 
 **Root entry** (`@oakestra/ui`), always loaded:
 
-| Kind               | Components                                                                                                                                                                                                                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Composites         | `Page`, `QueryState`, `LogViewer`, `OptionSelect`, `SectionCard`, `StatCard`, `StatGroup`, `StatusBadge`, `StatusDot`, `EmptyState`, `ConfirmDialog`, `InspectorPanel` (+ `InspectorSection`), `FactList` (+ `Fact`)                                       |
-| Layout and content | `Card` (+ `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`), `Tabs`, `Accordion`, `Collapsible`, `Separator`, `ScrollArea`, `Table`, `Skeleton`, `Badge`, `Avatar`, `Alert`, `Progress`, `Pagination`, `Breadcrumb` |
-| Forms              | `Button`, `Input`, `Textarea`, `Label`, `Field` (+ `FieldLabel`, `FieldError`, ...), `Checkbox`, `RadioGroup`, `Select`, `Switch`, `Toggle`, `ToggleGroup`                                                                                                 |
-| Overlays           | `Dialog`, `AlertDialog`, `Sheet`, `Popover`, `Tooltip`, `DropdownMenu`                                                                                                                                                                                     |
-| Helpers            | `cn` (class name merge), `copyText`, `useIsMobile`, the format helpers                                                                                                                                                                                     |
+| Kind               | Components                                                                                                                                                                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Composites         | `Page`, `QueryState`, `LogViewer`, `OptionSelect`, `SectionCard`, `StatCard`, `StatGroup`, `StatusBadge`, `StatusDot`, `EmptyState`, `ConfirmDialog`, `InspectorPanel` (+ `InspectorSection`), `FactList` (+ `Fact`)                         |
+| Layout and content | `Card` (+ `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`), `Tabs`, `Accordion`, `Collapsible`, `Separator`, `ScrollArea`, `Table`, `Skeleton`, `Badge`, `Avatar`, `Alert`, `Progress`, `Breadcrumb` |
+| Forms              | `Button`, `Input`, `Textarea`, `Label`, `Field` (+ `FieldLabel`, `FieldError`, ...), `Checkbox`, `RadioGroup`, `Select`, `Switch`, `Toggle`, `ToggleGroup`                                                                                   |
+| Overlays           | `Dialog`, `AlertDialog`, `Sheet`, `Popover`, `Tooltip`, `DropdownMenu`                                                                                                                                                                       |
+| Helpers            | `cn` (class name merge), `copyText`, `useIsMobile`, the format helpers                                                                                                                                                                       |
 
 `StatusBadge` and `StatCard` take a `tone`: `success` (healthy), `warning` (degraded), `info` (in
 progress), `destructive` (failed), `neutral` (inactive or unknown). Pick the tone by meaning, not
@@ -1424,11 +1522,12 @@ and list label and value pairs with `FactList` and `Fact` (a `Fact` without a va
 
 | Import                          | Contents                                                                                                                                                                                                                                                                                              |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@oakestra/ui/chart`            | `TimeSeriesChart`, `ChartCard`, `seriesColor`, `assignSeriesColors`, `useChartColors` (Recharts loads only when a chart renders)                                                                                                                                                                      |
+| `@oakestra/ui/chart`            | `TimeSeriesChart`, `ChartCard`, `seriesColor`, `assignSeriesColors`, `useSeriesColors`, `useChartColors` (Recharts loads only when a chart renders)                                                                                                                                                   |
 | `@oakestra/ui/chart-primitives` | For charts of your own design: `ChartContainer`, `ChartTooltip`, `ChartTooltipContent`, `ChartLegend`, `ChartLegendContent`, `ChartStyle`, `type ChartConfig`, and the Recharts parts `LineChart`, `AreaChart`, `BarChart`, `Line`, `Area`, `Bar`, `XAxis`, `YAxis`, `CartesianGrid`, `ReferenceLine` |
 | `@oakestra/ui/form`             | `useSchemaForm`, `SettingsForm`, `FormDialog` and the bound fields, see [Forms and settings](forms.md)                                                                                                                                                                                                |
 | `@oakestra/ui/combobox`         | `Combobox`, a drop-down with a search                                                                                                                                                                                                                                                                 |
-| `@oakestra/ui/data-table`       | `DataList`, `DataTable`, `createDataTableColumnHelper`, types `DataTableColumnDef`, `DataTableColumnMeta`, `DataTableProps` (TanStack Table v9)                                                                                                                                                       |
+| `@oakestra/ui/chat`             | `MessageList`, `Composer`, see [Chats](design.md#chats)                                                                                                                                                                                                                                               |
+| `@oakestra/ui/data-table`       | `DataList`, `DataTable`, `createDataTableColumnHelper`, types `CollectionMore`, `DataTableColumnDef`, `DataTableColumnMeta`, `DataTableProps` (TanStack Table v9)                                                                                                                                     |
 | `@oakestra/ui/command`          | `Command`, `CommandDialog`, `CommandInput`, `CommandList`, `CommandItem`, ... (cmdk)                                                                                                                                                                                                                  |
 | `@oakestra/ui/map`              | `Map`, `MapMarker`, `MarkerTooltip`, `MapControls`, `MapGeoJSON`, `useMap`, ... (MapLibre GL)                                                                                                                                                                                                         |
 | `@oakestra/ui/location-map`     | `LocationMap`, `toMapLocation` (markers and radius circles; MapLibre loads only when a map renders)                                                                                                                                                                                                   |
@@ -1617,19 +1716,19 @@ runtime. The addon preset of `@oakestra/eslint-config` (`addon()` from
 `@oakestra/eslint-config/addon`, see [Linting](packaging.md#linting)) enforces this; the
 repository lints its own `addons/*` with it:
 
-| Import                                                                                                                                          | Allowed?                                                                        |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Your own files (inside `addons/<your-addon>/`)                                                                                                  | Yes                                                                             |
-| `@oakestra/dashboard-sdk`                                                                                                                       | Yes, except the [host-only names](#host-only-names)                             |
-| `@oakestra/dashboard-sdk/vite`                                                                                                                  | `vite.config.ts` and `vitest.config.ts` only                                    |
-| `@oakestra/dashboard-sdk/testing`                                                                                                               | Test files only (`*.test.ts(x)`)                                                |
-| `@oakestra/dashboard-sdk/host`, `/federation`, `/style-check`                                                                                   | No (shell internals; `oakestraAddon()` sets up federation; the lint rules' own) |
-| `@oakestra/ui` and its entries `/form`, `/chart`, `/chart-primitives`, `/data-table`, `/combobox`, `/command`, `/map`, `/location-map`, `/flow` | Yes, except the [host-only names](#host-only-names)                             |
-| `@oakestra/ui/addon-theme.css`, `@oakestra/ui/theme.css` (and other `@oakestra/ui/*.css`)                                                       | Yes                                                                             |
-| `@oakestra/api`                                                                                                                                 | Yes, except the client factories (`createOakestraApi`, `createJsonClient`, ...) |
-| Any other `@oakestra/*` package, any `@oakestra/*/src/...` path                                                                                 | No                                                                              |
-| Files of the shell or of another addon                                                                                                          | No                                                                              |
-| Third-party npm packages                                                                                                                        | Not restricted by lint. See below.                                              |
+| Import                                                                                                                                                   | Allowed?                                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Your own files (inside `addons/<your-addon>/`)                                                                                                           | Yes                                                                             |
+| `@oakestra/dashboard-sdk`                                                                                                                                | Yes, except the [host-only names](#host-only-names)                             |
+| `@oakestra/dashboard-sdk/vite`                                                                                                                           | `vite.config.ts` and `vitest.config.ts` only                                    |
+| `@oakestra/dashboard-sdk/testing`                                                                                                                        | Test files only (`*.test.ts(x)`)                                                |
+| `@oakestra/dashboard-sdk/host`, `/federation`, `/style-check`                                                                                            | No (shell internals; `oakestraAddon()` sets up federation; the lint rules' own) |
+| `@oakestra/ui` and its entries `/form`, `/chart`, `/chart-primitives`, `/data-table`, `/combobox`, `/chat`, `/command`, `/map`, `/location-map`, `/flow` | Yes, except the [host-only names](#host-only-names)                             |
+| `@oakestra/ui/addon-theme.css`, `@oakestra/ui/theme.css` (and other `@oakestra/ui/*.css`)                                                                | Yes                                                                             |
+| `@oakestra/api`                                                                                                                                          | Yes, except the client factories (`createOakestraApi`, `createJsonClient`, ...) |
+| Any other `@oakestra/*` package, any `@oakestra/*/src/...` path                                                                                          | No                                                                              |
+| Files of the shell or of another addon                                                                                                                   | No                                                                              |
+| Third-party npm packages                                                                                                                                 | Not restricted by lint. See below.                                              |
 
 Third-party packages:
 

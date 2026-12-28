@@ -14,4 +14,5 @@ export {
   CHART_COLOR_COUNT,
   seriesColor,
   useChartColors,
+  useSeriesColors,
 } from './lib/series-colors';

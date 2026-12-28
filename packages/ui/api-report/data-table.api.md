@@ -16,6 +16,16 @@ import { Table } from '@tanstack/react-table';
 import { TableFeature } from '@tanstack/react-table';
 
 // @public
+export interface CollectionMore {
+    // (undocumented)
+    hasMore: boolean;
+    label?: string;
+    // (undocumented)
+    onLoadMore: () => void;
+    pending: boolean;
+}
+
+// @public
 export function createDataTableColumnHelper<TData extends object>(): ColumnHelper<    {
 columnMeta: DataTableColumnMeta;
 rowSortingFeature: TableFeature;
@@ -45,6 +55,7 @@ export interface DataListProps<TData extends object> {
     className?: string;
     data: readonly TData[] | undefined;
     emptyState?: React_2.ReactNode;
+    filtered?: boolean;
     getRowId: (row: TData) => string;
     // (undocumented)
     globalFilter?: string;
@@ -55,8 +66,10 @@ export interface DataListProps<TData extends object> {
     loading?: boolean;
     // (undocumented)
     loadingItems?: number;
+    more?: CollectionMore;
     noResultsState?: React_2.ReactNode;
     noun?: string;
+    onClearFilters?: () => void;
     // (undocumented)
     onGlobalFilterChange?: (value: string) => void;
     // (undocumented)
@@ -130,6 +143,7 @@ export interface DataTableProps<TData extends object> {
     columns: readonly DataTableColumnDef<TData>[];
     data: readonly TData[] | undefined;
     emptyState?: React_2.ReactNode;
+    filtered?: boolean;
     getRowId?: (row: TData, index: number) => string;
     // (undocumented)
     globalFilter?: string;
@@ -142,7 +156,9 @@ export interface DataTableProps<TData extends object> {
     loading?: boolean;
     // (undocumented)
     loadingRows?: number;
+    more?: CollectionMore;
     noResultsState?: React_2.ReactNode;
+    onClearFilters?: () => void;
     // (undocumented)
     onGlobalFilterChange?: (value: string) => void;
     // (undocumented)

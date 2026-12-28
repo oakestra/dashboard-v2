@@ -155,7 +155,7 @@ function SettingRow({
             </p>
           ) : null}
           {error ? (
-            <p id={errorId} role="alert" className="text-sm text-destructive">
+            <p id={errorId} role="alert" className="text-sm whitespace-pre-line text-destructive">
               {error}
             </p>
           ) : null}

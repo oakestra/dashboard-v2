@@ -19,7 +19,7 @@ import { Link } from 'react-router';
 // Module scope: DataList rebuilds its row model when this function changes.
 const searchValue = (cluster: Cluster) => `${cluster.cluster_name} ${cluster._id}`;
 
-export function ClustersPage() {
+export default function ClustersPage() {
   const api = useOakestraApi();
   const addonPath = useAddonPath();
   const clusters = useQuery(clustersQuery(api));

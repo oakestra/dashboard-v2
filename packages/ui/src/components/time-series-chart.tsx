@@ -58,11 +58,18 @@ interface SingleSeriesProps {
   /** Series color; defaults to the theme's first chart color. */
   color?: string;
   series?: never;
+  stacked?: never;
 }
 
 interface MultiSeriesProps {
   /** Several series on one time axis, with a legend. They need not be sampled at the same times. */
   series: readonly TimeSeries[];
+  /**
+   * Draws areas on top of each other, so the upper edge is the sum; `variant` is not used then. A
+   * series without a value at a time that another one has counts as 0 there, so give all of them
+   * the same timestamps.
+   */
+  stacked?: boolean;
   data?: never;
   color?: never;
 }
@@ -81,9 +88,12 @@ export type TimeSeriesRow = {
 /**
  * One row per point in time over all series, oldest first. A series without a sample at a time
  * that another one has gets a point on its own line there: Recharts would otherwise take the
- * missing value for a gap.
+ * missing value for a gap. In a stack every missing value is 0 instead, or the sum would be wrong.
  */
-export function toRows(allSeries: readonly (readonly TimeSeriesPoint[])[]): TimeSeriesRow[] {
+export function toRows(
+  allSeries: readonly (readonly TimeSeriesPoint[])[],
+  stacked = false,
+): TimeSeriesRow[] {
   const samples = allSeries.map((data) => {
     const byTime = new Map<number, number | null>();
     for (const { timestamp, value } of data) {
@@ -94,6 +104,7 @@ export function toRows(allSeries: readonly (readonly TimeSeriesPoint[])[]): Time
   });
   const times = [...new Set(samples.flatMap((byTime) => [...byTime.keys()]))].sort((a, b) => a - b);
   const columns = samples.map((byTime) => {
+    if (stacked) return times.map((time) => byTime.get(time) ?? 0);
     const own = times.filter((time) => byTime.has(time));
     let next = 0;
     return times.map((time) => {
@@ -133,6 +144,7 @@ function summarize(
 export function TimeSeriesChart({
   data,
   series,
+  stacked = false,
   label: chartLabel,
   unit = 'number',
   domain,
@@ -146,10 +158,10 @@ export function TimeSeriesChart({
   // Pages with a chart re-render on every poll, but `data` keeps its identity until the samples
   // change, so the rows are memoized on it.
   const rows = useMemo(
-    () => toRows(series ? series.map((entry) => entry.data) : [data ?? []]),
-    [series, data],
+    () => toRows(series ? series.map((entry) => entry.data) : [data ?? []], stacked),
+    [series, data, stacked],
   );
-  const empty = rows.every((row) => row.values.every((value) => value === null));
+  const empty = !rows.some((row) => row.measured.includes(true));
   const named = series ?? [{ key: 'data', label: chartLabel }];
 
   return (
@@ -183,6 +195,7 @@ export function TimeSeriesChart({
             variant={variant}
             color={color}
             series={series}
+            stacked={stacked}
           />
         </Suspense>
       )}

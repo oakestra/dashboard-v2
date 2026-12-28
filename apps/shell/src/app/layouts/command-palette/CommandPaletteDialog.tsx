@@ -5,7 +5,7 @@ import {
   type CurrentUser,
 } from '@oakestra/dashboard-sdk';
 import { ErrorBoundary } from '@oakestra/dashboard-sdk/host';
-import { Kbd, SourceTag, StatusDot } from '@oakestra/ui';
+import { Kbd, SourceTag, StatusDot, useDebouncedValue } from '@oakestra/ui';
 import {
   CommandDialog,
   CommandGroup,
@@ -43,7 +43,7 @@ import {
   type PaletteEntry,
 } from './entries';
 import { filterAndRank } from './match';
-import { useDebounced, useSourceSearch, type SourceSearch } from './use-source-search';
+import { SEARCH_DEBOUNCE_MS, useSourceSearch, type SourceSearch } from './use-source-search';
 
 function EntryIcon({ entry }: { entry: PaletteEntry }) {
   const { icon: Icon, tone, source } = entry;
@@ -252,7 +252,7 @@ export function CommandPaletteDialog({
   const typed = input.trim();
   // Enter was pressed for this query before there was a row to open.
   const [submitted, setSubmitted] = useState<string | null>(null);
-  const debounced = useDebounced(typed);
+  const debounced = useDebouncedValue(typed, SEARCH_DEBOUNCE_MS);
   const settled = submitted === typed ? typed : debounced;
 
   const nav = useNav();

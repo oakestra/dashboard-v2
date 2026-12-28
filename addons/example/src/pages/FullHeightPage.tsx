@@ -2,7 +2,7 @@ import { Page } from '@oakestra/ui';
 
 const LINES = Array.from({ length: 200 }, (_, index) => `Line ${index + 1}`);
 
-export function FullHeightPage() {
+export default function FullHeightPage() {
   return (
     <Page
       title="Full-height page"

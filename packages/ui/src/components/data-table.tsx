@@ -89,6 +89,19 @@ function createDataTableColumnHelper<TData extends object>() {
 const DEFAULT_PAGE_SIZES = [10, 25, 50, 100];
 const emptyRows: never[] = [];
 
+/** Paging by the backend: the rows arrive in batches, and all loaded ones are on one page. */
+interface CollectionMore {
+  hasMore: boolean;
+  /** The next batch is on its way. */
+  pending: boolean;
+  onLoadMore: () => void;
+  /** Defaults to "Load more". */
+  label?: string;
+}
+
+// With `more` the table still has its paging state, so one page has to hold everything.
+const ALL_ROWS: PaginationState = { pageIndex: 0, pageSize: Number.MAX_SAFE_INTEGER };
+
 interface DataTableProps<TData extends object> {
   columns: readonly DataTableColumnDef<TData>[];
   /**
@@ -104,8 +117,20 @@ interface DataTableProps<TData extends object> {
   loadingRows?: number;
   /** Shown when `data` is empty. Defaults to a plain "Nothing here yet" state. */
   emptyState?: React.ReactNode;
-  /** Shown when the filter matches nothing. */
+  /** Shown when the search or the filters match nothing. */
   noResultsState?: React.ReactNode;
+  /**
+   * For a backend that pages. Shows how many rows are loaded and a button for the next batch
+   * instead of the pager. Search and sorting only see the loaded rows.
+   */
+  more?: CollectionMore;
+  /**
+   * `data` is already narrowed by a filter or a search of your own, so an empty one shows "No
+   * results" instead of `emptyState`.
+   */
+  filtered?: boolean;
+  /** Offers "Clear filters" in that state. `useListParams` of the SDK passes both. */
+  onClearFilters?: () => void;
   /** Clicks on links, buttons and inputs inside the row do not trigger this. */
   onRowClick?: (row: TData) => void;
   /** Extra controls rendered next to the search box (filters, create button). */
@@ -165,16 +190,19 @@ export function useCollectionPaging({
   loading,
   globalFilter,
   setGlobalFilter,
-  pagination,
+  pagination: ownPagination,
   setPagination,
+  more,
 }: {
   filteredCount: number;
   loading: boolean;
   globalFilter: string;
   setGlobalFilter: (value: string) => void;
   pagination: PaginationState;
+  more: CollectionMore | undefined;
   setPagination: (updater: (previous: PaginationState) => PaginationState) => void;
 }) {
+  const pagination = pagingState(ownPagination, more);
   const pageCount = Math.max(1, Math.ceil(filteredCount / pagination.pageSize));
   // A controlled page index can outlive the data that justified it (e.g. a stale URL param).
   const outOfRange = !loading && pagination.pageIndex > pageCount - 1;
@@ -190,37 +218,129 @@ export function useCollectionPaging({
   return { pageCount, searchText, onSearchTextChange };
 }
 
-/** Shown instead of the rows: nothing exists yet, or nothing matches the search. */
+/** What the table model pages by. */
+export function pagingState(
+  pagination: PaginationState,
+  more: CollectionMore | undefined,
+): PaginationState {
+  return more ? ALL_ROWS : pagination;
+}
+
+/** Shown instead of the rows: nothing exists yet, or nothing matches the search or the filters. */
 export function CollectionEmpty({
   total,
   emptyState,
   noResultsState,
   searchText,
   onClearSearch,
+  filtered,
+  onClearFilters,
+  hasMore,
 }: {
   total: number;
   emptyState: React.ReactNode;
   noResultsState: React.ReactNode;
   searchText: string;
   onClearSearch: () => void;
+  filtered: boolean;
+  onClearFilters: (() => void) | undefined;
+  hasMore: boolean;
 }) {
-  if (total === 0)
+  if (total === 0 && !filtered)
     return emptyState ?? <EmptyState icon={<InboxIcon />} title="Nothing here yet" />;
+
+  // With rows in `data` it is the search box that hides them, and clearing it keeps the filters.
+  const bySearch = total > 0;
+  let description = 'Nothing matches your search. Try a different term.';
+  if (bySearch && hasMore) {
+    description = 'Nothing loaded so far matches your search. Load more or try a different term.';
+  } else if (!bySearch) {
+    const filters = searchText ? 'your search and filters' : 'these filters';
+    description = hasMore
+      ? `Nothing loaded so far matches ${filters}. Load more or clear them.`
+      : `Nothing matches ${filters}.`;
+  }
+  let clear: { label: string; onClick: () => void } | undefined;
+  if (!bySearch && onClearFilters) {
+    clear = {
+      label: 'Clear filters',
+      onClick: () => {
+        if (searchText) onClearSearch();
+        onClearFilters();
+      },
+    };
+  } else if (searchText) {
+    clear = { label: 'Clear search', onClick: onClearSearch };
+  }
   return (
     noResultsState ?? (
       <EmptyState
         icon={<SearchXIcon />}
         title="No results"
-        description="Nothing matches your search. Try a different term."
+        description={description}
         actions={
-          searchText ? (
-            <Button variant="outline" size="sm" onClick={onClearSearch}>
-              Clear search
+          clear ? (
+            <Button variant="outline" size="sm" onClick={clear.onClick}>
+              {clear.label}
             </Button>
           ) : undefined
         }
       />
     )
+  );
+}
+
+/** `3 of 50 jobs`, with "loaded" while the backend has more. */
+function countText(noun: string, total: number, filteredCount: number, partial: boolean): string {
+  const nouns = total === 1 ? noun : `${noun}s`;
+  if (filteredCount === total) return `${total} ${nouns}${partial ? ' loaded' : ''}`;
+  return `${filteredCount} of ${total} ${partial ? 'loaded ' : ''}${nouns}`;
+}
+
+function LoadMoreFooter({
+  noun,
+  total,
+  filteredCount,
+  more: { hasMore, pending, onLoadMore, label = 'Load more' },
+}: {
+  noun: string;
+  total: number;
+  filteredCount: number;
+  more: CollectionMore;
+}) {
+  const countRef = React.useRef<HTMLSpanElement>(null);
+  const buttonRef = React.useRef<HTMLButtonElement>(null);
+  const used = React.useRef(false);
+  // The button loses the focus while it is disabled, and goes away with the last batch. Without
+  // this the keyboard would start over at the top of the page.
+  React.useEffect(() => {
+    if (pending || !used.current) return;
+    used.current = false;
+    if (document.activeElement !== document.body) return;
+    (buttonRef.current ?? countRef.current)?.focus({ preventScroll: true });
+  }, [hasMore, pending]);
+
+  if (!hasMore && filteredCount === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-muted-foreground">
+      <span ref={countRef} tabIndex={-1} aria-live="polite" className="tabular-nums outline-none">
+        {countText(noun, total, filteredCount, hasMore)}
+      </span>
+      {hasMore ? (
+        <Button
+          ref={buttonRef}
+          variant="outline"
+          size="sm"
+          pending={pending}
+          onClick={() => {
+            used.current = true;
+            onLoadMore();
+          }}
+        >
+          {label}
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
@@ -233,6 +353,7 @@ export function CollectionFooter({
   pagination,
   pageSizeOptions,
   onPaginationChange,
+  more,
 }: {
   /** Singular; the page size label is built from it ("Rows per page"). */
   noun: string;
@@ -242,7 +363,11 @@ export function CollectionFooter({
   pagination: PaginationState;
   pageSizeOptions: readonly number[];
   onPaginationChange: (value: PaginationState) => void;
+  more: CollectionMore | undefined;
 }) {
+  if (more) {
+    return <LoadMoreFooter noun={noun} total={total} filteredCount={filteredCount} more={more} />;
+  }
   // Without a filter or more pages, the count only restates the items on screen.
   if (filteredCount === 0 || (filteredCount === total && pageCount <= 1)) return null;
   const { pageIndex, pageSize } = pagination;
@@ -251,9 +376,7 @@ export function CollectionFooter({
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-muted-foreground">
       <span aria-live="polite" className="tabular-nums">
-        {filteredCount === total
-          ? `${total} ${total === 1 ? noun : nouns}`
-          : `${filteredCount} of ${total} ${total === 1 ? noun : nouns}`}
+        {countText(noun, total, filteredCount, false)}
       </span>
       {pageCount > 1 || filteredCount > (pageSizeOptions[0] ?? 10) ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -330,6 +453,9 @@ function DataTable<TData extends object>({
   loadingRows = 5,
   emptyState,
   noResultsState,
+  more,
+  filtered = false,
+  onClearFilters,
   onRowClick,
   toolbar,
   hideSearch = false,
@@ -367,7 +493,7 @@ function DataTable<TData extends object>({
     columns,
     data: data ?? emptyRows,
     getRowId,
-    state: { globalFilter, sorting, pagination },
+    state: { globalFilter, sorting, pagination: pagingState(pagination, more) },
     autoResetPageIndex: false,
     onGlobalFilterChange: setGlobalFilter,
     onSortingChange: (updater) => {
@@ -390,6 +516,7 @@ function DataTable<TData extends object>({
     setGlobalFilter,
     pagination,
     setPagination,
+    more,
   });
 
   let body: React.ReactNode;
@@ -422,6 +549,9 @@ function DataTable<TData extends object>({
             noResultsState={noResultsState}
             searchText={searchText}
             onClearSearch={() => onSearchTextChange('')}
+            filtered={filtered}
+            onClearFilters={onClearFilters}
+            hasMore={more?.hasMore ?? false}
           />
         </TableCell>
       </TableRow>
@@ -560,6 +690,7 @@ function DataTable<TData extends object>({
           pagination={pagination}
           pageSizeOptions={pageSizeOptions}
           onPaginationChange={setPagination}
+          more={more}
         />
       )}
     </div>
@@ -567,4 +698,4 @@ function DataTable<TData extends object>({
 }
 
 export { DataTable, createDataTableColumnHelper };
-export type { DataTableColumnDef, DataTableColumnMeta, DataTableProps };
+export type { CollectionMore, DataTableColumnDef, DataTableColumnMeta, DataTableProps };

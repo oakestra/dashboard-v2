@@ -85,6 +85,8 @@ describe('import boundaries', () => {
     ['addons/example/src/x.ts', "import { SettingsForm } from '@oakestra/ui/form';"],
     ['modules/help/src/x.ts', "import { Combobox } from '@oakestra/ui/combobox';"],
     ['addons/example/src/x.ts', "import { Combobox } from '@oakestra/ui/combobox';"],
+    ['modules/help/src/x.ts', "import { Composer } from '@oakestra/ui/chat';"],
+    ['addons/example/src/x.ts', "import { Composer } from '@oakestra/ui/chat';"],
     ['modules/help/src/x.ts', "import { Line } from '@oakestra/ui/chart-primitives';"],
     ['addons/example/src/x.ts', "import { Line } from '@oakestra/ui/chart-primitives';"],
     ['modules/help/src/x.ts', "import type { Cluster } from '@oakestra/api';"],

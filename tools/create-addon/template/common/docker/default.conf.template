@@ -34,9 +34,10 @@ server {
   # Optional backend of this addon. The dashboard proxies /addon-assets/__NAME__/api/... here
   # (useAddonApi() in the UI) with the /addon-assets/__NAME__ prefix removed, so the backend sees
   # /api/... and this block strips /api as well, like `backend` of oakestraAddon() does in
-  # development. Set API_UPSTREAM to the backend's scheme, host and port only, without a trailing
-  # slash, e.g. http://__NAME__-api:8000. Without it the path answers 404, so a UI-only addon needs
-  # no change.
+  # development. Set API_UPSTREAM to the backend's address without a trailing slash, e.g.
+  # http://__NAME__-api:8000. It may end in a path: with http://__NAME__-api:8000/admin, /api/pools
+  # reaches the backend as /admin/pools. Without it the path answers 404, so a UI-only addon needs no
+  # change.
   location /api/ {
     # The backend may start after this container, so the upstream is resolved per request.
     resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;

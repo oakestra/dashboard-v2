@@ -223,7 +223,7 @@ describe('<MarketplacePage>', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
 
     const errors = await within(dialog).findByText(/This is not valid JSON|is required/);
-    expect(errors).toHaveTextContent(/^This is not valid JSON( \(line 3, column \d+\))?\.$/);
+    expect(errors).toHaveTextContent(/^This is not valid JSON \(line 3, column 3\)\.$/);
     expect(errors).not.toHaveTextContent('SECRET');
     expect(errors).not.toHaveTextContent('oops');
   });

@@ -1,6 +1,6 @@
 import { registerAddonInputSchema, type RegisterAddonInput } from '@oakestra/api';
 import { Button } from '@oakestra/ui';
-import { FormDialog, TextareaField, useSchemaForm } from '@oakestra/ui/form';
+import { FormDialog, JsonField, parseJson, useSchemaForm } from '@oakestra/ui/form';
 import { UploadIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { z } from 'zod';
@@ -16,35 +16,16 @@ const PLACEHOLDER = `{
   ]
 }`;
 
-/**
- * Where JSON.parse gave up, as "line 3, column 7". Only numbers are taken from the engine's
- * message: V8 quotes the start of the input in it, and that is where a pasted token or password
- * would end up on screen.
- */
-function jsonErrorLocation(text: string, error: unknown): string | undefined {
-  const message = error instanceof Error ? error.message : '';
-  const lineColumn = /\(line (\d+) column (\d+)\)$/.exec(message);
-  if (lineColumn) return `line ${lineColumn[1]}, column ${lineColumn[2]}`;
-  const position = /at position (\d+)$/.exec(message);
-  if (!position) return undefined;
-  const before = text.slice(0, Number(position[1]));
-  const lines = before.split('\n');
-  return `line ${lines.length}, column ${lines[lines.length - 1]!.length + 1}`;
-}
-
 /** Parses the pasted text into a definition. Several problems become one message, one per line. */
 const formSchema = z.object({
   definition: z.string().transform((text, ctx): RegisterAddonInput => {
-    let json: unknown;
-    try {
-      json = JSON.parse(text);
-    } catch (error) {
-      const location = jsonErrorLocation(text, error);
-      ctx.addIssue(`This is not valid JSON${location ? ` (${location})` : ''}.`);
+    const parsed = parseJson(text);
+    if (!parsed.ok) {
+      ctx.addIssue(parsed.error.message);
       return z.NEVER;
     }
-    const result = registerAddonInputSchema.safeParse(json);
-    if (result.success) return json as RegisterAddonInput;
+    const result = registerAddonInputSchema.safeParse(parsed.value);
+    if (result.success) return parsed.value as RegisterAddonInput;
     ctx.addIssue(
       result.error.issues.map((issue) => formatIssue(issue, 'The definition')).join('\n'),
     );
@@ -85,22 +66,12 @@ export function RegisterAddonDialog({ open, onOpenChange }: RegisterAddonDialogP
       pendingLabel="Submitting..."
       errorTitle="The marketplace refused the definition"
     >
-      {/* One problem per line, see formSchema. */}
-      <div className="[&_[data-slot=field-error]]:whitespace-pre-line">
-        <TextareaField
-          name="definition"
-          label="Definition (JSON)"
-          description="Environment values are stored in the marketplace as entered."
-          placeholder={PLACEHOLDER}
-          rows={12}
-          spellCheck={false}
-          mono
-          // Fixed height: the shared Textarea grows with its content, which collapses to two lines
-          // when the placeholder goes away. Only the border signals invalid input, the JSON itself
-          // stays readable.
-          className="text-foreground field-sizing-fixed min-h-64 text-xs"
-        />
-      </div>
+      <JsonField
+        name="definition"
+        label="Definition (JSON)"
+        description="Environment values are stored in the marketplace as entered."
+        placeholder={PLACEHOLDER}
+      />
       <div>
         <input
           ref={fileInput}

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle, type Option } from '../index';
-import { Combobox, type ComboboxProps } from './combobox';
+import { Combobox, type ComboboxOption, type ComboboxProps } from './combobox';
 
 const USERS: Option[] = [
   { value: 'u1', label: 'Alice Archer', description: 'Edge team' },
@@ -188,6 +188,100 @@ describe('Combobox', () => {
   });
 });
 
+describe('Combobox with groups and keywords', () => {
+  const REPOS: ComboboxOption[] = [
+    { value: 'empty', label: 'A new repository', keywords: ['blank'] },
+    { value: 'https://git.test/edge/robot', label: 'robot', group: 'Edge' },
+    { value: 'https://git.test/cloud/site', label: 'site', group: 'Cloud' },
+    { value: 'https://git.test/edge/arm', label: 'arm', group: 'Edge' },
+  ];
+  const rows = () => screen.queryAllByRole('option').map((row) => row.textContent);
+
+  it('lists options under their group and walks them in that order', async () => {
+    const user = userEvent.setup();
+    render(<Picker options={REPOS} />);
+    await user.click(trigger());
+    const input = await search();
+    expect(rows()).toEqual(['A new repository', 'robot', 'arm', 'site']);
+    const edge = screen.getByRole('group', { name: 'Edge' });
+    expect(within(edge).getAllByRole('option')).toHaveLength(2);
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(activeOption(input)).toHaveTextContent('arm');
+    await user.keyboard('{ArrowDown}');
+    expect(activeOption(input)).toHaveTextContent('site');
+
+    await user.type(input, 'site');
+    expect(screen.queryByRole('group', { name: 'Edge' })).not.toBeInTheDocument();
+  });
+
+  it('finds by keyword and by value, but not by the middle of an id', async () => {
+    const user = userEvent.setup();
+    render(<Picker options={[...REPOS, { value: '64be12', label: 'Zoe' }]} />);
+    await user.click(trigger());
+    const input = await search();
+    await user.type(input, 'blank');
+    expect(rows()).toEqual(['A new repository']);
+    await user.clear(input);
+    await user.type(input, 'https://git.test/edge/robot');
+    expect(rows()).toEqual(['robot']);
+    await user.clear(input);
+    await user.type(input, 'be');
+    expect(rows()).toEqual([]);
+    await user.clear(input);
+    await user.type(input, '64be');
+    expect(rows()).toEqual(['Zoe']);
+  });
+});
+
+describe('Combobox with allowCustom', () => {
+  it('offers the typed text after the matches and takes it with Enter', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<Picker allowCustom onValueChange={onValueChange} />);
+    await user.click(trigger());
+    await search();
+    expect(screen.queryByRole('option', { name: /^Use/ })).not.toBeInTheDocument();
+    await user.keyboard('bob');
+    expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual([
+      'Bob Baker',
+      'Use bob',
+    ]);
+    await user.keyboard('by');
+    expect(screen.getByRole('status')).not.toHaveTextContent('No matches');
+    await user.keyboard('{Enter}');
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith('bobby');
+    expect(trigger()).toHaveTextContent('bobby');
+  });
+
+  it('does not offer the text of an option', async () => {
+    const user = userEvent.setup();
+    render(<Picker allowCustom />);
+    await user.click(trigger());
+    await search();
+    await user.keyboard('Bob Baker');
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+  });
+
+  it('says why a text is refused', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <Picker
+        onValueChange={onValueChange}
+        allowCustom={(text) => (/\s/.test(text) ? 'No spaces.' : undefined)}
+      />,
+    );
+    await user.click(trigger());
+    await search();
+    await user.keyboard('x y{Enter}');
+    expect(screen.getByRole('status')).toHaveTextContent('No spaces.');
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    expect(onValueChange).not.toHaveBeenCalled();
+    await user.keyboard('{Backspace}{Backspace}{Enter}');
+    expect(onValueChange).toHaveBeenCalledWith('x');
+  });
+});
+
 describe('Combobox with loadOptions', () => {
   function RemotePicker({
     loadOptions,
@@ -250,6 +344,32 @@ describe('Combobox with loadOptions', () => {
     expect(activeOption(await search())).toHaveTextContent('Dave Archer');
     await user.keyboard('{Enter}');
     expect(trigger()).toHaveTextContent('Dave Archer');
+  });
+
+  it('takes a typed text once the search is over, also when it failed', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <Combobox
+        label="User"
+        value={null}
+        onValueChange={onValueChange}
+        allowCustom
+        loadOptions={(query) =>
+          query === '' ? Promise.resolve(USERS) : Promise.reject(new Error('Service unavailable'))
+        }
+      />,
+    );
+    await user.click(trigger());
+    await screen.findAllByRole('option');
+    await user.keyboard('erin{Enter}');
+    expect(onValueChange).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Service unavailable'),
+    );
+    expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual(['Use erin']);
+    await user.keyboard('{Enter}');
+    expect(onValueChange).toHaveBeenCalledWith('erin');
   });
 
   it('shows a failed search and tries again from the keyboard', async () => {

@@ -7,12 +7,8 @@ import {
   type CommandSource,
 } from '@oakestra/dashboard-sdk';
 import { FlaskConicalIcon } from 'lucide-react';
+import { lazy } from 'react';
 
-import { AboutPage } from './pages/AboutPage';
-import { DetailsPage } from './pages/DetailsPage';
-import { ExamplePage } from './pages/ExamplePage';
-import { FullHeightPage } from './pages/FullHeightPage';
-import { SettingsPage } from './pages/SettingsPage';
 import {
   ApplicationTab,
   ClusterWidget,
@@ -20,6 +16,13 @@ import {
   ServiceTab,
   ThrowingWidget,
 } from './widgets/widgets';
+
+// index.tsx runs on every page of the dashboard, so pages load when someone opens them.
+const ExamplePage = lazy(() => import('./pages/ExamplePage'));
+const FullHeightPage = lazy(() => import('./pages/FullHeightPage'));
+const DetailsPage = lazy(() => import('./pages/DetailsPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 const SAMPLE_ITEMS = ['Alpha', 'Beta', 'Gamma'];
 

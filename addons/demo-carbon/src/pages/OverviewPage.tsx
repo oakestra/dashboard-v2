@@ -21,7 +21,7 @@ import { Link } from 'react-router';
 import { formatIntensity, formatKg, formatKw, summarize, type ClusterFootprint } from '../estimate';
 import { useFootprints } from '../use-footprints';
 
-export function OverviewPage() {
+export default function OverviewPage() {
   const { query, footprints } = useFootprints();
   // Undefined when the deployment leaves the infrastructure pages out.
   const infrastructurePath = usePlatformPath('infrastructure');

@@ -32,6 +32,7 @@ export interface TimeSeriesPlotProps {
   variant: 'line' | 'area';
   color: string;
   series?: readonly TimeSeries[];
+  stacked: boolean;
 }
 
 const secondFormat = new Intl.DateTimeFormat(undefined, {
@@ -172,16 +173,21 @@ export default function TimeSeriesPlot({
   variant,
   color,
   series,
+  stacked,
 }: TimeSeriesPlotProps) {
   // SVG gradient ids are document-global, so every chart needs its own.
   const gradientId = `ts-fill-${useId().replace(/:/g, '')}`;
   const [low, high] = domain ?? [];
   const { axis, ticks, formatTick } = useMemo(() => {
     const values = rows.flatMap((row) => row.values.filter((value) => value !== null));
+    // The axis has to reach the top of the stack, not of the largest series.
+    const sums = stacked
+      ? rows.map((row) => row.values.reduce<number>((sum, value) => sum + (value ?? 0), 0))
+      : [];
     const { ticks, format: formatTick } = timeTicks(rows.at(0)?.time ?? 0, rows.at(-1)?.time ?? 0);
     const fixed = low === undefined || high === undefined ? undefined : ([low, high] as const);
-    return { axis: valueAxis(unit, values, fixed), ticks, formatTick };
-  }, [rows, unit, low, high]);
+    return { axis: valueAxis(unit, [...values, ...sums], fixed), ticks, formatTick };
+  }, [rows, unit, low, high, stacked]);
   // Series are addressed by position (`s0`): a key may hold characters that mean something in a
   // Recharts data path or a CSS variable name.
   const config = useMemo(() => {
@@ -281,7 +287,7 @@ export default function TimeSeriesPlot({
       className={cn(chartHeightClassName, 'aspect-auto w-full')}
       initialDimension={{ width: 600, height: 240 }}
     >
-      {variant === 'line' ? (
+      {variant === 'line' && !stacked ? (
         <LineChart data={rows} margin={{ left: 4, right: 8, top: 4 }}>
           {parts}
           {drawn.map(({ id, dataKey, dot }) => (
@@ -315,8 +321,11 @@ export default function TimeSeriesPlot({
               dataKey={dataKey}
               type="monotone"
               stroke={`var(--color-${id})`}
-              fill={`url(#${gradientId}-${id})`}
-              strokeWidth={2}
+              // A fill that fades out would leave the lower areas of a stack without a colour.
+              {...(stacked
+                ? { stackId: 'stack', fill: `var(--color-${id})`, fillOpacity: 0.35 }
+                : { fill: `url(#${gradientId}-${id})` })}
+              strokeWidth={stacked ? 1.5 : 2}
               dot={dot}
               isAnimationActive={false}
             />

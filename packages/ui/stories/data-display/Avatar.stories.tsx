@@ -1,13 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import {
-  Avatar,
-  AvatarBadge,
-  AvatarFallback,
-  AvatarGroup,
-  AvatarGroupCount,
-  AvatarImage,
-} from '../../src';
+import { Avatar, AvatarFallback, AvatarImage } from '../../src';
 
 const meta = {
   title: 'Data display/Avatar',
@@ -46,28 +39,5 @@ export const WithImage: Story = {
       <AvatarImage src="https://github.com/oakestra.png" alt="Oakestra" />
       <AvatarFallback>OA</AvatarFallback>
     </Avatar>
-  ),
-};
-
-export const WithBadge: Story = {
-  args: { size: 'lg' },
-  render: (args) => (
-    <Avatar {...args}>
-      <AvatarFallback>BO</AvatarFallback>
-      <AvatarBadge className="bg-success" />
-    </Avatar>
-  ),
-};
-
-export const Group: Story = {
-  render: () => (
-    <AvatarGroup>
-      {['AD', 'AL', 'BO', 'CA'].map((initials) => (
-        <Avatar key={initials}>
-          <AvatarFallback>{initials}</AvatarFallback>
-        </Avatar>
-      ))}
-      <AvatarGroupCount>+3</AvatarGroupCount>
-    </AvatarGroup>
   ),
 };

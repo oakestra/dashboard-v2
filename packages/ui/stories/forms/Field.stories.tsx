@@ -10,7 +10,6 @@ import {
   FieldGroup,
   FieldLabel,
   FieldLegend,
-  FieldSeparator,
   FieldSet,
   Input,
   Label,
@@ -90,7 +89,6 @@ export const Form: Story = {
           </Field>
         </FieldGroup>
       </FieldSet>
-      <FieldSeparator />
       <FieldSet>
         <FieldLegend>Notifications</FieldLegend>
         <FieldGroup>

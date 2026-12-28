@@ -5,7 +5,6 @@ import {
   BuildingIcon,
   ChevronRightIcon,
   LayoutDashboardIcon,
-  PlusIcon,
   PuzzleIcon,
   ServerIcon,
   StoreIcon,
@@ -24,7 +23,6 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
@@ -76,9 +74,6 @@ function DashboardSidebar(props: Args) {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>Main</SidebarGroupLabel>
-          <SidebarGroupAction aria-label="New application">
-            <PlusIcon />
-          </SidebarGroupAction>
           <SidebarGroupContent>
             <SidebarMenu>
               {MAIN.map((item) => (

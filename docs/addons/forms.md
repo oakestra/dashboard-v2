@@ -215,6 +215,8 @@ change would show as the saved value although nothing was sent.
 | `PasswordField`      | The user's own password. Password managers may fill it.                           | `string`                   |
 | `CheckboxGroupField` | Several of a few options.                                                         | `string[]`                 |
 | `ListField`          | A list of strings, one input each: arguments, hosts.                              | `string[]`                 |
+| `FileField`          | One file, by picker or drop: a key, a certificate (see [Files](#files)).          | `File` or `null`           |
+| `JsonField`          | JSON written by hand, checked in the schema (see [JSON](#json)).                  | `string`                   |
 
 All of them take `name` (a path, `router.timeout` for nested values), `label`, `description`,
 `disabled`, and in the row layout `resetTo` and `resetLabel`. `resetTo` adds a button that puts a
@@ -266,6 +268,26 @@ Some details:
 
 A saved value without an option is kept and shown as it is. "None" is an option whose value is an
 empty string.
+
+An option can have a `group`, the heading it is listed under, and `keywords`, more words that find
+it. With `allowCustom` the typed text is offered as a value too. Pass a function to refuse some
+texts, it returns the reason:
+
+```tsx
+<ComboboxField
+  name="repository"
+  label="Repository"
+  searchPlaceholder="Search or paste a clone URL"
+  options={repositories.map((repo) => ({
+    value: repo.cloneUrl,
+    label: repo.name,
+    group: repo.account,
+  }))}
+  allowCustom={(text) => (text.startsWith('https://') ? undefined : 'Enter an https:// URL.')}
+/>
+```
+
+The reason only guides the typing. The schema still has to check the value.
 
 With `steps`, `SliderField` offers a fixed list of values instead of a range. Each step gets the
 same room on the track, so a scale that doubles (512 MB to 16 GB) stays usable, and a short label
@@ -320,6 +342,81 @@ and the common case is one click.
 - While Custom is chosen and its input is empty or not a number, the value is `NaN`, which
   `z.number()` rejects. Say what to enter in the schema:
   `z.number({ error: 'Enter an amount such as 500k.' })`.
+
+### Files
+
+`FileField` takes one file, by picker or drop, and shows its name and size with a button to remove
+it. An empty file, one above `maxBytes` and one that `accept` does not list are refused with a
+message, and the file chosen before stays.
+
+```tsx
+const schema = z.object({
+  key: z
+    .file()
+    .nullable()
+    .transform((file, ctx) => {
+      if (file) return file;
+      ctx.addIssue('Choose the key file.');
+      return z.NEVER;
+    }),
+});
+
+<FileField name="key" label="Private key" accept=".pem,.key" maxBytes={64 * 1024} />;
+```
+
+Start the value at `null`. Leave out the `transform` when the file is optional. The limit only
+saves the user a failed upload, your backend has to check the size as well.
+
+The form holds the `File` itself, so read it when you save. For text that is one line:
+
+```tsx
+onSubmit: async ({ key }) => save.mutateAsync({ private_key: await key.text() }),
+```
+
+A file that is not text goes into a JSON body as base64:
+
+```ts
+function toBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    // The result is a data URL, "data:<type>;base64,<data>".
+    reader.onload = () => resolve((reader.result as string).split(',')[1] ?? '');
+    reader.onerror = () => reject(new Error('The file could not be read.'));
+    reader.readAsDataURL(file);
+  });
+}
+```
+
+If reading fails (the file was moved or deleted meanwhile), `onSubmit` rejects and the form shows
+the failure like any other. Base64 adds a third to the size, so keep it for small files.
+
+In a test, `userEvent.upload(screen.getByLabelText('Private key'), file)` chooses a file.
+
+### JSON
+
+`JsonField` is a monospaced text area whose value is the text as typed. Check it in the schema with
+`parseJson`, which returns the value or an error with `message`, `line` and `column`. Use it instead
+of `JSON.parse`: the browser's message quotes the input, which may hold a token, and often does not
+say where the mistake is.
+
+```tsx
+import { JsonField, parseJson } from '@oakestra/ui/form';
+
+const schema = z.object({
+  config: z.string().transform((text, ctx) => {
+    const parsed = parseJson(text);
+    if (parsed.ok) return parsed.value;
+    // "This is not valid JSON (line 3, column 7)."
+    ctx.addIssue(parsed.error.message);
+    return z.NEVER;
+  }),
+});
+
+<JsonField name="config" label="Configuration" />;
+```
+
+Add `.pipe(configSchema)` to check the shape of the value too. When a message has several
+lines, each shows on its own line.
 
 ### Read-only
 
@@ -387,8 +484,9 @@ can lead people to it without knowing your navigation:
 
 ```tsx
 import { defineAddon } from '@oakestra/dashboard-sdk';
+import { lazy } from 'react';
 
-import { SettingsPage } from './pages/SettingsPage';
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 export default defineAddon({
   label: 'FLOps',
@@ -593,16 +691,56 @@ How "keep" and "clear" look in the request is up to your backend. `secretChangeS
 empty replacement. After a successful save the value goes back to `keep`, so the next save does not
 send the secret again. The read-only text of a secret is "Stored" or "Not set", never the value.
 
-For a value the user must see once, such as a freshly created API key, use `OneTimeSecret` (from
-`@oakestra/ui`) in the dialog or page that follows the creation. It shows the value with a copy
-button, optionally a download (`downloadAs`), and the standard warning that it is shown only once.
-`onSecured` fires after the user copied or downloaded it, which is the moment to enable "Done".
+For a value the user must see once, such as a freshly created API key, follow the create dialog
+with a `OneTimeSecretDialog` (from `@oakestra/ui`). Escape and a click beside it do not close it,
+so the key is not lost by accident:
 
 ```tsx
-import { OneTimeSecret } from '@oakestra/ui';
-
-<OneTimeSecret label="API key" value={created.key} downloadAs="api-key.txt" />;
+function CreateKeyDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [created, setCreated] = useState<CreatedKey | null>(null);
+  const create = useAddonMutation({
+    mutationFn: (values: KeyValues, client) =>
+      client.post('/keys', { body: values, schema: createdKeySchema }),
+    errorMessage: false,
+    sensitive: true,
+  });
+  const form = useSchemaForm({
+    schema: keySchema,
+    defaultValues: { name: '' },
+    onSubmit: (values) => create.mutateAsync(values),
+    onSaved: (_, key) => setCreated(key),
+  });
+  return (
+    <>
+      <FormDialog
+        open={open && created === null}
+        onOpenChange={(next) => !next && onClose()}
+        form={form}
+        title="Create API key"
+        submitLabel="Create key"
+      >
+        <TextField name="name" label="Name" />
+      </FormDialog>
+      <OneTimeSecretDialog
+        open={open && created !== null}
+        onClose={() => {
+          setCreated(null);
+          onClose();
+        }}
+        title={`API key ${created?.name} created`}
+        description="Paste it into the client's configuration."
+        label="API key"
+        value={created?.secret ?? ''}
+      />
+    </>
+  );
+}
 ```
+
+Instructions go in as `children`, below the secret. On a page, or in a dialog of your own with
+`<DialogContent dismissible={false}>`, use `OneTimeSecret`. It shows the value with a copy button,
+optionally a download (`downloadAs`), and the standard warning that it is shown only once.
+`onSecured` fires after the user copied or downloaded it.
 
 If the browser refuses to copy, the value is selected so that the keyboard shortcut works.
 

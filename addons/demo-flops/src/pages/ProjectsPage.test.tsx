@@ -2,7 +2,7 @@ import { renderInHost } from '@oakestra/dashboard-sdk/testing';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { ProjectsPage } from './ProjectsPage';
+import ProjectsPage from './ProjectsPage';
 
 describe('ProjectsPage', () => {
   it('lists the projects with their status and summary tiles', async () => {

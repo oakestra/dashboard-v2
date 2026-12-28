@@ -7,7 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 // component and never reaches the caller.
 const EMPTY = '__oakestra_empty__';
 
-type OptionSelectProps<Value extends string = string> = {
+type EmptyOption = { label: string } | undefined;
+
+interface OptionSelectProps<Value extends string = string, Empty extends EmptyOption = undefined> {
   options: readonly Option<Value>[];
   /** An empty string selects the `emptyOption`, or shows the placeholder without one. */
   value: Value | '';
@@ -24,16 +26,13 @@ type OptionSelectProps<Value extends string = string> = {
   'aria-labelledby'?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
-} & (
-  | {
-      /** Adds a first choice meaning "none", reported as an empty string. */
-      emptyOption: { label: string };
-      onValueChange: (value: Value | '') => void;
-    }
-  | { emptyOption?: undefined; onValueChange: (value: Value) => void }
-);
+  /** Adds a first choice meaning "none", reported as an empty string. */
+  emptyOption?: Empty;
+  // Not a union of two prop shapes: an inline handler would get no parameter type from it.
+  onValueChange: (value: Empty extends undefined ? Value : Value | '') => void;
+}
 
-function OptionSelect<Value extends string = string>({
+function OptionSelect<Value extends string = string, Empty extends EmptyOption = undefined>({
   options,
   value,
   onValueChange,
@@ -43,14 +42,16 @@ function OptionSelect<Value extends string = string>({
   disabled,
   label,
   ...trigger
-}: OptionSelectProps<Value>) {
+}: OptionSelectProps<Value, Empty>) {
   return (
     <Select
       name={name}
       disabled={disabled}
       value={value === '' ? (emptyOption ? EMPTY : '') : value}
       // '' is only on offer with `emptyOption`, whose handler takes it.
-      onValueChange={(next) => onValueChange((next === EMPTY ? '' : next) as Value)}
+      onValueChange={(next) =>
+        onValueChange((next === EMPTY ? '' : next) as Parameters<typeof onValueChange>[0])
+      }
     >
       <SelectTrigger aria-label={label} {...trigger}>
         <SelectValue placeholder={placeholder} />

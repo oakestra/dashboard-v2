@@ -6,12 +6,8 @@ import { lazy } from 'react';
 
 import { EnergyWidget, FootprintWidget } from './widgets/Widgets';
 
-const OverviewPage = lazy(() =>
-  import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage })),
-);
-const MethodologyPage = lazy(() =>
-  import('./pages/MethodologyPage').then((m) => ({ default: m.MethodologyPage })),
-);
+const OverviewPage = lazy(() => import('./pages/OverviewPage'));
+const MethodologyPage = lazy(() => import('./pages/MethodologyPage'));
 
 export default defineAddon({
   // First breadcrumb of the addon's pages.

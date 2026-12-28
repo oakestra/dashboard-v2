@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 
-import { CollectionSearch, useSearchText } from '../../src';
+import { CollectionSearch, useDebouncedValue, useSearchText } from '../../src';
 
 const meta = {
   title: 'Forms/CollectionSearch',
@@ -39,6 +39,22 @@ export const BoundToUrl: Story = {
         <CollectionSearch {...args} value={text} onValueChange={setText} />
         <p className="text-xs text-muted-foreground">
           ?q=<span className="font-mono">{query}</span>
+        </p>
+      </div>
+    );
+  },
+};
+
+/** A search the backend answers waits with `useDebouncedValue` until the typing pauses. */
+export const Debounced: Story = {
+  render: function Render(args) {
+    const [text, setText] = useState('');
+    const query = useDebouncedValue(text, 300);
+    return (
+      <div className="flex flex-col gap-2">
+        <CollectionSearch {...args} value={text} onValueChange={setText} />
+        <p className="text-xs text-muted-foreground">
+          Searched for: <span className="font-mono">{query}</span>
         </p>
       </div>
     );

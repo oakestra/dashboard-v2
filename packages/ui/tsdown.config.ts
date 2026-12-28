@@ -11,6 +11,7 @@ export default defineConfig({
     'src/data-table.ts',
     'src/command.ts',
     'src/combobox.ts',
+    'src/chat.ts',
     'src/map.ts',
     'src/location-map.ts',
     'src/flow.ts',

@@ -1,6 +1,5 @@
 import type { CommandResult } from '@oakestra/dashboard-sdk';
 import { useQueries, type QueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
 
 import {
   sourceKey,
@@ -11,7 +10,8 @@ import { commandContextFor, type CommandHost } from './context';
 import { resultEntries, type PaletteEntry } from './entries';
 import { searchSource } from './results';
 
-const DEBOUNCE_MS = 150;
+/** How long the input has to rest before the sources are searched. */
+export const SEARCH_DEBOUNCE_MS = 150;
 const DEFAULT_MIN_QUERY_LENGTH = 2;
 
 // Long enough that deleting a character shows the earlier results at once, short enough that the
@@ -38,15 +38,6 @@ function relatedResults(
     })
     .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt);
   return related[0]?.state.data as CommandResult[] | undefined;
-}
-
-export function useDebounced(value: string): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [value]);
-  return debounced;
 }
 
 export interface SourceSearch {

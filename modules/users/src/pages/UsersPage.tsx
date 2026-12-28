@@ -282,30 +282,17 @@ export function UsersPage() {
                 );
               }}
               emptyState={
-                rows.length > 0 ? (
-                  <EmptyState
-                    icon={<UsersIcon />}
-                    title="No users with this role"
-                    description="Nobody in your organization has this role yet."
-                    actions={
-                      <Button variant="outline" onClick={() => setRoleFilter(null)}>
-                        Clear filter
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <EmptyState
-                    icon={<UsersIcon />}
-                    title="No users yet"
-                    description="Create the first account for your organization."
-                    actions={
-                      <Button onClick={() => setCreateOpen(true)}>
-                        <PlusIcon aria-hidden />
-                        Create user
-                      </Button>
-                    }
-                  />
-                )
+                <EmptyState
+                  icon={<UsersIcon />}
+                  title="No users yet"
+                  description="Create the first account for your organization."
+                  actions={
+                    <Button onClick={() => setCreateOpen(true)}>
+                      <PlusIcon aria-hidden />
+                      Create user
+                    </Button>
+                  }
+                />
               }
               toolbar={
                 <Select

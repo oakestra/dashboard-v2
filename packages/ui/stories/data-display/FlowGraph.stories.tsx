@@ -140,6 +140,56 @@ export const HoverAndSelection: Story = {
   },
 };
 
+/**
+ * Tasks that wait for each other: an edge points from a task to the ones that need it. Without
+ * `column`, a task lands one column after the last thing it waits for.
+ */
+export const Dependencies: Story = {
+  args: {
+    label: 'Tasks and what they wait for',
+    nodes: [
+      { id: 'collect', label: 'Collect images', tone: 'success', description: 'Done' },
+      { id: 'label', label: 'Label images', tone: 'success', description: 'Done' },
+      {
+        id: 'baseline',
+        label: 'Train baseline',
+        tone: 'info',
+        pulse: true,
+        description: 'Running',
+      },
+      { id: 'augment', label: 'Augment data', tone: 'destructive', description: 'Failed' },
+      { id: 'compare', label: 'Compare models', description: 'Waiting' },
+      { id: 'report', label: 'Write report', description: 'Waiting' },
+    ],
+    edges: [
+      { id: 'collect-label', source: 'collect', target: 'label' },
+      { id: 'label-baseline', source: 'label', target: 'baseline', animated: true },
+      { id: 'label-augment', source: 'label', target: 'augment' },
+      { id: 'baseline-compare', source: 'baseline', target: 'compare', variant: 'dashed' },
+      {
+        id: 'augment-compare',
+        source: 'augment',
+        target: 'compare',
+        variant: 'dashed',
+        tone: 'destructive',
+        label: 'blocked',
+      },
+      { id: 'compare-report', source: 'compare', target: 'report', variant: 'dashed' },
+    ],
+  },
+  render: function Render(args) {
+    const [selected, setSelected] = useState<string | null>(null);
+    return (
+      <FlowGraph
+        {...args}
+        selectedId={selected}
+        onNodeClick={(node) => setSelected(node.id)}
+        onBackgroundClick={() => setSelected(null)}
+      />
+    );
+  },
+};
+
 const clusters = ['edge-munich', 'edge-berlin', 'edge-zurich', 'edge-vienna'];
 const blockers: Record<string, string | undefined> = {
   'edge-berlin': 'memory',

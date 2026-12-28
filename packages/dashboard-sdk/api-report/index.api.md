@@ -82,6 +82,7 @@ export interface AddonEvents {
 // @public (undocumented)
 export interface AddonEventsOptions<T> extends Pick<EventsOptions<T>, 'query' | 'parse' | 'schema'> {
     enabled?: boolean;
+    lastEventId?: string;
     onEvent: (event: ServerEvent<T>) => void;
 }
 
@@ -1050,7 +1051,11 @@ export type KnownRole = 'Admin' | 'Organization_Admin' | 'Application_Provider' 
 // @public
 export interface ListDataProps {
     // (undocumented)
+    readonly filtered: boolean;
+    // (undocumented)
     readonly globalFilter: string;
+    // (undocumented)
+    readonly onClearFilters: () => void;
     // (undocumented)
     readonly onGlobalFilterChange: (value: string) => void;
     // (undocumented)
@@ -1081,8 +1086,10 @@ export interface ListPagination {
 
 // @public (undocumented)
 export interface ListParams<F extends string> {
+    readonly clearFilters: () => void;
     // (undocumented)
     readonly dataList: ListDataProps;
+    readonly filtered: boolean;
     // (undocumented)
     readonly filters: { readonly [K in F]: ListFilterParam; };
     readonly search: string;
