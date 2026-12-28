@@ -43,7 +43,6 @@ export function DataList<TData extends object>(input: DataListProps<TData>): Rea
 export interface DataListProps<TData extends object> {
     // (undocumented)
     className?: string;
-    // (undocumented)
     data: readonly TData[] | undefined;
     emptyState?: React_2.ReactNode;
     getRowId: (row: TData) => string;
@@ -77,15 +76,12 @@ export interface DataListProps<TData extends object> {
     toolbar?: React_2.ReactNode;
 }
 
-// @public (undocumented)
-export interface DataListSortOption<TData> {
+// @public
+export interface DataListSortOption<TData> extends Pick<Option_2, 'value' | 'label'> {
     // (undocumented)
     desc?: boolean;
     // (undocumented)
-    id: string;
-    label: string;
-    // (undocumented)
-    value: (row: TData) => string | number;
+    sortValue: (row: TData) => string | number;
 }
 
 // @public (undocumented)
@@ -132,7 +128,6 @@ export interface DataTableProps<TData extends object> {
     className?: string;
     // (undocumented)
     columns: readonly DataTableColumnDef<TData>[];
-    // (undocumented)
     data: readonly TData[] | undefined;
     emptyState?: React_2.ReactNode;
     getRowId?: (row: TData, index: number) => string;
@@ -164,6 +159,16 @@ export interface DataTableProps<TData extends object> {
     // (undocumented)
     sorting?: SortingState;
     toolbar?: React_2.ReactNode;
+}
+
+// @public
+interface Option_2<Value extends string = string> {
+    description?: React_2.ReactNode;
+    // (undocumented)
+    disabled?: boolean;
+    label: string;
+    // (undocumented)
+    value: Value;
 }
 
 // (No @packageDocumentation comment for this package)

@@ -1,5 +1,5 @@
 import { useAddonBasePath, type AddonRoute, type CurrentUser } from '@oakestra/dashboard-sdk';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
@@ -10,6 +10,7 @@ import { presetSchema } from '../config/preset';
 import type { AuthSession } from '../auth/session';
 
 import { createAddonRegistry, deleteEntries, setEntry, type AddonRegistry } from './addon-registry';
+import { AddonRetryContext } from './addon-retry-context';
 import { AddonRegistryContext } from './addon-registry-context';
 import { AddonRouteHost } from './AddonRouteHost';
 
@@ -59,7 +60,7 @@ function loaded(registry: AddonRegistry, routes: AddonRoute[], label?: string) {
   setEntry(registry, {
     ...base,
     state: 'loaded',
-    definition: { id: 'flops', ...(label ? { label } : {}), routes },
+    definition: { ...(label ? { label } : {}), routes },
   });
 }
 
@@ -94,7 +95,7 @@ describe('<AddonRouteHost>', () => {
     setEntry(registry, {
       ...base,
       state: 'loaded',
-      definition: { id: 'flops', routes: [{ index: true, Component: Index }] },
+      definition: { routes: [{ index: true, Component: Index }] },
     });
     renderAt('/addons/flops', registry);
     expect(await screen.findByText('flops home at /addons/flops')).toBeInTheDocument();
@@ -107,7 +108,7 @@ describe('<AddonRouteHost>', () => {
       origin: 'preset',
       basePath: '/flops',
       state: 'loaded',
-      definition: { id: 'flops', routes: [{ index: true, Component: Index }] },
+      definition: { routes: [{ index: true, Component: Index }] },
     });
     const router = createMemoryRouter(
       [{ path: '/flops/*', element: <AddonRouteHost addonId="flops" forbidden={null} /> }],
@@ -128,7 +129,7 @@ describe('<AddonRouteHost>', () => {
       origin: 'preset',
       basePath: '/flops',
       state: 'loaded',
-      definition: { id: 'flops', routes: [{ path: 'jobs/:id', Component: Index }] },
+      definition: { routes: [{ path: 'jobs/:id', Component: Index }] },
     });
     const router = createMemoryRouter(
       [
@@ -154,7 +155,7 @@ describe('<AddonRouteHost>', () => {
       origin: 'preset',
       basePath: '/flops',
       state: 'loaded',
-      definition: { id: 'flops', routes: [{ path: 'jobs/:id', Component: Index }] },
+      definition: { routes: [{ path: 'jobs/:id', Component: Index }] },
     });
     const router = createMemoryRouter(
       [
@@ -219,7 +220,7 @@ describe('<AddonRouteHost>', () => {
 
   it('shows a not-found page for unknown addon subpaths', async () => {
     const registry = createAddonRegistry();
-    setEntry(registry, { ...base, state: 'loaded', definition: { id: 'flops', routes: [] } });
+    setEntry(registry, { ...base, state: 'loaded', definition: { routes: [] } });
     renderAt('/addons/flops/nope', registry);
     expect(await screen.findByTestId('addon-page-not-found')).toBeInTheDocument();
   });
@@ -229,7 +230,7 @@ describe('<AddonRouteHost>', () => {
     setEntry(registry, {
       ...base,
       state: 'loaded',
-      definition: { id: 'flops', routes: [{ index: true, Component: Index }] },
+      definition: { routes: [{ index: true, Component: Index }] },
     });
     renderAt('/addons/flops', registry);
     await screen.findByText(/flops home/);
@@ -240,7 +241,7 @@ describe('<AddonRouteHost>', () => {
 
   it('shows why an addon failed or is incompatible', () => {
     const registry = createAddonRegistry();
-    setEntry(registry, { ...base, state: 'failed', error: 'manifest 502' });
+    setEntry(registry, { ...base, state: 'failed', reason: 'unreachable', error: 'manifest 502' });
     const { unmount } = renderAt('/addons/flops', registry);
     expect(screen.getByTestId('addon-failed')).toHaveTextContent('manifest 502');
     unmount();
@@ -248,6 +249,52 @@ describe('<AddonRouteHost>', () => {
     setEntry(registry, { ...base, state: 'incompatible', error: 'needs SDK ^2.0.0' });
     renderAt('/addons/flops', registry);
     expect(screen.getByTestId('addon-incompatible')).toHaveTextContent('needs SDK ^2.0.0');
+  });
+
+  // entries.constructor is Object's constructor, which used to redirect to itself forever.
+  it.each(['constructor', 'toString', '__proto__'])('knows no addon called %s', (name) => {
+    const registry = createAddonRegistry();
+    registry.setState({ availability: 'available' });
+    const { router } = renderAt(`/addons/${name}`, registry);
+    expect(screen.getByTestId('addon-not-found')).toBeVisible();
+    expect(router.state.location.pathname).toBe(`/addons/${name}`);
+  });
+
+  describe('recovering from a failure', () => {
+    const renderFailed = (extra: { reloadRequired?: boolean; origin?: 'linked' }) => {
+      const registry = createAddonRegistry();
+      setEntry(registry, { ...base, state: 'failed', reason: 'timeout', error: 'x', ...extra });
+      const retry = vi.fn();
+      const router = createMemoryRouter(
+        [{ path: '/addons/:addonId/*', element: <AddonRouteHost forbidden={null} /> }],
+        { initialEntries: ['/addons/flops'] },
+      );
+      render(
+        <AddonRegistryContext.Provider value={registry}>
+          <AddonRetryContext.Provider value={retry}>
+            <RouterProvider router={router} />
+          </AddonRetryContext.Provider>
+        </AddonRegistryContext.Provider>,
+      );
+      return retry;
+    };
+
+    it('tries again on request', () => {
+      const retry = renderFailed({});
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(retry).toHaveBeenCalledWith('flops');
+    });
+
+    it('offers a reload when this page cannot run the code again', () => {
+      renderFailed({ reloadRequired: true });
+      expect(screen.getByRole('button', { name: 'Reload page' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    });
+
+    it('offers nothing for a linked addon', () => {
+      renderFailed({ origin: 'linked' });
+      expect(screen.queryByRole('button')).toBeNull();
+    });
   });
 
   describe('roles', () => {

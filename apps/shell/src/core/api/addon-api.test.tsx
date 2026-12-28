@@ -23,6 +23,7 @@ function setup() {
     api,
     addonBackendFetch,
     isFeatureEnabled: () => true,
+    featurePath: (id) => `/${id}`,
     links: {},
   });
   const { addon } = addonSource({

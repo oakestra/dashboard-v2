@@ -29,7 +29,7 @@ export function addonMounts(
   addons: RoutePreset['addons'],
 ): { name: string; mount: string }[] {
   return [
-    ...linked.map((addon) => ({ name: addon.definition.id, mount: addon.mount })),
+    ...linked.map((addon) => ({ name: addon.name, mount: addon.mount })),
     ...addons.flatMap((addon) => (addon.mount ? [{ name: addon.name, mount: addon.mount }] : [])),
   ];
 }
@@ -61,6 +61,8 @@ export function createAppRoutes(
       path: '/',
       Component: AppLayout,
       loader: requireAuth,
+      // SessionWatcher takes over once the layout is mounted.
+      shouldRevalidate: () => false,
       // Errors of the layout itself (or of requireAuth) replace the whole page, sidebar included.
       errorElement: <RouteErrorPage fullscreen />,
       // Shown while the session is restored and the first lazy route module loads.
@@ -89,7 +91,11 @@ export function createAppRoutes(
               path: 'addons/:addonId/*',
               element: <AddonRouteHost forbidden={forbidden} />,
             },
-            { path: '*', Component: NotFoundPage },
+            {
+              path: '*',
+              Component: NotFoundPage,
+              handle: { crumb: 'Page not found' } satisfies RouteHandle,
+            },
           ],
         },
       ],

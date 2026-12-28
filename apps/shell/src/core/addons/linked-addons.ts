@@ -1,9 +1,9 @@
 import { SDK_VERSION, type AddonDefinition } from '@oakestra/dashboard-sdk';
+import { parseAddonDefinition, resolveAddonContributions } from '@oakestra/dashboard-sdk/host';
 
 import type { ContributionRegistry } from '../extensions/registry';
 import { setEntry, type AddonRegistry } from './addon-registry';
-import { parseAddonDefinition } from './definition';
-import { errorMessage, resolveAddonContributions } from './loader';
+import { errorMessage } from './loader';
 import { addonSource, type ResolvedAddon } from './ui-addons';
 
 /**
@@ -11,21 +11,22 @@ import { addonSource, type ResolvedAddon } from './ui-addons';
  * the same definition a remote build would expose as `./addon`, only imported statically.
  */
 export interface LinkedAddon {
-  /** The package's default export. Its `id` is the addon name and the preset's module id. */
+  /** The addon name and the preset's module id. */
+  name: string;
+  /** The package's default export. */
   definition: AddonDefinition;
   /** Top-level path its pages are served at, e.g. `/help`. `/addons/<name>` redirects there. */
   mount: string;
 }
 
 /**
- * Linked addons are built together with the shell, so they report the shell's SDK version as both
- * their version and their SDK range: there is nothing to be incompatible with.
+ * Linked addons are built together with the shell, so they report the shell's SDK version as their
+ * own and no SDK range: there is nothing to be incompatible with.
  */
-function resolveLinkedAddon({ definition, mount }: LinkedAddon): ResolvedAddon {
+function resolveLinkedAddon({ name, mount }: LinkedAddon): ResolvedAddon {
   return {
-    name: definition.id,
+    name,
     version: SDK_VERSION,
-    sdk: SDK_VERSION,
     // Nothing to fetch. The loader never loads a linked entry, see AddonLoader.sync.
     entry: '',
     origin: 'linked',
@@ -54,7 +55,12 @@ export function registerLinkedAddons(
       setEntry(registries.addons, { ...resolved, state: 'loaded', definition });
     } catch (error) {
       console.error(`[addons] linked addon "${resolved.name}" is invalid`, error);
-      setEntry(registries.addons, { ...resolved, state: 'failed', error: errorMessage(error) });
+      setEntry(registries.addons, {
+        ...resolved,
+        state: 'failed',
+        reason: 'invalid',
+        error: errorMessage(error),
+      });
     }
   }
 }

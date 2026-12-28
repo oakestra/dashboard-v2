@@ -25,6 +25,12 @@ export function ResourcesSection() {
         <TextField name="vcpus" label="vCPUs" inputMode="numeric" />
         <TextField name="storage" label="Storage (MB)" inputMode="numeric" />
         <TextField name="vgpus" label="vGPUs" inputMode="numeric" />
+        <TextField
+          name="vram"
+          label="VRAM per GPU (MiB)"
+          inputMode="decimal"
+          description="Free memory each GPU must have. Without a vGPU count it asks for one GPU."
+        />
         <TextField name="vtpus" label="vTPUs" inputMode="numeric" />
         <TextField name="bandwidth_in" label="Bandwidth in (kbit/s)" inputMode="numeric" />
         <TextField name="bandwidth_out" label="Bandwidth out (kbit/s)" inputMode="numeric" />

@@ -1,6 +1,8 @@
 import type * as React from 'react';
 import { cn } from '../lib/utils';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './dialog';
+// By package name: this subpath is its own chunk, and a second copy of the dialog would not see
+// the page chrome (where focus goes on close) that the host provided.
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@oakestra/ui';
 import { Command as CommandPrimitive } from 'cmdk';
 import { SearchIcon } from 'lucide-react';
 

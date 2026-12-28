@@ -13,6 +13,7 @@ describe('login', () => {
     const { user, router } = renderApp({ modules, route: '/profile?tab=x', user: null });
 
     await screen.findByRole('heading', { name: 'Log in' });
+    expect(document.title).toBe('Log in - Oakestra');
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.search).toBe('?redirectTo=%2Fprofile%3Ftab%3Dx');
 
@@ -75,10 +76,13 @@ describe('login', () => {
     expect(router.state.location.pathname).toBe('/profile');
   });
 
-  it('never redirects to another origin after login', async () => {
-    const { router } = renderApp({ modules, route: '/login?redirectTo=//evil.example' });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
-  });
+  it.each(['//evil.example', '/%5Cevil.example', '/%09/evil.example'])(
+    'never redirects to another origin after login: %s',
+    async (target) => {
+      const { router } = renderApp({ modules, route: `/login?redirectTo=${target}` });
+      await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    },
+  );
 
   it('logs out from the user menu and clears the session', async () => {
     const consoleError = vi.spyOn(console, 'error');

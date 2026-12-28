@@ -1,9 +1,9 @@
 import { useCurrentUser, useNotify } from '@oakestra/dashboard-sdk';
+import { ErrorBoundary } from '@oakestra/dashboard-sdk/host';
 import { Button, Kbd } from '@oakestra/ui';
 import { SearchIcon } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
-import { ErrorBoundary } from '../../core/extensions/ErrorBoundary';
 import { modKeyHint } from './shortcuts';
 
 const LABEL = 'Find or run anything';
@@ -67,12 +67,12 @@ export function CommandPalette() {
         // The first open would otherwise wait for the chunk with the palette already asked for.
         onPointerEnter={() => void loadDialog()}
         onFocus={() => void loadDialog()}
-        className="text-muted-foreground size-8 px-0 md:w-60 md:justify-start md:px-2"
+        className="text-muted-foreground size-8 px-0 @2xl/header:w-60 @2xl/header:justify-start @2xl/header:px-2"
         data-testid="command-palette-trigger"
       >
         <SearchIcon aria-hidden />
-        <span className="hidden font-normal md:inline">{LABEL}</span>
-        <Kbd className="ml-auto hidden md:inline-flex">{modKeyHint('k')}</Kbd>
+        <span className="hidden font-normal @2xl/header:inline">{LABEL}</span>
+        <Kbd className="ml-auto hidden @2xl/header:inline-flex">{modKeyHint('k')}</Kbd>
       </Button>
       {open && user ? (
         // Without this a failed chunk download would take the page down with it, and it is not

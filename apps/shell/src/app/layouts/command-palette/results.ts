@@ -4,10 +4,8 @@ import type {
   CommandResultTone,
   CommandSource,
 } from '@oakestra/dashboard-sdk';
+import { callable, parseAppPath, reactComponent } from '@oakestra/dashboard-sdk/host';
 import { z } from 'zod';
-
-import { callable, reactComponent } from '../../../core/addons/definition';
-import { isAppPath } from './context';
 
 export const SEARCH_TIMEOUT_MS = 5_000;
 
@@ -26,7 +24,10 @@ const resultSchema = z
       .enum(['warning', 'destructive'] as const satisfies readonly CommandResultTone[])
       .optional()
       .catch(undefined),
-    path: z.string().refine(isAppPath, 'must be an absolute path of the dashboard').optional(),
+    path: z
+      .string()
+      .refine((path) => parseAppPath(path) !== null, 'must be an absolute path of the dashboard')
+      .optional(),
     run: callable.optional(),
   })
   .refine((result) => (result.path === undefined) !== (result.run === undefined), {

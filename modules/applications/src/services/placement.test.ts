@@ -13,9 +13,9 @@ import {
   limitCeilings,
   limitsCanHelp,
   memoryToPosition,
-  placementFailureStatus,
   positionToMemory,
 } from './placement';
+import { placementFailureStatus } from './status';
 
 function cluster(name: string, vcpus: number, memory: number, extra: Partial<Cluster> = {}) {
   return {
@@ -147,6 +147,43 @@ describe('evaluatePlacement', () => {
   });
 });
 
+describe('GPU check', () => {
+  const gpus = (free: number[], extra: Partial<Cluster> = {}) =>
+    cluster('gpu', 8, 8_000, { gpu_vram_free: free, ...extra });
+  const passes = (request: Partial<Service>, on: Cluster) =>
+    evaluatePlacement(service(request), [on])[0]?.state === 'passes';
+
+  it('needs as many GPUs as requested, each with the VRAM free', () => {
+    expect(passes({ vgpus: 2, vram: 8_000 }, gpus([4_000, 12_000]))).toBe(false);
+    expect(passes({ vgpus: 2, vram: 4_000 }, gpus([4_000, 12_000]))).toBe(true);
+    expect(passes({ vgpus: 1 }, cluster('none', 8, 8_000))).toBe(false);
+    const rows = evaluatePlacement(service({ vgpus: 1 }), [cluster('none', 8, 8_000)]);
+    expect(describeRowResult(rows[0]!)).toBe('Blocked by GPU');
+    expect(explainPlacement(service({ vgpus: 1 }), rows).detail).toBe(
+      'Blocked by GPU on 1 cluster.',
+    );
+  });
+
+  it('takes VRAM without a count for one GPU', () => {
+    expect(passes({ vram: 8_000 }, gpus([12_000]))).toBe(true);
+    expect(passes({ vram: 16_000 }, gpus([12_000]))).toBe(false);
+  });
+
+  it('spreads the installed VRAM where a cluster does not report the free one', () => {
+    const old = (extra: Partial<Cluster>) => cluster('old', 8, 8_000, { vram: 16_000, ...extra });
+    expect(passes({ vgpus: 2, vram: 8_000 }, old({ vgpus: 2 }))).toBe(true);
+    expect(passes({ vgpus: 2, vram: 9_000 }, old({ total_gpu_cores: 2 }))).toBe(false);
+  });
+
+  it('only concerns containers, for others vGPU stays not evaluated', () => {
+    const vm = { virtualization: 'crosvm', vgpus: 1 };
+    const host = cluster('vm', 8, 8_000, { virtualization: ['crosvm'] });
+    expect(passes(vm, host)).toBe(true);
+    expect(describeNotEvaluated(service(vm))).toBe('Not evaluated by these checks: vGPU.');
+    expect(describeNotEvaluated(service({ vgpus: 1 }))).toBeUndefined();
+  });
+});
+
 describe('direct constraint', () => {
   const pinned = (name: string, extra: Partial<Service> = {}) =>
     service({
@@ -171,6 +208,7 @@ describe('direct constraint', () => {
     const rows = evaluatePlacement(munichgw, fleet);
 
     expect(rows.at(-1)).toMatchObject({ state: 'silent', isTarget: true });
+    expect(describeRowResult(rows.at(-1)!)).toBe('Target, not reporting');
     expect(describeRowResult(row(rows, 'test-cluster'))).toBe('Blocked by direct constraint');
     const { title, detail } = explainPlacement(munichgw, rows);
     expect(title).toBe('Target cluster edge-munich is not reporting');
@@ -346,7 +384,7 @@ describe('describeNotEvaluated', () => {
       }),
     );
     expect(text).toBe(
-      'Not evaluated by these checks: vGPU, storage, bandwidth, latency constraint, geo constraint, clusters constraint, and target node.',
+      'Not evaluated by these checks: storage, bandwidth, latency constraint, geo constraint, clusters constraint, and target node.',
     );
   });
 });

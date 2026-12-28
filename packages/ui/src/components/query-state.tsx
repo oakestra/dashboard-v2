@@ -1,4 +1,6 @@
+import { TriangleAlertIcon } from 'lucide-react';
 import type * as React from 'react';
+import { Button } from './button';
 import { ForbiddenState, NotFoundState, type BackLink } from './page-message';
 import { QueryErrorAlert } from './query-error-alert';
 import { BodySkeleton, SectionSkeleton, type SkeletonPreset } from './skeletons';
@@ -12,6 +14,8 @@ interface QueryLike<T> {
   data: T | undefined;
   error: unknown;
   refetch: () => unknown;
+  /** Shows a spinner on the retry button of the `staleNotice` while true. */
+  isFetching?: boolean;
 }
 
 type DataOf<Q extends readonly QueryLike<unknown>[]> = {
@@ -41,6 +45,17 @@ interface QueryStateOptions {
   notFound?: NotFoundOption;
   /** Defaults to an error whose `status` is 404, which is what `ApiError` carries. */
   isNotFound?: (error: unknown) => boolean;
+  /**
+   * Keeps loaded content on screen for every failed refetch, a 403 or 404 too. For pages with a
+   * form, which would otherwise lose its draft. A refetch that succeeds with `null` still shows
+   * `notFound`.
+   */
+  keepOnError?: boolean;
+  /**
+   * Shows a line above the content while a refetch failed and the data is the last known. Only
+   * for queries with `meta.silent`; for any other the host already toasts the failure.
+   */
+  staleNotice?: boolean;
 }
 
 interface SingleQueryStateProps<T> extends QueryStateOptions {
@@ -66,10 +81,34 @@ function statusOf(error: unknown): number | undefined {
   return typeof status === 'number' ? status : undefined;
 }
 
+function StaleNotice({ queries }: { queries: readonly QueryLike<unknown>[] }) {
+  return (
+    <div
+      role="status"
+      data-slot="stale-notice"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-warning/40 bg-card py-1 pr-1 pl-3 text-sm"
+    >
+      <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-warning" />
+      <span className="min-w-0 flex-1">Could not refresh. Showing the last known data.</span>
+      <Button
+        variant="ghost"
+        size="sm"
+        pending={queries.some((query) => query.isFetching)}
+        onClick={() => {
+          for (const query of queries) void query.refetch();
+        }}
+      >
+        Try again
+      </Button>
+    </div>
+  );
+}
+
 /**
  * Renders the loading, error, forbidden and not-found states of one or more queries, and
- * `children` once every query has data. Put it below the page header (or inside a section), so
- * the title stays where it is while the state changes.
+ * `children` once every query has data. A failed refetch leaves the content on screen, unless it
+ * is a 403 or, with `notFound`, a 404. Put it below the page header (or inside a section), so the
+ * title stays where it is while the state changes.
  */
 function QueryState<T>(props: FoundQueryStateProps<T>): React.ReactNode;
 function QueryState<T>(props: SingleQueryStateProps<T>): React.ReactNode;
@@ -86,7 +125,16 @@ function QueryState(
         }
     ),
 ): React.ReactNode {
-  const { scope = 'page', skeleton, placeholder, errorTitle, notFound, isNotFound } = props;
+  const {
+    scope = 'page',
+    skeleton,
+    placeholder,
+    errorTitle,
+    notFound,
+    isNotFound = (error) => statusOf(error) === 404,
+    keepOnError = false,
+    staleNotice = false,
+  } = props;
   const queries = 'query' in props ? [props.query] : props.queries;
 
   const missingView = notFound ? (
@@ -95,17 +143,19 @@ function QueryState(
     </NotFoundState>
   ) : null;
 
-  const failed = queries.filter((query) => query.status === 'error');
-  const firstError = failed[0]?.error;
-  if (failed.length > 0) {
-    const missing = isNotFound ? isNotFound(firstError) : statusOf(firstError) === 404;
-    if (missing && missingView) return missingView;
+  // A failed refetch also sets `error`, but keeps the data of the last success.
+  const errored = queries.filter((query) => query.status === 'error');
+  const failed = errored.filter((query) => query.data === undefined);
+  for (const { error } of keepOnError ? failed : errored) {
+    if (missingView && isNotFound(error)) return missingView;
     // Retrying cannot grant access, so a 403 gets no button.
-    if (statusOf(firstError) === 403) return <ForbiddenState />;
+    if (statusOf(error) === 403) return <ForbiddenState />;
+  }
+  if (failed.length > 0) {
     return (
       <QueryErrorAlert
         title={errorTitle}
-        error={firstError}
+        error={failed[0]?.error}
         onRetry={() => {
           for (const query of failed) void query.refetch();
         }}
@@ -126,7 +176,13 @@ function QueryState(
   if (missingView && 'query' in props && (data[0] === null || data[0] === undefined)) {
     return missingView;
   }
-  return (props.children as (...data: unknown[]) => React.ReactNode)(...data);
+  // The same tree with and without the notice, so the content does not remount when it appears.
+  return (
+    <>
+      {staleNotice && errored.length > 0 ? <StaleNotice queries={errored} /> : null}
+      {(props.children as (...data: unknown[]) => React.ReactNode)(...data)}
+    </>
+  );
 }
 
 export { QueryState };

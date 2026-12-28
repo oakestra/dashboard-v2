@@ -106,12 +106,13 @@ redirect to, for example `"/applications"`. The preset is rejected without it, a
 By default the dashboard asks the addons manager (`/ui-addons`) which addon UIs are active and
 polls it. Set `"addonDiscovery": false` for deployments that run no addons manager. Pair that with
 dropping `addon-manager` from `modules`. Preset addons keep working either way; one that failed to
-load is retried every `ADDONS_POLL_INTERVAL_MS` until it succeeds.
+load because its server did not answer is tried again, after `ADDONS_POLL_INTERVAL_MS` first and then
+with growing waits.
 
 ## Preset addons
 
 `addons` lists addon UIs that ship with the deployment. An entry is what the addons manager would
-report (`name`, `version`, `sdk`, see [Packaging](packaging.md)) plus:
+report (`name`, `version` and, optionally, `sdk`, see [Packaging](packaging.md)) plus:
 
 - `entry`: the URL of the addon's `mf-manifest.json`, either an absolute `http(s)` URL or a path on
   the dashboard's origin, such as `/bundled-addons/acme-infra/mf-manifest.json`.
@@ -120,7 +121,8 @@ report (`name`, `version`, `sdk`, see [Packaging](packaging.md)) plus:
   overlap a route of an enabled module and no two addons may share one. The check runs at startup.
   A visit to `/addons/<name>` of a mounted addon redirects to its mount.
 
-The SDK compatibility check still applies. A preset addon is loaded as soon as the user is logged
+The SDK compatibility check still applies: the addon's manifest says which SDK it needs. `sdk` in the
+entry only saves the download when it already excludes the dashboard. A preset addon is loaded as soon as the user is logged
 in, without the addons manager. If `/ui-addons` also reports an addon with the same name, the
 preset entry wins (the dashboard logs a warning), because the preset pins the version.
 
@@ -215,8 +217,8 @@ volumes:
 **Derived image.** To ship your own addons without separate containers, build an image on top of
 the dashboard. Build each addon (`pnpm build`) and copy its `dist/` to
 `/usr/share/nginx/html/bundled-addons/<name>/`. nginx caches only the content-hashed files below
-`assets/` for a year; the entry files (`mf-manifest.json`, `remoteEntry.js`) and everything else in
-the folder, such as `index.html`, are revalidated on every load. An `index.html` there is served
+`assets/` for a year; everything else in the folder, such as `mf-manifest.json` and `index.html`, is
+revalidated on every load. An `index.html` there is served
 but may not be framed:
 
 ```dockerfile

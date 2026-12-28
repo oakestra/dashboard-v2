@@ -42,7 +42,7 @@ const nodeElement = (id: string) => {
 
 describe('FlowGraph', () => {
   it('renders every node inside a labelled group', async () => {
-    render(<FlowGraph ariaLabel="Topology" nodes={nodes} edges={edges} />);
+    render(<FlowGraph label="Topology" nodes={nodes} edges={edges} />);
 
     const graph = await screen.findByRole('group', { name: 'Topology' });
     for (const label of ['shop', 'frontend', '2/2 running', 'edge-munich', 'worker-1']) {
@@ -70,7 +70,7 @@ describe('FlowGraph', () => {
         ],
       },
     ];
-    render(<FlowGraph ariaLabel="Topology" nodes={metered} edges={edges} />);
+    render(<FlowGraph label="Topology" nodes={metered} edges={edges} />);
     await screen.findByText('frontend');
 
     const svc = nodeElement('svc');
@@ -81,9 +81,7 @@ describe('FlowGraph', () => {
 
   it('calls onNodeClick on click and on Enter, but not for a click on the link', async () => {
     const onNodeClick = vi.fn();
-    render(
-      <FlowGraph ariaLabel="Topology" nodes={nodes} edges={edges} onNodeClick={onNodeClick} />,
-    );
+    render(<FlowGraph label="Topology" nodes={nodes} edges={edges} onNodeClick={onNodeClick} />);
     await screen.findByText('frontend');
 
     // fireEvent rather than user-event: d3-zoom's mousedown handler needs `event.view`, which
@@ -105,7 +103,7 @@ describe('FlowGraph', () => {
   it('renders node links with the host renderLink', async () => {
     render(
       <FlowGraph
-        ariaLabel="Topology"
+        label="Topology"
         nodes={nodes}
         edges={edges}
         renderLink={({ href, children }) => <button data-href={href}>{children} (router)</button>}
@@ -119,7 +117,7 @@ describe('FlowGraph', () => {
   });
 
   it('marks the selected node', async () => {
-    render(<FlowGraph ariaLabel="Topology" nodes={nodes} edges={edges} selectedId="svc" />);
+    render(<FlowGraph label="Topology" nodes={nodes} edges={edges} selectedId="svc" />);
     await screen.findByText('frontend');
 
     expect(nodeElement('svc').querySelector('[data-slot="flow-node"]')).toHaveClass(
@@ -131,7 +129,7 @@ describe('FlowGraph', () => {
   });
 
   it('keeps node positions when only statuses change', async () => {
-    const { rerender } = render(<FlowGraph ariaLabel="Topology" nodes={nodes} edges={edges} />);
+    const { rerender } = render(<FlowGraph label="Topology" nodes={nodes} edges={edges} />);
     await screen.findByText('frontend');
     const before = nodeElement('svc').style.transform;
 
@@ -139,7 +137,7 @@ describe('FlowGraph', () => {
     const recolored = [...nodes]
       .reverse()
       .map((node) => ({ ...node, tone: 'destructive' as const }));
-    rerender(<FlowGraph ariaLabel="Topology" nodes={recolored} edges={edges} />);
+    rerender(<FlowGraph label="Topology" nodes={recolored} edges={edges} />);
 
     expect(nodeElement('svc').style.transform).toBe(before);
     expect(nodeElement('svc').querySelector('[data-slot="flow-node"]')).toHaveClass(
@@ -149,7 +147,7 @@ describe('FlowGraph', () => {
 
   it('fades what is not connected to the hovered node and restores it on leave', async () => {
     const extra: FlowNode[] = [...nodes, { id: 'other', label: 'lonely' }];
-    render(<FlowGraph ariaLabel="Topology" nodes={extra} edges={edges} />);
+    render(<FlowGraph label="Topology" nodes={extra} edges={edges} />);
     await screen.findByRole('group', { name: 'Topology' });
     const surface = (id: string) => nodeElement(id).querySelector('[data-slot="flow-node"]');
 
@@ -173,7 +171,7 @@ describe('FlowGraph interactions', () => {
   const card = (node: FlowNode) => (node.id === 'app' ? null : <span>Card of {node.label}</span>);
 
   it('opens the hover card after a delay, keeps it through a short grace and closes on leave', async () => {
-    render(<FlowGraph ariaLabel="Topology" nodes={nodes} edges={edges} renderHoverCard={card} />);
+    render(<FlowGraph label="Topology" nodes={nodes} edges={edges} renderHoverCard={card} />);
     await screen.findByRole('group', { name: 'Topology' });
     vi.useFakeTimers();
 
@@ -204,7 +202,7 @@ describe('FlowGraph interactions', () => {
   });
 
   it('shows no card where renderHoverCard returns null', async () => {
-    render(<FlowGraph ariaLabel="Topology" nodes={nodes} edges={edges} renderHoverCard={card} />);
+    render(<FlowGraph label="Topology" nodes={nodes} edges={edges} renderHoverCard={card} />);
     await screen.findByRole('group', { name: 'Topology' });
     vi.useFakeTimers();
 
@@ -219,7 +217,7 @@ describe('FlowGraph interactions', () => {
     const onBackgroundClick = vi.fn();
     render(
       <FlowGraph
-        ariaLabel="Topology"
+        label="Topology"
         nodes={nodes}
         edges={edges}
         renderHoverCard={card}
@@ -239,11 +237,39 @@ describe('FlowGraph interactions', () => {
     expect(onBackgroundClick).toHaveBeenCalledOnce();
   });
 
+  it('closes the card on click and shows none for the selected node', async () => {
+    const onNodeClick = vi.fn();
+    const props = { label: 'Topology', nodes, edges, renderHoverCard: card, onNodeClick };
+    const { rerender } = render(<FlowGraph {...props} />);
+    await screen.findByRole('group', { name: 'Topology' });
+    vi.useFakeTimers();
+    const hover = (id: string) => {
+      fireEvent.mouseEnter(nodeElement(id));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+    };
+
+    hover('svc');
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    fireEvent.click(nodeElement('svc'));
+    expect(onNodeClick).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    rerender(<FlowGraph {...props} selectedId="svc" />);
+    fireEvent.mouseLeave(nodeElement('svc'));
+    hover('svc');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    fireEvent.mouseLeave(nodeElement('svc'));
+    hover('cluster');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Card of edge-munich');
+  });
+
   it('calls onBackgroundClick for a click on the empty pane', async () => {
     const onBackgroundClick = vi.fn();
     render(
       <FlowGraph
-        ariaLabel="Topology"
+        label="Topology"
         nodes={nodes}
         edges={edges}
         onBackgroundClick={onBackgroundClick}
@@ -257,7 +283,7 @@ describe('FlowGraph interactions', () => {
 
   it('traces the selected node while nothing is hovered', async () => {
     const extra: FlowNode[] = [...nodes, { id: 'other', label: 'lonely' }];
-    render(<FlowGraph ariaLabel="Topology" nodes={extra} edges={edges} selectedId="app" />);
+    render(<FlowGraph label="Topology" nodes={extra} edges={edges} selectedId="app" />);
     await screen.findByRole('group', { name: 'Topology' });
     const surface = (id: string) => nodeElement(id).querySelector('[data-slot="flow-node"]');
 
@@ -282,13 +308,13 @@ describe('FlowGraph inspector', () => {
 
   it('keeps the frame height when a selection opens the panel', async () => {
     const { rerender } = render(
-      <FlowGraph ariaLabel="Test graph" nodes={nodes} edges={edges} inspector={null} />,
+      <FlowGraph label="Test graph" nodes={nodes} edges={edges} inspector={null} />,
     );
     await screen.findByRole('group', { name: 'Test graph' });
     const idle = frameHeight();
     rerender(
       <FlowGraph
-        ariaLabel="Test graph"
+        label="Test graph"
         nodes={nodes}
         edges={edges}
         selectedId="svc"
@@ -301,7 +327,7 @@ describe('FlowGraph inspector', () => {
   });
 
   it('stays flat without a panel', async () => {
-    render(<FlowGraph ariaLabel="Test graph" nodes={nodes} edges={edges} />);
+    render(<FlowGraph label="Test graph" nodes={nodes} edges={edges} />);
     await screen.findByRole('group', { name: 'Test graph' });
     expect(Number.parseInt(frameHeight())).toBeLessThan(440);
   });

@@ -1,12 +1,10 @@
 import { renderInHost } from '@oakestra/dashboard-sdk/testing';
 import { screen } from '@testing-library/react';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 import { describe, expect, it } from 'vitest';
 
 import { ApplicationTab } from './ApplicationTab';
 
 const hostFor = (name: string) => ({
-  addon: { addonId: ADDON_ID },
   api: {
     applications: {
       get: () => Promise.resolve({ _id: 'app-1', application_name: name } as never),
@@ -19,7 +17,7 @@ describe('ApplicationTab', () => {
     renderInHost(<ApplicationTab applicationId="app-1" />, hostFor('mlbatch'));
     expect(await screen.findByText('Defect detection plant Leipzig')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open project' }).getAttribute('href')).toBe(
-      `/addons/${ADDON_ID}/projects/defect-leipzig`,
+      '/addons/test-addon/projects/defect-leipzig',
     );
   });
 

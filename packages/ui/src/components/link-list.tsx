@@ -37,10 +37,12 @@ interface LinkListItemProps {
   icon?: React.ReactNode;
   /**
    * Content before the text that means something, such as a `StatusBadge`. It is part of the
-   * link's name. Give `leadingClassName` a width (`w-28`) so the titles of several rows line up.
+   * link's name. Give `leadingWidth` so the titles of several rows line up;
+   * in a narrow list it goes above the title instead.
    */
   leading?: React.ReactNode;
-  leadingClassName?: string;
+  /** A CSS length such as `7rem`, for `leading` beside the title. */
+  leadingWidth?: string;
   /** Content after the text, before the arrow, such as a `StatusBadge` or a count. */
   trailing?: React.ReactNode;
   /** Opens in a new tab and shows an external-link icon. */
@@ -54,7 +56,7 @@ function LinkListItem({
   description,
   icon,
   leading,
-  leadingClassName,
+  leadingWidth,
   trailing,
   external = false,
   className,
@@ -73,16 +75,28 @@ function LinkListItem({
           {icon}
         </span>
       ) : null}
-      {leading ? (
-        <span className={cn('flex shrink-0 items-center', leadingClassName)}>{leading}</span>
-      ) : null}
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{title}</span>
-        {description ? (
-          <span className="block truncate text-xs leading-5 text-muted-foreground">
-            {description}
+      <span className="flex min-w-0 flex-1 flex-col gap-1 @md:flex-row @md:items-center @md:gap-3">
+        {leading ? (
+          // The minimum lets a label longer than the given width push its title, not cover it.
+          <span
+            className={cn(
+              'flex min-w-fit shrink-0 items-center',
+              // Only beside the title: above it, a width would have nothing to line up.
+              leadingWidth && '@md:w-(--oak-leading-width)',
+            )}
+            style={{ '--oak-leading-width': leadingWidth } as React.CSSProperties}
+          >
+            {leading}
           </span>
         ) : null}
+        <span className="min-w-0 @md:flex-1">
+          <span className="block truncate text-sm font-medium">{title}</span>
+          {description ? (
+            <span className="block truncate text-xs leading-5 text-muted-foreground">
+              {description}
+            </span>
+          ) : null}
+        </span>
       </span>
       {trailing ? <span className="flex shrink-0 items-center gap-2">{trailing}</span> : null}
       {external ? (
@@ -102,7 +116,7 @@ function LinkListItem({
     </>
   );
   return (
-    <li data-slot="link-list-item">
+    <li data-slot="link-list-item" className="@container">
       {external ? (
         <a href={href} target="_blank" rel="noreferrer" className={linkClassName}>
           {content}

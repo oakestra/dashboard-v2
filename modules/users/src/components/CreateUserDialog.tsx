@@ -20,7 +20,7 @@ import {
 } from '@oakestra/ui';
 import { FormDialog, TextField, useSchemaForm } from '@oakestra/ui/form';
 import { CircleCheckIcon, DicesIcon, DownloadIcon } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Controller, useController, useFormContext } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -45,6 +45,7 @@ interface CreateUserDialogProps {
 
 export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) {
   const create = useCreateUser();
+  const secret = useRef<HTMLDivElement>(null);
   const [created, setCreated] = useState<Credentials | null>(null);
   const form = useSchemaForm({
     schema,
@@ -90,7 +91,15 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
         <RolesField />
       </FormDialog>
       <Dialog open={open && created !== null} onOpenChange={(next) => !next && closeCredentials()}>
-        <DialogContent>
+        {/* The password is shown only once, so a stray click must not close this. */}
+        <DialogContent
+          dismissible={false}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            // Focus the copy button of the password.
+            secret.current?.querySelector('button')?.focus();
+          }}
+        >
           {created ? (
             <div className="grid gap-4" data-testid="user-created">
               <DialogHeader>
@@ -108,7 +117,7 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
                   <CredentialValue label="email" value={created.email} />
                 </Fact>
               </FactList>
-              <OneTimeSecret label="Password" value={created.password} />
+              <OneTimeSecret ref={secret} label="Password" value={created.password} />
               <DialogFooter>
                 <Button
                   variant="outline"
@@ -168,7 +177,7 @@ function RolesField() {
       name="roles"
       render={({ field, fieldState }) => (
         <div className="grid gap-2">
-          <RoleSelect value={field.value} onChange={field.onChange} />
+          <RoleSelect value={field.value} onValueChange={field.onChange} />
           <FieldError errors={[fieldState.error]} />
         </div>
       )}

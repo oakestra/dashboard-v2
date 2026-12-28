@@ -4,7 +4,7 @@ import { useHeadingLevel } from '../lib/heading-level';
 import { focusRingClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 import { Button } from './button';
-import { PageLink } from './page-chrome';
+import { PageLink, useDocumentTitle } from './page-chrome';
 
 interface PageMessageProps extends Omit<React.ComponentProps<'div'>, 'title'> {
   icon?: React.ReactNode;
@@ -40,6 +40,8 @@ function PageMessage({
 }: PageMessageProps) {
   const level = useHeadingLevel(standalone ? 1 : undefined, 2);
   const Heading = `h${level}` as const;
+  // Inside a page the browser tab keeps the page's own title.
+  useDocumentTitle(standalone && typeof title === 'string' ? title : undefined);
   return (
     <div data-slot="page-message" className={cn('py-10', className)} {...props}>
       <div className="w-full max-w-xl">

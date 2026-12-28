@@ -6,9 +6,10 @@ import { useStore } from 'zustand';
 
 import { useModuleEnabled } from '../modules';
 import { ContributionBoundary } from '../extensions/ContributionBoundary';
-import { addonLabel, type AddonEntry } from './addon-registry';
+import { addonLabel, getEntry, type AddonEntry } from './addon-registry';
 import { useAddonRegistry } from './addon-registry-context';
 import { AddonForbiddenContext, addonRouteObjects, useSessionUser } from './addon-routes';
+import { useRetryAddon } from './addon-retry-context';
 import { addonBasePath, addonSource } from './ui-addons';
 
 interface AddonRouteHostProps {
@@ -31,7 +32,7 @@ export function AddonRouteHost({ forbidden, addonId: fixedId }: AddonRouteHostPr
   const { pathname, search, hash } = useLocation();
   const addonId = fixedId ?? params.addonId ?? '';
   const registry = useAddonRegistry();
-  const entry = useStore(registry, (state) => state.entries[addonId]);
+  const entry = useStore(registry, (state) => getEntry(state, addonId));
   const wasRemoved = useStore(registry, (state) => state.removed[addonId] === true);
   const availability = useStore(registry, (state) => state.availability);
 
@@ -81,16 +82,7 @@ export function AddonRouteHost({ forbidden, addonId: fixedId }: AddonRouteHostPr
     case 'loading':
       return <AddonPageSkeleton />;
     case 'failed':
-      return (
-        <AddonMessage
-          title="Addon failed to load"
-          testId="addon-failed"
-          icon={<TriangleAlertIcon />}
-          detail={entry.error}
-        >
-          The dashboard UI of "{entry.name}" could not be loaded.
-        </AddonMessage>
-      );
+      return <AddonFailed entry={entry} />;
     case 'incompatible':
       return (
         <AddonMessage
@@ -109,6 +101,28 @@ export function AddonRouteHost({ forbidden, addonId: fixedId }: AddonRouteHostPr
         </AddonForbiddenContext.Provider>
       );
   }
+}
+
+function AddonFailed({ entry }: { entry: Extract<AddonEntry, { state: 'failed' }> }) {
+  const retry = useRetryAddon();
+  let action: ReactNode;
+  if (entry.reloadRequired) {
+    action = <Button onClick={() => window.location.reload()}>Reload page</Button>;
+  } else if (retry && entry.origin !== 'linked') {
+    // Not for linked addons: their code is part of the shell and fails the same way every time.
+    action = <Button onClick={() => retry(entry.name)}>Try again</Button>;
+  }
+  return (
+    <AddonMessage
+      title="Addon failed to load"
+      testId="addon-failed"
+      icon={<TriangleAlertIcon />}
+      detail={entry.error}
+      action={action}
+    >
+      The dashboard UI of "{entry.name}" could not be loaded.
+    </AddonMessage>
+  );
 }
 
 function LoadedAddonRoutes({ entry }: { entry: Extract<AddonEntry, { state: 'loaded' }> }) {
@@ -155,6 +169,7 @@ function AddonMessage({
   testId,
   icon,
   detail,
+  action,
   children,
 }: {
   title: string;
@@ -162,6 +177,8 @@ function AddonMessage({
   icon: ReactNode;
   /** Technical reason (error text), kept apart from the sentence so it can be copied. */
   detail?: string;
+  /** What may fix it, in front of the ways out. */
+  action?: ReactNode;
   children?: ReactNode;
 }) {
   const isAdmin = useSessionUser()?.roles.includes('Admin') ?? false;
@@ -176,8 +193,9 @@ function AddonMessage({
       detail={detail}
       actions={
         <>
+          {action}
           {/* Not "overview": `/` leads to the preset's start page, which may be another one. */}
-          <Button asChild>
+          <Button asChild variant={action ? 'outline' : 'default'}>
             <Link to="/">Back to start</Link>
           </Button>
           {canManage ? (

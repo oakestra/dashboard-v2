@@ -5,8 +5,7 @@ import { Skeleton } from './skeleton';
 import type { StatusTone } from './status-badge';
 
 // Only abnormal values take a color, see the palette notes in styles.css.
-const VALUE_TONE: Readonly<Record<StatusTone | 'default', string | undefined>> = {
-  default: undefined,
+const VALUE_TONE: Readonly<Record<StatusTone, string | undefined>> = {
   success: undefined,
   info: undefined,
   neutral: 'text-muted-foreground',
@@ -22,7 +21,7 @@ interface StatCardProps {
   /** One short muted line below the value ("3 active nodes"). */
   hint?: React.ReactNode;
   /** Colors the value when it is abnormal, e.g. `destructive` for a non-zero failure count. */
-  tone?: StatusTone | 'default';
+  tone?: StatusTone;
   /** Shows skeletons for value and hint instead of the content. */
   loading?: boolean;
   /** Renders the card as a plain link. Use `asChild` with the router's Link for in-app routes. */
@@ -49,7 +48,7 @@ function StatCard({
   value,
   icon,
   hint,
-  tone = 'default',
+  tone,
   loading = false,
   href,
   onClick,
@@ -98,7 +97,7 @@ function StatCard({
           <span
             className={cn(
               'text-3xl leading-9 font-semibold tracking-tight tabular-nums',
-              VALUE_TONE[tone],
+              tone && VALUE_TONE[tone],
             )}
           >
             {value}

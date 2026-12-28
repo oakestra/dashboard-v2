@@ -1,4 +1,4 @@
-import { useAddonPath } from '@oakestra/dashboard-sdk';
+import { useAddonContext, useAddonPath } from '@oakestra/dashboard-sdk';
 import { Progress } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -7,7 +7,8 @@ import { projectsQuery } from '../queries';
 import { roundPercent } from '../status';
 
 export function TrainingWidget() {
-  const projects = useQuery(projectsQuery());
+  const { addonId } = useAddonContext();
+  const projects = useQuery(projectsQuery(addonId));
   const addonPath = useAddonPath();
   const running = projects.data?.filter((project) => project.status === 'running') ?? [];
   if (running.length === 0) return null;

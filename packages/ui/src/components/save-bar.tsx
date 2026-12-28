@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { plural } from '../lib/format';
+import { scrollParent } from '../lib/scroll-parent';
 import { cn } from '../lib/utils';
 import { Alert, AlertDescription, AlertTitle } from './alert';
 import { Button } from './button';
@@ -20,7 +21,7 @@ function SubmitButton({
   ...props
 }: SubmitButtonProps) {
   return (
-    <Button type={type} disabled={disabled} loading={pending} {...props}>
+    <Button type={type} disabled={disabled} pending={pending} {...props}>
       {pending ? pendingLabel : children}
     </Button>
   );
@@ -71,6 +72,7 @@ function SaveBar({
 }: SaveBarProps) {
   const ref = React.useRef<HTMLDivElement>(null);
   const offset = useBottomOffset(ref);
+  usePublishedHeight(ref);
   const setRef = React.useCallback(
     (node: HTMLDivElement | null) => {
       ref.current = node;
@@ -131,12 +133,25 @@ function SaveBar({
   );
 }
 
-function scrollParent(element: HTMLElement): HTMLElement | null {
-  for (let node = element.parentElement; node; node = node.parentElement) {
-    const { overflowY } = getComputedStyle(node);
-    if (overflowY === 'auto' || overflowY === 'scroll') return node;
-  }
-  return null;
+/**
+ * Publishes the bar's height as `--oak-bottom-bar` on the root element, for what floats above the
+ * page's bottom edge (toasts) and would otherwise cover the buttons.
+ */
+function usePublishedHeight(ref: React.RefObject<HTMLDivElement | null>) {
+  React.useLayoutEffect(() => {
+    const bar = ref.current;
+    if (!bar) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty('--oak-bottom-bar', `${bar.offsetHeight}px`);
+    publish();
+    // The buttons wrap below the status on a narrow screen.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
+    observer?.observe(bar, { box: 'border-box' });
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty('--oak-bottom-bar');
+    };
+  }, [ref]);
 }
 
 /**

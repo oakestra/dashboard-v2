@@ -43,6 +43,22 @@ describe('FilterChips', () => {
     expect(onValueChange).toHaveBeenLastCalledWith(null);
   });
 
+  it('does not offer a disabled option', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <FilterChips
+        label="State"
+        options={[{ value: 'failed', label: 'Failed', disabled: true }]}
+        value={null}
+        onValueChange={onValueChange}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Failed' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Failed' }));
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
   it('shows counts', () => {
     render(<FilterChips label="State" options={OPTIONS} value={null} onValueChange={() => {}} />);
     expect(screen.getByRole('button', { name: /^Running\s*3$/ })).toBeInTheDocument();

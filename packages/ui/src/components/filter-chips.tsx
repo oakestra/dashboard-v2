@@ -1,33 +1,39 @@
+import type { Option } from '../lib/option';
 import { focusRingClassName } from '../lib/recipes';
 import { cn } from '../lib/utils';
 
-interface FilterChipOption {
-  value: string;
-  label: string;
+/** A chip has no room for a description. */
+interface FilterChipOption<Value extends string = string> extends Omit<
+  Option<Value>,
+  'description'
+> {
   count?: number;
 }
 
-interface FilterChipsProps {
-  options: readonly FilterChipOption[];
+interface FilterChipsProps<Value extends string = string> {
+  options: readonly FilterChipOption<Value>[];
   /** `null` selects "All". */
-  value: string | null;
-  onValueChange: (value: string | null) => void;
+  value: Value | null;
+  onValueChange: (value: Value | null) => void;
   allLabel?: string;
   /** Accessible name of the group. */
   label: string;
   className?: string;
 }
 
-function FilterChips({
+function FilterChips<Value extends string = string>({
   options,
   value,
   onValueChange,
   allLabel = 'All',
   label,
   className,
-}: FilterChipsProps) {
-  const chips: readonly (FilterChipOption & { selected: boolean; next: string | null })[] = [
-    { value: '', label: allLabel, selected: value === null, next: null },
+}: FilterChipsProps<Value>) {
+  const chips: readonly (Omit<FilterChipOption, 'value'> & {
+    selected: boolean;
+    next: Value | null;
+  })[] = [
+    { label: allLabel, selected: value === null, next: null },
     ...options.map((option) => ({
       ...option,
       selected: option.value === value,
@@ -41,12 +47,13 @@ function FilterChips({
           key={chip.next ?? '__all__'}
           type="button"
           aria-pressed={chip.selected}
+          disabled={chip.disabled}
           // Re-choosing the active chip must not clear it: "All" is the only way back.
           onClick={() => {
             if (!chip.selected) onValueChange(chip.next);
           }}
           className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors',
+            'inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50',
             focusRingClassName,
             chip.selected
               ? 'bg-accent text-accent-foreground border-foreground/30'

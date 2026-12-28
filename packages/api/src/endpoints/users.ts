@@ -8,7 +8,7 @@ import {
   type UserCreateInput,
   type UserUpdate,
 } from '../models/user.ts';
-import { body, parse, send, type RequestOptions } from './request.ts';
+import { IGNORE_BODY, body, parse, send, type RequestOptions } from './request.ts';
 
 // The users collection also holds password reset tokens, which `/users/` returns as well. They
 // have no `name` and are dropped here.
@@ -64,17 +64,25 @@ export function createUserEndpoints(client: OakestraClient): UserEndpoints {
     },
     async update(username, update) {
       await send({ method: 'PUT', path: `/user/${username}` }, () =>
-        client.PUT('/user/{username}', { params: { path: { username } }, body: body(update) }),
+        client.PUT('/user/{username}', {
+          params: { path: { username } },
+          body: body(update),
+          ...IGNORE_BODY,
+        }),
       );
     },
     async delete(username) {
       await send({ method: 'DELETE', path: `/user/${username}` }, () =>
-        client.DELETE('/user/{username}', { params: { path: { username } } }),
+        client.DELETE('/user/{username}', { params: { path: { username } }, ...IGNORE_BODY }),
       );
     },
     async changePassword(username, change) {
       await send({ method: 'POST', path: `/user/${username}` }, () =>
-        client.POST('/user/{username}', { params: { path: { username } }, body: body(change) }),
+        client.POST('/user/{username}', {
+          params: { path: { username } },
+          body: body(change),
+          ...IGNORE_BODY,
+        }),
       );
     },
     async getRoles(username, options) {

@@ -17,12 +17,12 @@ function renderLink({ href, label, className }: MarkerLinkProps) {
 export function ClusterMap({
   clusters,
   className,
-  ariaLabel = 'Cluster locations',
+  label = 'Cluster locations',
   linkToDetail = false,
 }: {
   clusters: readonly Cluster[];
   className?: string;
-  ariaLabel?: string;
+  label?: string;
   /** Markers open the cluster's page; off on that page itself. */
   linkToDetail?: boolean;
 }) {
@@ -57,7 +57,7 @@ export function ClusterMap({
         <LocationMap
           locations={locations}
           className={className}
-          ariaLabel={ariaLabel}
+          label={label}
           renderLink={renderLink}
         />
       ) : (

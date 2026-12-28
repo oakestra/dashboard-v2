@@ -15,8 +15,8 @@ interface JsonViewerProps {
   /** Adds a download button that saves the data under this file name. */
   downloadAs?: string;
   className?: string;
-  /** Tailwind max-height class for the scrolling body. */
-  maxHeightClassName?: string;
+  /** A CSS length or a number of pixels; the text scrolls beyond it. */
+  maxHeight?: string | number;
 }
 
 export function JsonViewer({
@@ -25,7 +25,7 @@ export function JsonViewer({
   defaultOpen = true,
   downloadAs,
   className,
-  maxHeightClassName = 'max-h-96',
+  maxHeight = '24rem',
 }: JsonViewerProps) {
   const [open, setOpen] = useState(defaultOpen);
   // JSON.stringify returns undefined for undefined input, which would break the copy button.
@@ -71,8 +71,8 @@ export function JsonViewer({
           className={cn(
             'overflow-auto border-t p-3 font-mono text-xs leading-relaxed',
             focusRingInsetClassName,
-            maxHeightClassName,
           )}
+          style={{ maxHeight }}
         >
           <code>{text}</code>
         </pre>

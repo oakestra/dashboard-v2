@@ -29,7 +29,7 @@ function ItemSeparator({ className, ...props }: React.ComponentProps<typeof Sepa
 
 const itemVariants = cva(
   // An item is a row, often inside a list that clips, so its focus ring is drawn inside.
-  'group/item flex flex-wrap items-center rounded-md border border-transparent text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset [a]:hover:bg-accent/50',
+  'group/item flex flex-wrap items-center rounded-md border border-transparent text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [a]:hover:bg-accent/50',
   {
     variants: {
       variant: {

@@ -25,6 +25,11 @@ export interface NotifyOptions {
   description?: string;
   /** A notification with the same id replaces the previous one instead of stacking up. */
   id?: string;
+  /**
+   * A button in the toast, such as "Open run" after a start. The toast then stays longer. It is a
+   * shortcut only: what it does must be possible on the page too, because the toast goes away.
+   */
+  action?: { label: string; onClick: () => void };
 }
 
 export interface Notify {

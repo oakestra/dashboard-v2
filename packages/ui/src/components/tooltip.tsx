@@ -1,24 +1,35 @@
 'use client';
 
-import type * as React from 'react';
+import * as React from 'react';
 import { cn } from '../lib/utils';
 import { Tooltip as TooltipPrimitive } from 'radix-ui';
 
+// Radix does not tell whether there is a provider above.
+const HasProviderContext = React.createContext(false);
+
+/** Shares the timing between tooltips: after one has opened, its neighbours open at once. */
 function TooltipProvider({
-  delayDuration = 0,
+  delayDuration = 300,
+  skipDelayDuration = 150,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
   return (
-    <TooltipPrimitive.Provider
-      data-slot="tooltip-provider"
-      delayDuration={delayDuration}
-      {...props}
-    />
+    <HasProviderContext.Provider value={true}>
+      <TooltipPrimitive.Provider
+        data-slot="tooltip-provider"
+        delayDuration={delayDuration}
+        skipDelayDuration={skipDelayDuration}
+        {...props}
+      />
+    </HasProviderContext.Provider>
   );
 }
 
+/** Brings its own provider when none is above it, as in the unit test of a component. */
 function Tooltip({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
+  const hasProvider = React.useContext(HasProviderContext);
+  const tooltip = <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
+  return hasProvider ? tooltip : <TooltipProvider>{tooltip}</TooltipProvider>;
 }
 
 function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {

@@ -1,4 +1,4 @@
-import type { Application, Service } from '@oakestra/api';
+import { canOpenApplication, type Application, type Service } from '@oakestra/api';
 import {
   allApplicationsQuery,
   allServicesQuery,
@@ -15,7 +15,7 @@ import {
 } from '@oakestra/dashboard-sdk';
 import { BoxesIcon, BoxIcon } from 'lucide-react';
 
-import { placementFailureStatus } from './services/placement';
+import { placementFailureStatus } from './services/status';
 
 const MAX_RESULTS = 12;
 
@@ -29,8 +29,7 @@ async function adminEntries(ctx: CommandContext): Promise<ApplicationEntry[]> {
     readCached(ctx, allApplicationsQuery(ctx.api)),
     readCached(ctx, allServicesQuery(ctx.api)),
   ]);
-  // Detail pages are owner-scoped even for an Admin, see `Application.userId`: anyone else's
-  // application would be a result that opens on a 404.
+  // Anyone else's application would be a result that opens on a 404.
   const byApplication = new Map<string | undefined, Service[]>();
   for (const service of services) {
     const list = byApplication.get(service.applicationID);
@@ -38,7 +37,7 @@ async function adminEntries(ctx: CommandContext): Promise<ApplicationEntry[]> {
     else byApplication.set(service.applicationID, [service]);
   }
   return applications
-    .filter((application) => application.userId === ctx.user.username)
+    .filter((application) => canOpenApplication(application, ctx.user))
     .map((application) => ({ application, services: byApplication.get(application._id) ?? [] }));
 }
 

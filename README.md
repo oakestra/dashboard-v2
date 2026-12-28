@@ -38,7 +38,7 @@ entries, widgets and tabs without a new dashboard release.
 - **Infrastructure**: clusters on a map, with resources and usage history per cluster. Clusters
   that stopped reporting are marked silent and keep their last known values.
 - **Command palette**: Ctrl or Cmd K opens "Find or run anything" for pages, actions and search
-  over applications, services and clusters. Addons add their own actions and searches.
+  over applications, services, clusters, users and organizations. Addons add their own actions and searches.
 - **Users and organizations**: manage accounts, roles and organization members.
 - **Addon manager**: install addons from the marketplace, follow their status and logs, and
   disable or remove them.
@@ -156,9 +156,11 @@ sequenceDiagram
   participant M as Addons manager
   participant A as Addon container addonui-name
   B->>M: GET /ui-addons
-  M-->>B: [{ name, version, sdk }]
-  B->>B: check the SDK version range
+  M-->>B: [{ name, version }]
   B->>A: GET /addon-assets/name/mf-manifest.json
+  A-->>B: manifest with the SDK version range
+  B->>B: check the range
+  B->>A: GET the files it names
   A-->>B: addon code
   B->>B: validate the definition, add pages, nav entries, widgets, tabs
 ```
@@ -169,7 +171,7 @@ An addon declares what it adds with `defineAddon` from `@oakestra/dashboard-sdk`
 import { defineAddon } from '@oakestra/dashboard-sdk';
 
 export default defineAddon({
-  id: 'example',
+  label: 'Example',
   routes: [{ index: true, Component: ExamplePage }],
   contributions: {
     'nav.items': [{ id: 'main', label: 'Example', path: '' }],
@@ -313,6 +315,7 @@ docs                        Documentation
 - [Try the addon demo](docs/demo.md): run the demo and experiment with addon UIs.
 - [Building addon UIs](docs/addons/README.md): concepts and a step-by-step tutorial.
 - [SDK reference](docs/addons/reference.md): `defineAddon`, extension points, hooks and components.
+- [Testing addons](docs/addons/testing.md): check a definition and test pages against a fake backend.
 - [Packaging an addon](docs/addons/packaging.md): build, container, marketplace entry and versioning.
 - [Deployment presets](docs/addons/presets.md): pick built-in features, rename sidebar items and bundle addons per deployment.
 - [Troubleshooting addons](docs/addons/troubleshooting.md): common problems and how to fix them.

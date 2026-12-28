@@ -7,7 +7,7 @@ import {
   type ServiceCreateResult,
 } from '../models/service.ts';
 import type { SlaV2 } from '../models/sla.ts';
-import { body, parse, send, type RequestOptions } from './request.ts';
+import { IGNORE_BODY, body, parse, send, type RequestOptions } from './request.ts';
 
 const serviceList = lenientArray(serviceSchema, 'services');
 
@@ -60,12 +60,16 @@ export function createServiceEndpoints(client: OakestraClient): ServiceEndpoints
         client.PUT('/service/{serviceid}', {
           params: { path: { serviceid: serviceId } },
           body: body(sla),
+          ...IGNORE_BODY,
         }),
       );
     },
     async delete(serviceId) {
       await send({ method: 'DELETE', path: `/service/${serviceId}` }, () =>
-        client.DELETE('/service/{serviceid}', { params: { path: { serviceid: serviceId } } }),
+        client.DELETE('/service/{serviceid}', {
+          params: { path: { serviceid: serviceId } },
+          ...IGNORE_BODY,
+        }),
       );
     },
   };

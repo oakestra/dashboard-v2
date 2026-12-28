@@ -1,4 +1,9 @@
-import { useAddonPath, useOakestraApi, type ApplicationContext } from '@oakestra/dashboard-sdk';
+import {
+  applicationQuery,
+  useAddonPath,
+  useOakestraApi,
+  type ApplicationContext,
+} from '@oakestra/dashboard-sdk';
 import {
   Button,
   EmptyState,
@@ -12,7 +17,6 @@ import { BrainCircuitIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { latestMetric, projectForApplication } from '../data';
-import { applicationQuery } from '../queries';
 import { STATUS_LABEL, STATUS_TONE } from '../status';
 
 export function ApplicationTab({ applicationId }: ApplicationContext) {

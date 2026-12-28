@@ -37,7 +37,7 @@ describe('attentionItems', () => {
         ],
       },
     ]);
-    expect(items.map((item) => [item.key, item.tone])).toEqual([
+    expect(items.map((item) => [item.key, item.state.tone])).toEqual([
       ['dead', 'destructive'],
       ['nocap', 'warning'],
       ['idle', 'neutral'],
@@ -49,7 +49,7 @@ describe('attentionItems', () => {
       { application, services: [service('s', 'RUNNING', ['RUNNING', 'FAILED'])] },
     ]);
     expect(item).toMatchObject({
-      tone: 'destructive',
+      state: { tone: 'destructive' },
       status: 'FAILED',
       note: '1 of 2 instances failing',
     });

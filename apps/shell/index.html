@@ -7,9 +7,119 @@
     <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Oakestra</title>
+    <!--
+      Everything until React renders: the theme, a loading mark, and what to show when a startup
+      chunk cannot be loaded. Inline, because it has to work when no other file arrives.
+      index-html.test.ts keeps storage key and colours equal to theme.ts and styles.css.
+    -->
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var preference = null;
+        try {
+          preference = localStorage.getItem('oakestra.theme');
+        } catch (error) {
+          // Storage is blocked: follow the system, like the theme store does.
+        }
+        var dark =
+          preference === 'dark' ||
+          (preference !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        root.classList.toggle('dark', dark);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+
+        // React removes #boot with its first render. From then on errors belong to the app.
+        function fail(reason) {
+          var boot = document.getElementById('boot');
+          if (!boot) return;
+          boot.querySelector('[data-boot="loading"]').hidden = true;
+          boot.querySelector('[data-boot="detail"]').textContent =
+            (reason && reason.message) || String(reason || '');
+          boot.querySelector('[data-boot="failed"]').hidden = false;
+        }
+        // Capture, because a script that fails to load fires an error event that does not bubble.
+        addEventListener(
+          'error',
+          function (event) {
+            if (event.target instanceof HTMLScriptElement)
+              fail('Could not load ' + event.target.src);
+            else if (event.target === window) fail(event.error || event.message);
+          },
+          true,
+        );
+        addEventListener('unhandledrejection', function (event) {
+          fail(event.reason);
+        });
+      })();
+    </script>
+    <style>
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        padding: 1.5rem;
+        background: oklch(1 0 0);
+        color: oklch(0.21 0.014 235);
+        font:
+          0.875rem/1.25rem ui-sans-serif,
+          system-ui,
+          sans-serif;
+      }
+      .dark #boot {
+        background: oklch(0.195 0.008 235);
+        color: oklch(0.955 0.003 235);
+      }
+      #boot [hidden],
+      #boot .boot-dark,
+      .dark #boot .boot-light {
+        display: none;
+      }
+      .dark #boot .boot-dark {
+        display: block;
+      }
+      #boot img {
+        height: 2.5rem;
+        opacity: 0.8;
+      }
+      #boot h1 {
+        margin: 0;
+        font-size: 1.5rem;
+        line-height: 2rem;
+        font-weight: 600;
+      }
+      #boot p {
+        max-width: 36rem;
+        margin: 0.5rem 0 0;
+        overflow-wrap: anywhere;
+      }
+      #boot button {
+        margin-top: 1rem;
+        padding: 0.5rem 1rem;
+        border: 1px solid;
+        border-radius: 0.5rem;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot">
+        <div data-boot="loading" role="status" aria-label="Loading">
+          <img class="boot-light" src="/brand/oakestra-mark.png" alt="" />
+          <img class="boot-dark" src="/brand/oakestra-mark-dark.png" alt="" />
+        </div>
+        <div data-boot="failed" role="alert" hidden>
+          <h1>The dashboard could not start</h1>
+          <p>A part of it could not be loaded. Check your connection, then reload the page.</p>
+          <p data-boot="detail"></p>
+          <button type="button" onclick="location.reload()">Reload page</button>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

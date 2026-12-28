@@ -25,16 +25,17 @@ interface PageProps extends Omit<React.ComponentProps<'div'>, 'title'> {
   description?: React.ReactNode;
   /** Status badges, ids and counts, on one line below the title. */
   meta?: React.ReactNode;
-  /** Header buttons and menus. Hidden while `pending`. */
+  /** Header buttons and menus. Hidden while `loading`. */
   actions?: React.ReactNode;
   /** Route tabs (`TabNav`) that belong to the header. */
   tabs?: React.ReactNode;
   /** The title's data is still loading: shows a placeholder where the title will be. */
-  pending?: boolean;
+  loading?: boolean;
   width?: PageWidth;
   /**
    * For chat and canvas pages: the page takes the height left in the viewport and its last child
-   * fills it, so that child scrolls instead of the page.
+   * fills it, so that child scrolls instead of the page. Give the child a `min-height` to have the
+   * page scroll in a window too short for it.
    */
   fill?: boolean;
 }
@@ -51,16 +52,18 @@ function Page({
   meta,
   actions,
   tabs,
-  pending = false,
+  loading = false,
   width = 'full',
   fill = false,
   className,
   children,
   ...props
 }: PageProps) {
-  useDocumentTitle(documentTitle ?? (typeof title === 'string' ? title : fallbackTitle));
+  const waiting = loading && title === undefined;
+  useDocumentTitle(documentTitle ?? (typeof title === 'string' ? title : fallbackTitle), {
+    loading: waiting && documentTitle === undefined,
+  });
 
-  const waiting = pending && title === undefined;
   const heading = waiting ? (
     <>
       <span className="sr-only">{fallbackTitle ?? 'Loading'}</span>
@@ -77,9 +80,10 @@ function Page({
       data-page-fill={fill ? '' : undefined}
       className={cn(
         'flex w-full min-w-0 flex-col',
-        // Below md the window scrolls, so the remaining height has to be computed.
+        // Below md the window scrolls, so the remaining height has to be computed. `flex-1` would
+        // override it there: no parent has a height, so its basis is that of the content.
         fill &&
-          'min-h-0 flex-1 max-md:h-[calc(100svh-var(--oak-header-height)-2*var(--oak-gutter-y))] max-md:min-h-[32rem]',
+          'min-h-0 md:flex-1 max-md:shrink-0 max-md:h-[calc(100svh-var(--oak-header-height)-2*var(--oak-gutter-y))] max-md:min-h-[32rem]',
         className,
       )}
       {...props}
@@ -89,14 +93,20 @@ function Page({
           'flex w-full min-w-0 flex-col gap-6',
           width === 'readable' && 'max-w-readable',
           width === 'form' && 'max-w-form',
-          fill && 'min-h-0 flex-1 [&>*:last-child]:min-h-0 [&>*:last-child]:flex-1',
+          // `:where` so that a min-height class on the last child wins. The page then overflows,
+          // and `after` keeps the gutter below it: it takes no room itself, its margins cancel its
+          // height and the gap.
+          fill && [
+            'min-h-0 flex-1 [:where(&>*)]:shrink-0 [:where(&>*:last-child)]:min-h-0 [&>*:last-child]:flex-1',
+            "after:-mt-6 after:-mb-(--oak-gutter-y) after:h-(--oak-gutter-y) after:shrink-0 after:content-['']",
+          ],
         )}
       >
         <PageHeader
           title={heading}
           description={description}
           meta={waiting ? undefined : meta}
-          actions={pending ? undefined : actions}
+          actions={loading ? undefined : actions}
           tabs={tabs}
         />
         <HeadingLevelProvider level={1}>{children}</HeadingLevelProvider>

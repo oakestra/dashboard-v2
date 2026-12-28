@@ -4,27 +4,12 @@ import type {
   ContributionSnapshot,
   ContributionViewProps,
 } from '@oakestra/dashboard-sdk';
+import { contributionLabel, selectContributions } from '@oakestra/dashboard-sdk/host';
 import type { ComponentType } from 'react';
 
 import type { AddonRegistry, AddonRegistryState } from '../addons/addon-registry';
 import { ContributionBoundary } from './ContributionBoundary';
-import {
-  selectContributions,
-  sourceKey,
-  type ContributionRegistry,
-  type ContributionSource,
-} from './registry';
-
-/** What a contribution is called in an error message: its title or label. */
-export function contributionLabel(item: object): string {
-  for (const key of ['title', 'label'] as const) {
-    if (key in item) {
-      const value = (item as Record<typeof key, unknown>)[key];
-      if (typeof value === 'string') return value;
-    }
-  }
-  return 'Contribution';
-}
+import { sourceKey, type ContributionRegistry, type ContributionSource } from './registry';
 
 /**
  * Discovery has not answered yet, or an addon is still downloading. Both can still bring

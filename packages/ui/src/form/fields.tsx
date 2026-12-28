@@ -1,6 +1,7 @@
 import {
   Button,
   Checkbox,
+  CheckboxGroup,
   Field,
   FieldContent,
   FieldDescription,
@@ -8,16 +9,11 @@ import {
   FieldLabel,
   FormGridItem,
   Input,
-  Label,
+  OptionSelect,
   PasswordInput,
   RadioGroup,
   RadioGroupItem,
   SecretInput,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   SettingRow,
   Slider,
   StepSlider,
@@ -28,16 +24,19 @@ import {
   ToggleGroupItem,
   cn,
   useFieldStatus,
+  type Option,
   type SecretChange,
   type SettingControlProps,
   type SettingRowProps,
 } from '@oakestra/ui';
+import { Combobox, type ComboboxSource } from '@oakestra/ui/combobox';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type * as React from 'react';
-import { useController, useFormState, type ControllerRenderProps } from 'react-hook-form';
+import { useController, type ControllerRenderProps } from 'react-hook-form';
 
 import { useFormUi, type FieldLayout } from './form';
+import { collectErrors, registerStoredSecret, type FieldProblem } from './schema-form';
 
 interface BoundFieldProps {
   /** Path of the value in the form, dots for nesting: `router.timeout`. */
@@ -75,9 +74,12 @@ interface ShellOptions extends BoundFieldProps {
   meta?: (value: unknown) => React.ReactNode;
   /** Stack layout: a switch or checkbox sits beside its label. */
   inline?: boolean;
+  /** The control shows errors of single entries itself; only one of the whole value goes here. */
+  entryErrors?: boolean;
   children: (
     field: ControllerRenderProps,
     control: SettingControlProps,
+    problems: readonly FieldProblem[],
   ) => React.ReactElement | null;
 }
 
@@ -98,6 +100,7 @@ function FieldShell({
   readOnlyText,
   meta,
   inline = false,
+  entryErrors = false,
   children,
 }: ShellOptions) {
   const { form, formId, layout: formLayout, readOnly } = useFormUi();
@@ -111,7 +114,9 @@ function FieldShell({
   ) : (
     labelText
   );
-  const error = fieldState.error?.message;
+  // The value may be a list or an object, whose errors sit on its entries.
+  const problems = collectErrors(fieldState.error);
+  const error = (entryErrors ? problems.find(({ path }) => path === '') : problems[0])?.message;
   const invalid = fieldState.invalid;
   // SettingRow reports itself; the stacked variant has no row to do it.
   useFieldStatus(`${id}-stack`, { invalid: layout === 'stack' && invalid });
@@ -123,6 +128,7 @@ function FieldShell({
         label={label}
         description={description}
         error={error}
+        invalid={invalid}
         control={control}
         controlWidth={controlWidth}
         meta={meta?.(field.value)}
@@ -137,7 +143,7 @@ function FieldShell({
         resetLabel={resetLabel}
         readOnlyValue={readOnly ? readOnlyText(field.value) : undefined}
       >
-        {(props) => children(field, props)}
+        {(props) => children(field, props, problems)}
       </SettingRow>
     );
   }
@@ -160,7 +166,7 @@ function FieldShell({
   };
   const body = inline ? (
     <Field orientation="horizontal" data-invalid={invalid}>
-      {children(field, controlProps)}
+      {children(field, controlProps, problems)}
       <FieldContent>
         {labelNode}
         {description ? <FieldDescription id={descriptionId}>{description}</FieldDescription> : null}
@@ -170,7 +176,7 @@ function FieldShell({
   ) : (
     <Field data-invalid={invalid} className="gap-1.5">
       {labelNode}
-      {children(field, controlProps)}
+      {children(field, controlProps, problems)}
       {description ? <FieldDescription id={descriptionId}>{description}</FieldDescription> : null}
       {error ? <FieldError id={errorId}>{error}</FieldError> : null}
     </Field>
@@ -277,19 +283,11 @@ function NumberField({ unit, controlWidth = 'sm', className, ...props }: NumberF
   );
 }
 
-interface FieldOption {
-  value: string;
-  label: string;
-  description?: React.ReactNode;
-  disabled?: boolean;
-}
-
-// Radix Select cannot have an item with an empty value, so "none" travels as this inside the
-// component and never reaches the form.
-const EMPTY = '__oakestra_empty__';
+const labelIn = (options: readonly Option[] | undefined, value: unknown) =>
+  options?.find((option) => option.value === value)?.label;
 
 interface SelectFieldProps extends BoundFieldProps {
-  options: readonly FieldOption[];
+  options: readonly Option[];
   /**
    * Adds a first choice that means "none" ("Any cluster", "The default server"). Choosing it
    * stores `emptyValue` in the form.
@@ -312,40 +310,86 @@ function SelectField({
   const labelOf = (value: unknown) =>
     value === '' || value === null || value === undefined
       ? (emptyOption?.label ?? '-')
-      : (options.find((option) => option.value === value)?.label ?? text(value));
+      : (labelIn(options, value) ?? text(value));
   return (
     <FieldShell {...shell} controlWidth={controlWidth} readOnlyText={labelOf}>
       {(field, control) => {
-        const current = field.value as string | null | undefined;
-        const empty = current === '' || current === null || current === undefined;
-        return (
-          <Select
-            name={field.name}
-            disabled={control.disabled}
-            value={empty ? (emptyOption ? EMPTY : '') : current}
-            onValueChange={(next) => field.onChange(next === EMPTY ? emptyValue : next)}
-          >
-            <SelectTrigger
-              ref={field.ref}
-              id={control.id}
-              aria-describedby={control['aria-describedby']}
-              aria-invalid={control['aria-invalid']}
-              className="w-full"
-              onBlur={field.onBlur}
-            >
-              <SelectValue placeholder={placeholder} />
-            </SelectTrigger>
-            <SelectContent>
-              {emptyOption ? <SelectItem value={EMPTY}>{emptyOption.label}</SelectItem> : null}
-              {options.map((option) => (
-                <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        const props = {
+          ...control,
+          ref: field.ref,
+          name: field.name,
+          className: 'w-full',
+          options,
+          placeholder,
+          value: (field.value as string | null | undefined) ?? '',
+          onBlur: field.onBlur,
+        };
+        return emptyOption ? (
+          <OptionSelect
+            {...props}
+            emptyOption={emptyOption}
+            onValueChange={(next) => field.onChange(next === '' ? emptyValue : next)}
+          />
+        ) : (
+          <OptionSelect {...props} onValueChange={field.onChange} />
         );
       }}
+    </FieldShell>
+  );
+}
+
+type ComboboxFieldProps = BoundFieldProps &
+  ComboboxSource & {
+    /** The text for the saved value while its option is not known, such as before a search. */
+    valueLabel?: string;
+    placeholder?: string;
+    searchPlaceholder?: string;
+    emptyText?: React.ReactNode;
+    renderOption?: (option: Option) => React.ReactNode;
+    controlWidth?: SettingRowProps['controlWidth'];
+  };
+
+/**
+ * One of many options, with a search: a user, a service, a cluster. For a short list use
+ * `SelectField`. "None" is an option whose value is an empty string.
+ */
+function ComboboxField({
+  options,
+  loadOptions,
+  valueLabel,
+  placeholder,
+  searchPlaceholder,
+  emptyText,
+  renderOption,
+  controlWidth = 'md',
+  ...shell
+}: ComboboxFieldProps) {
+  const source: ComboboxSource = options ? { options } : { loadOptions };
+  return (
+    <FieldShell
+      {...shell}
+      controlWidth={controlWidth}
+      readOnlyText={(value) =>
+        labelIn(options, value) ?? (value ? (valueLabel ?? text(value)) : '-')
+      }
+    >
+      {(field, control) => (
+        <Combobox
+          {...control}
+          {...source}
+          ref={field.ref}
+          label={typeof shell.label === 'string' ? shell.label : 'Options'}
+          aria-labelledby={`${control.id}-label`}
+          value={(field.value as string | null | undefined) ?? null}
+          onValueChange={field.onChange}
+          onBlur={field.onBlur}
+          valueLabel={valueLabel}
+          placeholder={placeholder}
+          searchPlaceholder={searchPlaceholder}
+          emptyText={emptyText}
+          renderOption={renderOption}
+        />
+      )}
     </FieldShell>
   );
 }
@@ -388,7 +432,7 @@ function CheckboxField(props: BoundFieldProps) {
 
 interface CheckboxGroupFieldProps extends BoundFieldProps {
   /** The values that may be picked. The form value is the list of picked ones. */
-  options: readonly FieldOption[];
+  options: readonly Option[];
   /** `horizontal` puts short options side by side and wraps them. */
   orientation?: 'vertical' | 'horizontal';
 }
@@ -402,86 +446,39 @@ function CheckboxGroupField({
   const labelsOf = (value: unknown) => {
     const picked = Array.isArray(value) ? (value as string[]) : [];
     if (picked.length === 0) return '-';
-    return picked
-      .map((item) => options.find((option) => option.value === item)?.label ?? item)
-      .join(', ');
+    return picked.map((item) => labelIn(options, item) ?? item).join(', ');
   };
   return (
     <FieldShell {...shell} control="below" readOnlyText={labelsOf}>
-      {(field, control) => {
-        const picked = Array.isArray(field.value) ? (field.value as string[]) : [];
-        const known = options.map((option) => option.value);
-        const toggle = (changed: string, checked: boolean) =>
-          field.onChange([
-            // The options' order, so equal selections compare equal in request bodies.
-            ...known.filter((candidate) =>
-              candidate === changed ? checked : picked.includes(candidate),
-            ),
-            // A value without an option (from an import, say) is not dropped by ticking another.
-            ...picked.filter((value) => !known.includes(value)),
-          ]);
-        return (
-          // The row's label points at this group; each checkbox is named by its own option only.
-          <div
-            id={control.id}
-            role="group"
-            aria-labelledby={`${control.id}-label`}
-            aria-describedby={control['aria-describedby']}
-            className={cn(
-              orientation === 'horizontal' ? 'flex flex-wrap gap-x-6 gap-y-2' : 'grid gap-3',
-            )}
-          >
-            {options.map((option, index) => {
-              const optionId = `${control.id}-${index}`;
-              return (
-                <div key={option.value} className="flex items-start gap-2">
-                  <Checkbox
-                    id={optionId}
-                    ref={index === 0 ? field.ref : undefined}
-                    className="mt-0.5"
-                    aria-invalid={control['aria-invalid']}
-                    aria-describedby={option.description ? `${optionId}-description` : undefined}
-                    disabled={control.disabled || option.disabled}
-                    checked={picked.includes(option.value)}
-                    onCheckedChange={(checked) => toggle(option.value, checked === true)}
-                    onBlur={field.onBlur}
-                  />
-                  <div className="grid gap-0.5">
-                    <Label htmlFor={optionId} className="leading-snug font-normal">
-                      {option.label}
-                    </Label>
-                    {option.description ? (
-                      <span
-                        id={`${optionId}-description`}
-                        className="text-sm text-muted-foreground"
-                      >
-                        {option.description}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        );
-      }}
+      {(field, control) => (
+        // The row's label names the group; each checkbox is named by its own option only.
+        <CheckboxGroup
+          id={control.id}
+          ref={field.ref}
+          aria-labelledby={`${control.id}-label`}
+          aria-describedby={control['aria-describedby']}
+          aria-invalid={control['aria-invalid']}
+          disabled={control.disabled}
+          orientation={orientation}
+          options={options}
+          value={Array.isArray(field.value) ? (field.value as string[]) : []}
+          onValueChange={field.onChange}
+          onBlur={field.onBlur}
+        />
+      )}
     </FieldShell>
   );
 }
 
 interface ChoiceFieldProps extends BoundFieldProps {
   /** A few choices that deserve a sentence each. For many plain ones use `SelectField`. */
-  options: readonly FieldOption[];
+  options: readonly Option[];
 }
 
 /** One of a few options, each with room for a description. */
 function ChoiceField({ options, ...shell }: ChoiceFieldProps) {
   return (
-    <FieldShell
-      {...shell}
-      control="below"
-      readOnlyText={(value) => options.find((option) => option.value === value)?.label ?? '-'}
-    >
+    <FieldShell {...shell} control="below" readOnlyText={(value) => labelIn(options, value) ?? '-'}>
       {(field, control) => (
         <RadioGroup
           aria-labelledby={`${control.id}-label`}
@@ -526,15 +523,12 @@ function ChoiceField({ options, ...shell }: ChoiceFieldProps) {
 
 interface SegmentedFieldProps extends BoundFieldProps {
   /** Two to five short, exclusive choices: "Off", "Suggest", "Apply". */
-  options: readonly Omit<FieldOption, 'description'>[];
+  options: readonly Omit<Option, 'description'>[];
 }
 
 function SegmentedField({ options, ...shell }: SegmentedFieldProps) {
   return (
-    <FieldShell
-      {...shell}
-      readOnlyText={(value) => options.find((option) => option.value === value)?.label ?? '-'}
-    >
+    <FieldShell {...shell} readOnlyText={(value) => labelIn(options, value) ?? '-'}>
       {(field, control) => (
         // The wrapper takes the field's full width, so the group keeps its own: a stretched group
         // would draw its shadow across the whole row.
@@ -598,9 +592,13 @@ interface PresetFieldProps extends BoundFieldProps {
 
 const CUSTOM = 'custom';
 
+// A comma counts only between groups of three digits. "1,5" is a decimal in much of Europe and
+// must not be saved as 15.
+const PLAIN_NUMBER = /^-?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)$/;
+
 const parsePlainNumber = (text: string): number | null => {
-  const value = Number(text.replaceAll(',', ''));
-  return Number.isFinite(value) ? value : null;
+  const trimmed = text.trim();
+  return PLAIN_NUMBER.test(trimmed) ? Number(trimmed.replaceAll(',', '')) : null;
 };
 
 /**
@@ -669,8 +667,6 @@ function PresetControl({
   format: (value: number) => string;
   inputLabel: string;
 }) {
-  const { form } = useFormUi();
-  const { isDirty } = useFormState({ control: form.control, name: field.name });
   const value: unknown = field.value;
   const index = presets.findIndex((preset) => preset.value === value);
   // Custom stays open while the typed number happens to equal a preset: the input must not
@@ -678,15 +674,18 @@ function PresetControl({
   const [customOpen, setCustomOpen] = useState(false);
   // The text as typed, kept while it differs from how `format` would write the value ("1.5m").
   const [draft, setDraft] = useState<string | null>(null);
-  // Discard and a finished save put the field back; the choice then follows the value again.
-  const [wasDirty, setWasDirty] = useState(isDirty);
-  if (wasDirty !== isDirty) {
-    setWasDirty(isDirty);
-    if (!isDirty) {
-      setCustomOpen(false);
-      setDraft(null);
-    }
+  // When the value changes from outside (reset to default, Discard, a refetch), the choice and the
+  // text follow it again.
+  const [ownValue, setOwnValue] = useState(value);
+  if (!Object.is(ownValue, value)) {
+    setOwnValue(value);
+    setCustomOpen(false);
+    setDraft(null);
   }
+  const change = (next: number | null) => {
+    setOwnValue(next);
+    field.onChange(next);
+  };
   const focusInput = useRef(false);
   const lastNumber = useRef<number | null>(null);
   const isNumber = typeof value === 'number' && !Number.isNaN(value);
@@ -704,6 +703,7 @@ function PresetControl({
         id={control.id}
         aria-labelledby={`${control.id}-label`}
         aria-describedby={control['aria-describedby']}
+        aria-invalid={custom ? undefined : control['aria-invalid']}
         disabled={control.disabled}
         value={custom ? CUSTOM : String(index)}
         // Radix reports "" when the active item is clicked again; one choice always stays set.
@@ -716,11 +716,11 @@ function PresetControl({
             focusInput.current = true;
             // Custom starts from the number on screen, so choosing it changes nothing yet. Coming
             // from a preset without a number ("Unlimited") it starts from the last one seen.
-            if (!isNumber) field.onChange(lastNumber.current ?? Number.NaN);
+            if (!isNumber) change(lastNumber.current ?? Number.NaN);
             return;
           }
           setCustomOpen(false);
-          field.onChange(presets[Number(next)]?.value ?? null);
+          change(presets[Number(next)]?.value ?? null);
         }}
         onBlur={field.onBlur}
       >
@@ -756,8 +756,9 @@ function PresetControl({
             value={text}
             onChange={(event) => {
               const typed = event.target.value;
+              setCustomOpen(true);
               setDraft(typed);
-              field.onChange(typed.trim() === '' ? Number.NaN : (parse(typed) ?? Number.NaN));
+              change(typed.trim() === '' ? Number.NaN : (parse(typed) ?? Number.NaN));
             }}
             onBlur={() => {
               // A number is rewritten the standard way; text that is none stays to be fixed.
@@ -808,6 +809,7 @@ function SliderField({
             <StepSlider
               id={control.id}
               aria-describedby={control['aria-describedby']}
+              aria-invalid={control['aria-invalid']}
               disabled={control.disabled}
               steps={steps}
               value={typeof field.value === 'number' ? field.value : (steps[0] ?? 0)}
@@ -824,6 +826,7 @@ function SliderField({
           <Slider
             id={control.id}
             aria-describedby={control['aria-describedby']}
+            aria-invalid={control['aria-invalid']}
             disabled={control.disabled}
             min={min}
             max={max}
@@ -845,9 +848,9 @@ interface SecretFieldProps
     BoundFieldProps,
     Omit<React.ComponentProps<typeof SecretInput>, 'name' | 'value' | 'onChange'> {
   /**
-   * The backend already holds a value it never sends back. The form value is then a
-   * `SecretChange` (`keep`, `replace` or `clear`) instead of a string; start it at
-   * `{ action: 'keep' }`.
+   * Whether the backend already holds a value, which it never sends back. Given, `false` included,
+   * the form value is a `SecretChange` (`keep`, `replace` or `clear`, see `secretChangeSchema`)
+   * instead of a string. Start it at `{ action: 'keep' }`; a save puts it back there.
    */
   stored?: boolean;
   /** With `stored`: offers to remove the value. */
@@ -858,7 +861,11 @@ interface SecretFieldProps
 /** A secret for a workload or integration. Never shown as text, not even read-only. */
 function SecretField({ stored, clearable, controlWidth = 'lg', ...props }: SecretFieldProps) {
   const { shell, rest } = split(props);
+  const { control: formControl } = useFormUi().form;
   const writeOnly = stored !== undefined;
+  useEffect(() => {
+    if (writeOnly) registerStoredSecret(formControl, props.name);
+  }, [writeOnly, formControl, props.name]);
   return (
     <FieldShell
       {...shell}
@@ -870,6 +877,7 @@ function SecretField({ stored, clearable, controlWidth = 'lg', ...props }: Secre
           <StoredSecretInput
             {...rest}
             {...control}
+            ref={field.ref}
             stored={stored}
             clearable={clearable}
             name={field.name}
@@ -933,47 +941,66 @@ function ListField({ itemLabel, placeholder, mono, ...shell }: ListFieldProps) {
     <FieldShell
       {...shell}
       control="below"
+      entryErrors
       readOnlyText={(value) => (Array.isArray(value) && value.length > 0 ? value.join(', ') : '-')}
     >
-      {(field, control) => {
+      {(field, control, problems) => {
         const items = Array.isArray(field.value) ? (field.value as string[]) : [];
+        const listInvalid = problems.some(({ path }) => path === '');
         const update = (next: string[]) => field.onChange(next);
         return (
-          <div className="flex flex-col gap-2">
-            {items.map((item, index) => (
-              <div key={index} className="flex items-center gap-2">
-                <Input
-                  id={index === 0 ? control.id : undefined}
-                  aria-label={`${itemLabel} ${index + 1}`}
-                  aria-describedby={control['aria-describedby']}
-                  aria-invalid={control['aria-invalid']}
-                  disabled={control.disabled}
-                  className={cn(mono && 'font-mono')}
-                  placeholder={placeholder}
-                  value={item}
-                  onChange={(event) =>
-                    update(items.map((other, at) => (at === index ? event.target.value : other)))
-                  }
-                  onBlur={field.onBlur}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Remove ${itemLabel} ${index + 1}`}
-                  disabled={control.disabled}
-                  onClick={() => update(items.filter((_, at) => at !== index))}
-                >
-                  <Trash2Icon aria-hidden />
-                </Button>
-              </div>
-            ))}
+          <div role="group" aria-labelledby={`${control.id}-label`} className="flex flex-col gap-2">
+            {items.map((item, index) => {
+              const problem = problems.find(
+                ({ path }) => path === String(index) || path.startsWith(`${index}.`),
+              );
+              const errorId = `${control.id}-${index}-error`;
+              return (
+                <div key={index} className="flex flex-col gap-1">
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id={index === 0 ? control.id : undefined}
+                      aria-label={`${itemLabel} ${index + 1}`}
+                      aria-describedby={
+                        [control['aria-describedby'], problem ? errorId : null]
+                          .filter(Boolean)
+                          .join(' ') || undefined
+                      }
+                      aria-invalid={listInvalid || problem !== undefined || undefined}
+                      disabled={control.disabled}
+                      className={cn(mono && 'font-mono')}
+                      placeholder={placeholder}
+                      value={item}
+                      onChange={(event) =>
+                        update(
+                          items.map((other, at) => (at === index ? event.target.value : other)),
+                        )
+                      }
+                      onBlur={field.onBlur}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Remove ${itemLabel} ${index + 1}`}
+                      disabled={control.disabled}
+                      onClick={() => update(items.filter((_, at) => at !== index))}
+                    >
+                      <Trash2Icon aria-hidden />
+                    </Button>
+                  </div>
+                  {problem?.message ? (
+                    <FieldError id={errorId}>{problem.message}</FieldError>
+                  ) : null}
+                </div>
+              );
+            })}
             <div>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                id={items.length === 0 ? control.id : undefined}
+                aria-describedby={items.length === 0 ? control['aria-describedby'] : undefined}
                 disabled={control.disabled}
                 onClick={() => update([...items, ''])}
               >
@@ -1024,6 +1051,7 @@ export {
   CheckboxField,
   CheckboxGroupField,
   ChoiceField,
+  ComboboxField,
   ListField,
   NumberField,
   PasswordField,
@@ -1040,7 +1068,7 @@ export type {
   BoundFieldProps,
   CheckboxGroupFieldProps,
   ChoiceFieldProps,
-  FieldOption,
+  ComboboxFieldProps,
   ListFieldProps,
   NumberFieldProps,
   PasswordFieldProps,

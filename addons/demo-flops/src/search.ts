@@ -12,7 +12,7 @@ export const searchProjects: CommandSource['search'] = async (query, ctx) => {
   const { addon } = ctx;
   if (!addon) return [];
   const tokens = searchTokens(query);
-  const projects = await readCached(ctx, projectsQuery());
+  const projects = await readCached(ctx, projectsQuery(addon.addonId));
   return projects
     .filter((project) => matchesTokens(tokens, project.name, project.model))
     .map((project) => ({

@@ -254,9 +254,22 @@ function verifyAddon(
   run('pnpm', ['run', 'typecheck'], addonDir);
   run('pnpm', ['run', 'test'], addonDir);
   run('pnpm', ['run', 'build'], addonDir);
-  for (const file of ['remoteEntry.js', 'mf-manifest.json']) {
-    if (!existsSync(join(addonDir, 'dist', file))) {
-      throw new Error(`the addon build did not emit ${file}`);
-    }
+
+  // What the shell reads before it loads the addon, and the file it then loads.
+  const manifest = readJson<{
+    metaData: { remoteEntry: { name: string } };
+    oakestra?: { contract?: number; name?: string; sdk?: string };
+  }>(join(addonDir, 'dist/mf-manifest.json'));
+  const entry = manifest.metaData.remoteEntry.name;
+  if (!/^remoteEntry-[\w-]+\.js$/.test(entry) || !existsSync(join(addonDir, 'dist', entry))) {
+    throw new Error(`the manifest names no hashed remote entry of the build: ${entry}`);
+  }
+  const { version } = readJson<{ version: string }>(
+    join(installedDir('@oakestra/dashboard-sdk'), 'package.json'),
+  );
+  if (manifest.oakestra?.contract !== 1 || manifest.oakestra.sdk !== `^${version}`) {
+    throw new Error(
+      `the manifest does not name the packed SDK: ${JSON.stringify(manifest.oakestra)}`,
+    );
   }
 }

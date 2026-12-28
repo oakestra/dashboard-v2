@@ -19,7 +19,7 @@ export interface FlowEdge {
     source: string;
     // (undocumented)
     target: string;
-    tone?: FlowTone;
+    tone?: StatusTone;
     variant?: 'solid' | 'dashed';
 }
 
@@ -31,12 +31,12 @@ function FlowGraphImpl(input: FlowGraphProps): JSX.Element;
 
 // @public (undocumented)
 export interface FlowGraphProps {
-    ariaLabel: string;
     className?: string;
     direction?: 'LR' | 'TB';
     // (undocumented)
     edges: readonly FlowEdge[];
     inspector?: ReactNode;
+    label: string;
     maxHeight?: number;
     minHeight?: number;
     // (undocumented)
@@ -83,15 +83,12 @@ export interface FlowNode {
     meters?: readonly FlowMeter[];
     pulse?: boolean;
     stale?: boolean;
-    tone?: FlowTone;
+    tone?: StatusTone;
     width?: 'narrow';
 }
 
 // @public
 export type FlowNodeKind = 'primary' | 'item' | 'group' | 'compact';
-
-// @public
-export type FlowTone = StatusTone;
 
 // @public (undocumented)
 export const LazyFlowGraph: LazyExoticComponent<typeof FlowGraphImpl>;

@@ -1,31 +1,33 @@
-import { isTransitionalAddonStatus, type AddonStatus } from '@oakestra/api';
+import { isTransitionalAddonStatus, type InstalledAddonStatus } from '@oakestra/api';
 import { StatusBadge, type StatusTone } from '@oakestra/ui';
 import { LoaderCircleIcon } from 'lucide-react';
 
-const LABELS: Readonly<Record<AddonStatus, string>> = {
+const LABELS: Readonly<Record<InstalledAddonStatus, string>> = {
   installing: 'Installing',
   active: 'Active',
   partially_active: 'Partially active',
   failed: 'Failed',
   disabling: 'Disabling',
   disabled: 'Disabled',
+  unknown: 'Unknown',
 };
 
 /** The one place that decides which color an addon status gets. */
-const ADDON_STATUS_TONES: Readonly<Record<AddonStatus, StatusTone>> = {
+const ADDON_STATUS_TONES: Readonly<Record<InstalledAddonStatus, StatusTone>> = {
   installing: 'info',
   disabling: 'info',
   active: 'success',
   partially_active: 'warning',
   failed: 'destructive',
   disabled: 'neutral',
+  unknown: 'neutral',
 };
 
-export function addonStatusLabel(status: AddonStatus): string {
+export function addonStatusLabel(status: InstalledAddonStatus): string {
   return LABELS[status];
 }
 
-export function AddonStatusBadge({ status }: { status: AddonStatus }) {
+export function AddonStatusBadge({ status }: { status: InstalledAddonStatus }) {
   return (
     <StatusBadge
       tone={ADDON_STATUS_TONES[status]}

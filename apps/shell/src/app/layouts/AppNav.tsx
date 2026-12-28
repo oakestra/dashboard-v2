@@ -1,4 +1,5 @@
 import { usePreference, type NavGroup } from '@oakestra/dashboard-sdk';
+import { ErrorBoundary } from '@oakestra/dashboard-sdk/host';
 import {
   Collapsible,
   CollapsibleContent,
@@ -24,7 +25,6 @@ import { Link } from 'react-router';
 
 import { usePreset } from '../../core/config/preset-context';
 import { ContributionBoundary } from '../../core/extensions/ContributionBoundary';
-import { ErrorBoundary } from '../../core/extensions/ErrorBoundary';
 import type { ContributionSource } from '../../core/extensions/registry';
 import {
   isLoadingRow,
@@ -151,7 +151,11 @@ export function AppNavFooter() {
   const { activeKey, inGroup } = useActiveNav();
   const { rows, links } = inGroup('footer');
   if (rows.length === 0 && links.length === 0) return null;
-  return <NavMenu rows={rows} links={links} activeKey={activeKey} />;
+  return (
+    <nav aria-label="Secondary">
+      <NavMenu rows={rows} links={links} activeKey={activeKey} />
+    </nav>
+  );
 }
 
 function NavMenu({

@@ -48,17 +48,32 @@ export { hasAnyRole, ROLE_OPTIONS, roleLabel, type RoleOption } from './permissi
 // A runtime re-export, unlike the type-only uses of @oakestra/api elsewhere in the SDK. Addons
 // still never bundle it: they get the SDK, and with it this function, from the shell's singleton.
 export { ApiError, describeError, isApiError } from '@oakestra/api';
+// The entities the platform queries and `useOakestraApi()` return, so an addon can name them
+// without depending on @oakestra/api itself.
+export type {
+  Application,
+  Cluster,
+  Instance,
+  Organization,
+  Service,
+  SlaV2,
+  User,
+} from '@oakestra/api';
 export type { AddonApi } from './addon-api';
 export {
   isSessionError,
   useAddonClient,
   type AddonClient,
+  type EventsOptions,
+  type JsonPath,
   type JsonQuery,
   type JsonRequestOptions,
   type JsonResponse,
   type JsonSchemaOptions,
+  type ServerEvent,
   type StreamOptions,
 } from './addon-client';
+export { useAddonEvents, type AddonEvents, type AddonEventsOptions } from './use-addon-events';
 export {
   useAddonMutation,
   type AddonMutationOptions,
@@ -72,6 +87,7 @@ export {
   useAddonBasePath,
   useAddonContext,
   useAddonPath,
+  useAddonQueryKey,
   useCurrentUser,
   useFeatureEnabled,
   useHostContext,
@@ -79,22 +95,26 @@ export {
   useNotify,
   useOakestraApi,
   usePermissions,
+  usePlatformPath,
   type Permissions,
 } from './hooks';
 export {
   allApplicationsQuery,
   allServicesQuery,
+  applicationQuery,
   applicationsQuery,
   CLUSTER_REFETCH_MS,
   clustersQuery,
   organizationsQuery,
   platformQueryKeys,
   profileQuery,
+  serviceQuery,
   servicesByApplicationQuery,
   usersQuery,
 } from './platform-queries';
 export { matchesTokens, readCached, searchTokens } from './command-search';
 export { seedFromLists } from './seed-from-lists';
+export { invalidateAfterDelete } from './invalidate-after-delete';
 export {
   createMemoryPreferenceStore,
   preferenceKey,

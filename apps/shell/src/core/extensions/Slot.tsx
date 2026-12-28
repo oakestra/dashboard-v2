@@ -4,9 +4,9 @@ import type {
   RenderablePointId,
   SlotProps as SdkSlotProps,
 } from '@oakestra/dashboard-sdk';
+import { contributionLabel } from '@oakestra/dashboard-sdk/host';
 import { Fragment, type ComponentType } from 'react';
 
-import { contributionLabel } from './contribution-host';
 import { ContributionBoundary } from './ContributionBoundary';
 import { useContributions } from './use-contributions';
 

@@ -10,6 +10,7 @@ import {
   Position,
   ReactFlow,
   useReactFlow,
+  useViewport,
   type Edge,
   type EdgeProps,
   type Node,
@@ -37,7 +38,6 @@ import type {
   FlowLinkProps,
   FlowMeter,
   FlowNode,
-  FlowTone,
 } from './flow-graph-types';
 import {
   layoutGraph,
@@ -48,9 +48,9 @@ import {
   type EdgeRoute,
 } from './flow-layout';
 import { FlowHoverCard } from './flow-hover-card';
-import { fitViewport, type ViewportFit } from './flow-viewport';
+import { fitViewport, hiddenSides, type FrameSide, type ViewportFit } from './flow-viewport';
 import { PointerGauge } from './pointer-gauge';
-import { StatusDot, staleSurfaceClassName } from './status-badge';
+import { StatusDot, staleSurfaceClassName, type StatusTone } from './status-badge';
 
 interface NodeData extends Record<string, unknown> {
   node: FlowNode;
@@ -110,14 +110,14 @@ const HOVER_CARD_GRACE_MS = 100;
 
 // Only warning and destructive color a node, so a healthy graph stays neutral (see the Styling
 // rules); the glyph carries every other tone.
-const NODE_TONE_CLASSES: Partial<Record<FlowTone, string>> = {
+const NODE_TONE_CLASSES: Partial<Record<StatusTone, string>> = {
   warning: 'border-warning/60',
   destructive: 'border-destructive/60',
 };
 
 // SVG strokes are set inline: base.css styles `.react-flow__edge-path` unlayered, which would beat
 // any utility class. Success and info are softened so that a fully healthy graph stays calm.
-const EDGE_STROKES: Record<FlowTone, string> = {
+const EDGE_STROKES: Record<StatusTone, string> = {
   success: 'color-mix(in oklab, var(--success) 65%, transparent)',
   info: 'color-mix(in oklab, var(--info) 65%, transparent)',
   warning: 'var(--warning)',
@@ -125,7 +125,7 @@ const EDGE_STROKES: Record<FlowTone, string> = {
   neutral: 'color-mix(in oklab, var(--muted-foreground) 45%, transparent)',
 };
 
-const EDGE_LABEL_TONE_CLASSES: Partial<Record<FlowTone, string>> = {
+const EDGE_LABEL_TONE_CLASSES: Partial<Record<StatusTone, string>> = {
   warning: 'border-warning/40 text-warning',
   destructive: 'border-destructive/40 text-destructive',
 };
@@ -529,6 +529,43 @@ function CameraController({
   return null;
 }
 
+const FADE_CLASSES: Record<FrameSide, string> = {
+  left: 'inset-y-0 left-0 w-10 bg-linear-to-r',
+  right: 'inset-y-0 right-0 w-10 bg-linear-to-l',
+  top: 'inset-x-0 top-0 h-8 bg-linear-to-b',
+  bottom: 'inset-x-0 bottom-0 h-8 bg-linear-to-t',
+};
+
+/**
+ * Fades the graph out at the sides where it continues outside the frame. At the readable zoom
+ * whole columns can be cut off, which is easy to miss without the fade.
+ */
+function EdgeFades({
+  layout,
+  frameWidth,
+  frameHeight,
+}: {
+  layout: GraphLayout;
+  frameWidth: number;
+  frameHeight: number;
+}) {
+  // Subscribes to every pan step, hence its own component.
+  const viewport = useViewport();
+  return hiddenSides(layout, viewport, { width: frameWidth, height: frameHeight }).map((side) => (
+    <div
+      key={side}
+      aria-hidden
+      data-slot="flow-edge-fade"
+      data-side={side}
+      // Below the zoom buttons, which React Flow puts on 5.
+      className={cn(
+        'pointer-events-none absolute z-4 from-card to-transparent',
+        FADE_CLASSES[side],
+      )}
+    />
+  ));
+}
+
 /**
  * Which node has a hover card: opens after a delay, closes after a short grace, and switches at
  * once while a card is already open, so moving along a row of nodes reads like one card.
@@ -578,7 +615,7 @@ export default function FlowGraphImpl({
   selectedId = null,
   renderLink = DefaultLink,
   className,
-  ariaLabel,
+  label: graphLabel,
   minHeight = 160,
   maxHeight = 600,
   renderHoverCard,
@@ -657,7 +694,12 @@ export default function FlowGraphImpl({
   }, [tracedId, layout, edges]);
 
   const hoverCard = useHoverCard();
-  const cardNode = hoverCard.cardId ? byId.get(hoverCard.cardId) : undefined;
+  // Never for the selection: its details are already open, and the card would cover them.
+  const cardId = hoverCard.cardId === selectedId ? null : hoverCard.cardId;
+  const showCard = (id: string, immediately?: boolean) => {
+    if (renderHoverCard && id !== selectedId) hoverCard.show(id, immediately);
+  };
+  const cardNode = cardId ? byId.get(cardId) : undefined;
   const cardContent = cardNode && renderHoverCard ? renderHoverCard(cardNode) : null;
 
   // Only whether there is a handler matters. Callers pass inline arrows, so depending on the
@@ -723,6 +765,7 @@ export default function FlowGraphImpl({
   );
 
   const handleNodeClick: NodeMouseHandler = (event, flowNode) => {
+    hoverCard.close();
     if (!onNodeClick || (event.target as Element).closest('[data-flow-link]')) return;
     const node = byId.get(flowNode.id);
     if (node) onNodeClick(node);
@@ -733,7 +776,7 @@ export default function FlowGraphImpl({
   // Escape closes an open card first, and clears the selection after.
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
-      if (hoverCard.cardId) hoverCard.close();
+      if (cardId) hoverCard.close();
       else onBackgroundClick?.();
       return;
     }
@@ -743,6 +786,7 @@ export default function FlowGraphImpl({
     const node = byId.get(target.dataset.id ?? '');
     if (!node) return;
     event.preventDefault();
+    hoverCard.close();
     onNodeClick(node);
   };
 
@@ -752,7 +796,7 @@ export default function FlowGraphImpl({
     const target = event.target;
     if (!isNodeElement(target) || !matchesFocusVisible(target)) return;
     const id = target.dataset.id;
-    if (id) hoverCard.show(id, true);
+    if (id) showCard(id, true);
   };
   const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
     if (isNodeElement(event.target)) hoverCard.hide();
@@ -768,7 +812,7 @@ export default function FlowGraphImpl({
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
       role="group"
-      aria-label={ariaLabel}
+      aria-label={graphLabel}
       onKeyDown={handleKeyDown}
       onFocus={handleFocus}
       onBlur={handleBlur}
@@ -787,7 +831,7 @@ export default function FlowGraphImpl({
           onNodeClick={handleNodeClick}
           onNodeMouseEnter={(_event, flowNode) => {
             setHoveredId(flowNode.id);
-            if (renderHoverCard) hoverCard.show(flowNode.id);
+            showCard(flowNode.id);
           }}
           onNodeMouseLeave={handleMouseLeave}
           onPaneMouseLeave={handleMouseLeave}
@@ -836,6 +880,7 @@ export default function FlowGraphImpl({
               }}
             />
           ) : null}
+          <EdgeFades layout={layout} frameWidth={frameWidth} frameHeight={fit.height} />
           <CameraController
             view={view}
             layout={layout}
@@ -863,10 +908,10 @@ export default function FlowGraphImpl({
           {inspector}
         </div>
       ) : null}
-      {hoverCard.cardId && cardContent !== null && cardContent !== undefined ? (
+      {cardId && cardContent !== null && cardContent !== undefined ? (
         <FlowHoverCard
           frame={frameElement}
-          nodeId={hoverCard.cardId}
+          nodeId={cardId}
           // Away from where the graph continues: below in a left to right graph, beside in a top
           // to bottom one, so the card covers the node's own column rather than the next one.
           side={direction === 'LR' ? 'bottom' : 'right'}

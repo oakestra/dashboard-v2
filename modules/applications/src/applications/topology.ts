@@ -1,16 +1,27 @@
-import { clusterReportState, clusterStateLabel, type Cluster, type Service } from '@oakestra/api';
-import { plural, type StatusTone } from '@oakestra/ui';
+import {
+  clusterReportState,
+  clusterStateLabel,
+  type Cluster,
+  type Instance,
+  type Service,
+} from '@oakestra/api';
+import { plural } from '@oakestra/ui';
 import type { FlowEdge, FlowNode } from '@oakestra/ui/flow';
 
 import {
+  clustersById,
   compareTones,
+  describeInstanceCounts,
   describeStatus,
   isAbnormalTone,
   isPlacementFailure,
   isTransitionalStatus,
-  isUndeployed,
+  placedInstances,
   serviceAttention,
-  summarizeStatuses,
+  serviceState,
+  summarizeInstances,
+  unplacedInstances,
+  type StatusDescription,
 } from '../services/status';
 
 export const UNPLACED_GROUP_ID = 'unplaced';
@@ -48,20 +59,47 @@ export function clusterDisplayName(clusterId: string, cluster: Cluster | undefin
 /**
  * The instances of a service that actually run somewhere, by cluster. A cluster that accepted the
  * instance but had no worker for it (NO_WORKER_CAPACITY) runs nothing; drawing it there would claim
- * it does. Such a service ends up under "Not running" with its status as the reason, as in the
- * infrastructure tree.
+ * it does. Such an instance ends up under "Not running", see `missingPart`.
  */
-export function instancesByCluster(service: Service): Map<string, Service['instance_list']> {
-  const perCluster = new Map<string, Service['instance_list']>();
-  for (const instance of service.instance_list) {
-    if (!instance.cluster_id || (!instance.worker_id && isPlacementFailure(instance.status))) {
-      continue;
-    }
-    const instances = perCluster.get(instance.cluster_id) ?? [];
-    perCluster.set(instance.cluster_id, instances);
+export function instancesByCluster(service: Service): Map<string, Instance[]> {
+  const perCluster = new Map<string, Instance[]>();
+  for (const instance of placedInstances(service)) {
+    const clusterId = instance.cluster_id!;
+    const instances = perCluster.get(clusterId) ?? [];
+    perCluster.set(clusterId, instances);
     instances.push(instance);
   }
   return perCluster;
+}
+
+/** What is missing of a service: nothing runs at all, or an instance found no place. */
+export interface MissingPart extends StatusDescription {
+  /** The service has other instances that are placed. */
+  partial: boolean;
+}
+
+/**
+ * What the "Not running" frame says about a service, or undefined when all of it is placed. A
+ * partly placed service is listed too, because its running placements look healthy in the graph.
+ */
+export function missingPart(service: Service): MissingPart | undefined {
+  const partial = placedInstances(service).length > 0;
+  const state = serviceState(service);
+  if (!partial) {
+    const tone = serviceAttention(service)?.tone ?? state.tone;
+    const pulse = service.instance_list.some((i) => isTransitionalStatus(i.status)) || state.pulse;
+    return { ...state, tone, pulse, partial };
+  }
+
+  const unplaced = unplacedInstances(service);
+  const [worst] = unplaced
+    .map((instance) => describeStatus(instance.status, instance.status_detail))
+    .sort((a, b) => compareTones(a.tone, b.tone));
+  if (worst) {
+    return { ...worst, label: `${plural(unplaced.length, 'instance')} not placed`, partial };
+  }
+  // The root scheduler turned the request down before there was an instance.
+  return isPlacementFailure(service.status) ? { ...state, partial } : undefined;
 }
 
 /** Above this many caller x target placement pairs, edges are narrowed (see `placementEdges`). */
@@ -102,18 +140,6 @@ interface Placement {
   running: number;
 }
 
-/** The reason a service is not running anywhere, in the words the status badge uses. */
-export function notRunningReason(service: Service): string {
-  if (isUndeployed(service) && service.status === undefined) return 'Not deployed';
-  return describeStatus(service.status).label;
-}
-
-export function notRunningTone(service: Service): StatusTone {
-  const attention = serviceAttention(service);
-  if (attention) return attention.tone;
-  return describeStatus(service.status).tone;
-}
-
 /**
  * Edges between placements. Every placement of the caller points at every placement of the target,
  * because declared connectivity is between services, not between instances. A service spread over
@@ -130,8 +156,9 @@ function placementEdges(from: Placement[], to: Placement[]): [Placement, Placeme
 /**
  * One frame per cluster that runs part of the application, holding one node per service running
  * there (a service in two clusters appears in both), plus a "Not running" frame for services with
- * no instance anywhere. Arrows are declared connectivity between services, drawn between their
- * placements. No columns are set: the layout orders the frames by the calls between them.
+ * no instance anywhere or with an instance that found no place. Arrows are declared connectivity
+ * between services, drawn between their placements. No columns are set: the layout orders the
+ * frames by the calls between them.
  */
 export function buildApplicationTopology(
   services: readonly Service[],
@@ -140,7 +167,7 @@ export function buildApplicationTopology(
   const sorted = [...services].sort((a, b) =>
     a.microservice_name.localeCompare(b.microservice_name),
   );
-  const clusterById = new Map(clusters.map((cluster) => [cluster._id, cluster]));
+  const clusterById = clustersById(clusters);
 
   const placements = new Map<string, Placement[]>();
   const byCluster = new Map<string, Placement[]>();
@@ -151,7 +178,7 @@ export function buildApplicationTopology(
     const own: Placement[] = [];
 
     for (const [clusterId, instances] of perCluster) {
-      const summary = summarizeStatuses(instances.map((instance) => instance.status));
+      const summary = summarizeInstances(instances, clusterById);
       const [worst = 'neutral'] = instances
         .map((instance) => describeStatus(instance.status).tone)
         .sort(compareTones);
@@ -165,8 +192,8 @@ export function buildApplicationTopology(
           group: clusterGroupId(clusterId),
           tone: worst,
           pulse: instances.some((instance) => isTransitionalStatus(instance.status)),
-          // The total is the number of instances on this cluster, so it doubles as the count.
-          description: `${summary.running}/${summary.total} running`,
+          description: describeInstanceCounts(summary),
+          stale: summary.stale > 0 || undefined,
         },
       };
       own.push(placement);
@@ -175,7 +202,8 @@ export function buildApplicationTopology(
       onCluster.push(placement);
     }
 
-    if (own.length === 0) {
+    const missing = missingPart(service);
+    if (missing) {
       const placement: Placement = {
         service,
         clusterId: null,
@@ -184,14 +212,13 @@ export function buildApplicationTopology(
           id: placementNodeId(service._id, null),
           label: service.microservice_name,
           group: UNPLACED_GROUP_ID,
-          tone: notRunningTone(service),
-          pulse:
-            isTransitionalStatus(service.status) ||
-            service.instance_list.some((instance) => isTransitionalStatus(instance.status)),
-          description: notRunningReason(service),
+          tone: missing.tone,
+          pulse: missing.pulse,
+          description: missing.label,
         },
       };
-      own.push(placement);
+      // Calls go to where the service runs.
+      if (!missing.partial) own.push(placement);
       unplaced.push(placement);
     }
     placements.set(service._id, own);

@@ -1,10 +1,10 @@
 import type { SlaV2 } from '@oakestra/api';
 import { platformQueryKeys } from '@oakestra/dashboard-sdk';
 import { http, HttpResponse } from '@oakestra/mocks';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { linkedAddons } from '../app/modules';
+import { coreModules, linkedAddons } from '../app/modules';
 import { mockServer, mockStore, TEST_API_URL } from '../test/msw';
 import { renderApp } from '../test/render';
 
@@ -63,7 +63,8 @@ describe('new service page', () => {
     const created = mockStore.data.services.at(-1)!;
     expect(created).toMatchObject({
       microservice_name: 'worker',
-      microservice_namespace: 'default',
+      // The application's namespace, not a fixed default.
+      microservice_namespace: 'shop',
       applicationID: APP_ID,
     });
     await waitFor(() =>
@@ -333,7 +334,7 @@ describe('creating services', () => {
     expect(router.state.location.pathname).toBe(newRoute);
   });
 
-  it('keeps going when only some services of a file are refused', async () => {
+  it('keeps the refused services of a file with their reasons', async () => {
     mockStore.data.services.find((s) => s._id === FRONTEND_ID)!.addresses = { rr_ip: '10.30.0.5' };
     const { user, router } = renderNew();
     const before = mockStore.data.services.length;
@@ -360,8 +361,128 @@ describe('creating services', () => {
 
     await waitFor(() => expect(mockStore.data.services).toHaveLength(before + 1));
     expect(mockStore.data.services.at(-1)).toMatchObject({ microservice_name: 'fine' });
-    // job_id points at the refused (rolled back) service, so the app page is the safe landing.
+
+    // The refused one stays, with the reason and a way to change it.
+    const left = await screen.findByRole('dialog', { name: '1 of 2 services created' });
+    expect(within(left).getByText(/Service IP 10\.30\.0\.5 is already in use/)).toBeVisible();
+    expect(within(left).queryByText('fine.imported')).not.toBeInTheDocument();
+    expect(within(left).getByRole('button', { name: 'Load taken into the form' })).toBeVisible();
+    expect(router.state.location.pathname).toBe(newRoute);
+
+    await user.click(within(left).getByRole('button', { name: 'Go to application' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/applications/${APP_ID}`));
+  });
+
+  it('leaves out services of a file whose name is taken', async () => {
+    const { user } = renderNew();
+    const before = mockStore.data.services.length;
+    await user.upload(
+      await screen.findByLabelText('SLA JSON file'),
+      slaFile({
+        microservices: [
+          { ...microservice('frontend'), microservice_namespace: 'shop' },
+          microservice('one'),
+          microservice('one'),
+        ],
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByText('A service with this name already exists')).toHaveLength(2);
+    await user.click(within(dialog).getByRole('button', { name: 'Create 1 service' }));
+
+    await waitFor(() => expect(mockStore.data.services).toHaveLength(before + 1));
+  });
+
+  it('refuses a name the application already has', async () => {
+    const { user } = renderNew();
+    const captured = captureCreateBody();
+    await fillBasics(user, 'frontend');
+    await user.click(screen.getByRole('button', { name: 'Create service' }));
+
+    expect(
+      await screen.findByText('A service frontend.shop already exists in this application'),
+    ).toBeVisible();
+    expect(captured.sla).toBeUndefined();
+  });
+
+  it('asks before an import replaces what was typed', async () => {
+    const { user } = renderNew();
+    await user.type(await screen.findByLabelText('Service name'), 'half');
+    const file = slaFile({ microservices: [microservice('imp')] });
+    await user.upload(screen.getByLabelText('SLA JSON file'), file);
+
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Replace the values in the form?',
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Keep my values' }));
+    expect(screen.getByLabelText('Service name')).toHaveValue('half');
+
+    await user.upload(screen.getByLabelText('SLA JSON file'), file);
+    await user.click(await screen.findByRole('button', { name: 'Replace with imported values' }));
+    await waitFor(() => expect(screen.getByLabelText('Service name')).toHaveValue('imp'));
+  });
+
+  it('keeps the draft when the application can no longer be loaded', async () => {
+    const { user, services } = renderNew();
+    await user.type(await screen.findByLabelText('Service name'), 'half');
+
+    mockServer.use(
+      http.get(`${TEST_API_URL}/application/:id`, () =>
+        HttpResponse.json({ message: 'not found' }, { status: 404 }),
+      ),
+    );
+    const key = platformQueryKeys.application(APP_ID);
+    await act(() => services.queryClient.invalidateQueries({ queryKey: key }));
+    await waitFor(() => expect(services.queryClient.getQueryState(key)?.status).toBe('error'));
+
+    expect(screen.getByLabelText('Service name')).toHaveValue('half');
+  });
+
+  it('keeps the section summaries up to date', async () => {
+    const { user } = renderNew();
+    const addresses = await screen.findByRole('button', { name: /^Addresses/ });
+    expect(addresses).toHaveTextContent('Allocated by Oakestra');
+    await user.click(addresses);
+    await user.type(screen.getByLabelText('Round-robin IP (IPv4)'), '10.30.0.7');
+    await user.click(addresses);
+    expect(addresses).toHaveTextContent('Round-robin 10.30.0.7');
+
+    const advanced = screen.getByRole('button', { name: /^Advanced/ });
+    await user.click(advanced);
+    await user.click(screen.getByRole('switch', { name: 'Privileged' }));
+    await user.click(advanced);
+    expect(advanced).toHaveTextContent('Privileged');
+  });
+
+  it('returns to the application on cancel and leaves no form behind after creating', async () => {
+    const { user, router } = renderApp({ linked: linkedAddons, route: `/applications/${APP_ID}` });
+    await user.click(await screen.findByRole('link', { name: /New service/ }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await screen.findByRole('heading', { name: 'webshop' });
+
+    await user.click(await screen.findByRole('link', { name: /New service/ }));
+    await fillBasics(user, 'fresh');
+    await user.click(screen.getByRole('button', { name: 'Create service' }));
+    await screen.findByRole('heading', { name: 'fresh' });
+    await act(() => router.navigate(-1));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/applications/${APP_ID}`));
+  });
+
+  it('leaves on the first cancel after a login on the way to the form', async () => {
+    const { user, router } = renderApp({
+      modules: coreModules,
+      linked: linkedAddons,
+      route: newRoute,
+      user: null,
+    });
+    await user.type(await screen.findByLabelText('Username'), 'Admin');
+    await user.type(screen.getByLabelText('Password'), 'Admin');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    await screen.findByRole('heading', { name: 'webshop' });
+    expect(router.state.location.pathname).toBe(`/applications/${APP_ID}`);
   });
 
   it('refreshes the application, which lists the new service ids', async () => {
@@ -393,6 +514,14 @@ describe('duplicate service page', () => {
       'href',
       `/applications/${APP_ID}`,
     );
+  });
+
+  it('returns to the original on cancel', async () => {
+    const original = `/applications/${APP_ID}/services/${FRONTEND_ID}`;
+    const { user, router } = renderApp({ linked: linkedAddons, route: `${original}/duplicate` });
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(original));
   });
 
   it('names the original and masks environment values', async () => {
@@ -471,5 +600,29 @@ describe('duplicate service page', () => {
 
     await waitFor(() => expect(mockStore.data.services).toHaveLength(before + 1));
     expect(sentService(captured).addresses).toEqual({ closest_ip: '10.30.1.1' });
+  });
+
+  it('shows and sends the fields the form does not know', async () => {
+    const original = mockStore.data.services.find((s) => s._id === FRONTEND_ID)!;
+    Object.assign(original, { description: 'Shop window', vgpus: 1, vram: 8000, future: 1 });
+    mockStore.data.services.push({ ...original, _id: 'c1', microservice_name: 'frontendcopy' });
+    const { user } = renderApp({
+      linked: linkedAddons,
+      route: `/applications/${APP_ID}/services/${FRONTEND_ID}/duplicate`,
+    });
+    const captured = captureCreateBody();
+
+    // The first free name.
+    expect(await screen.findByLabelText('Service name')).toHaveValue('frontendcopy2');
+    expect(screen.getByRole('button', { name: 'Kept as is: future' })).toBeVisible();
+    expect(screen.getByLabelText('VRAM per GPU (MiB)')).toHaveValue('8000');
+    await user.click(screen.getByRole('button', { name: 'Create service' }));
+
+    await waitFor(() => expect(captured.sla).toBeDefined());
+    expect(sentService(captured)).toMatchObject({
+      description: 'Shop window',
+      vram: 8000,
+      future: 1,
+    });
   });
 });

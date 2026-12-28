@@ -1,3 +1,4 @@
+import { platformQueryKeys } from '@oakestra/dashboard-sdk';
 import { renderInHost, type RenderInHostOptions } from '@oakestra/dashboard-sdk/testing';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -83,6 +84,37 @@ describe('applications by cluster', () => {
     await user.click(screen.getByRole('radio', { name: 'List' }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/applications\?q=sh$/);
     expect(screen.queryByRole('list', { name: 'Applications by cluster' })).toBeNull();
+  });
+
+  it('drops the search and the switch together with "Clear filters"', async () => {
+    renderPage({ route: '/applications?view=clusters&q=foo&only=attention' });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));
+
+    expect(await board()).toBeVisible();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/applications\?view=clusters$/);
+  });
+
+  it('keeps the board while the services of a new application load', async () => {
+    let applications = [shop];
+    const { queryClient } = renderPage({
+      api: {
+        ...api,
+        applications: { listForUser: () => Promise.resolve(applications as never) },
+        services: {
+          listForApplication: (id: string) =>
+            id === 'a1' ? Promise.resolve(services as never) : new Promise<never>(() => {}),
+        },
+      },
+    });
+    const list = await board();
+
+    applications = [shop, { ...shop, _id: 'a2', application_name: 'fresh' }];
+    await queryClient.invalidateQueries({ queryKey: platformQueryKeys.applications() });
+
+    expect(await screen.findByText('Loading the services...')).toBeVisible();
+    expect(screen.queryByTestId('board-loading')).not.toBeInTheDocument();
+    expect(list).toBeInTheDocument();
   });
 
   it('links the rows to their services and the application names to the application', async () => {

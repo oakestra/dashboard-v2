@@ -1,3 +1,4 @@
+import { clusterReportState, type Cluster } from './models/cluster.ts';
 import type { Instance, Service } from './models/service.ts';
 
 /**
@@ -28,14 +29,6 @@ const TRANSITIONAL = new Set([
 
 export function isTransitionalStatus(status: string | undefined): boolean {
   return status !== undefined && TRANSITIONAL.has(status.toUpperCase());
-}
-
-export function hasTransitionalInstance(services: readonly Service[]): boolean {
-  return services.some(
-    (service) =>
-      service.instance_list.some((instance) => isTransitionalStatus(instance.status)) ||
-      isTransitionalStatus(service.status),
-  );
 }
 
 export interface StatusDescription {
@@ -80,6 +73,10 @@ const PLACEMENT_FAILURES: Record<string, PlacementFailure> = {
   NOACTIVECLUSTERWITHCAPACITY: {
     label: 'No capacity',
     hint: "No active cluster can fit this service's requirements",
+  },
+  NOGPUCAPACITY: {
+    label: 'No GPU capacity',
+    hint: 'No active cluster has enough GPUs with the requested free VRAM',
   },
   NOWORKERCAPACITY: {
     label: 'No capacity',
@@ -152,13 +149,135 @@ export function describeStatus(status: string | undefined, detail?: string): Sta
   return make('neutral', status);
 }
 
+/** Whether `describeStatus` has a label for the status. */
+function isKnownStatus(status: string): boolean {
+  const upper = status.toUpperCase();
+  return (
+    upper === 'RUNNING' ||
+    upper === 'COMPLETED' ||
+    isTransitionalStatus(status) ||
+    isAbnormalTone(describeStatus(status).tone)
+  );
+}
+
 /**
- * A service with nothing running and nothing on the way. Right after a deploy request the service
- * is REQUESTED with an empty `instance_list` (the instance appears only once it is scheduled), so
- * an empty list alone does not mean undeployed.
+ * The status that says why a service, or one of its instances, was not placed. The cluster manager
+ * writes NO_WORKER_CAPACITY onto the instance, so a service that has other instances running can
+ * carry the failure only there.
  */
-export function isUndeployed(service: Service): boolean {
-  return service.instance_list.length === 0 && !isTransitionalStatus(service.status);
+export function placementFailureStatus(service: Service): string | undefined {
+  if (isPlacementFailure(service.status)) return service.status;
+  return service.instance_list.find((instance) => isPlacementFailure(instance.status))?.status;
+}
+
+export type ServiceStateKind =
+  /** No instance and nothing on the way. */
+  | 'not-deployed'
+  /** Requested, but the scheduler has not answered yet, so there is no instance to show. */
+  | 'requested'
+  /** An instance is being placed, started or stopped. */
+  | 'pending'
+  | 'running'
+  | 'completed'
+  /** The scheduler found no place for the service or for one of its instances. */
+  | 'unplaced'
+  | 'failed'
+  /** A status this version does not know. */
+  | 'unknown';
+
+export interface ServiceState extends StatusDescription {
+  kind: ServiceStateKind;
+  /** The raw status behind the description, undefined when it is `not-deployed`. */
+  status: string | undefined;
+}
+
+/**
+ * What state a service is in. Use this instead of `service.status`: undeploying an instance writes
+ * the old status back, so a service without instances can still say RUNNING or NODE_SCHEDULED.
+ * Without an instance only REQUESTED and failures count, because the backend sets every later
+ * status in the same update that adds the instance.
+ */
+export function serviceState(service: Service): ServiceState {
+  const { status, status_detail: detail } = service;
+  const own = describeStatus(status, detail);
+  const as = (kind: ServiceStateKind): ServiceState => ({ ...own, kind, status });
+
+  if (isPlacementFailure(status)) return as('unplaced');
+  if (own.tone === 'destructive') return as('failed');
+
+  if (service.instance_list.length === 0) {
+    if (status?.toUpperCase() === 'REQUESTED') return as('requested');
+    // Nothing runs, so an unknown status is most likely a failure.
+    if (status && !isKnownStatus(status))
+      return { ...as('unknown'), tone: 'warning', hint: detail ?? '' };
+    return { ...describeStatus(undefined), kind: 'not-deployed', status: undefined };
+  }
+
+  if (isTransitionalStatus(status)) return as('pending');
+  const unplaced = placementFailureStatus(service);
+  if (unplaced) return { ...describeStatus(unplaced), kind: 'unplaced', status: unplaced };
+  if (status?.toUpperCase() === 'COMPLETED') return as('completed');
+  return own.tone === 'success' ? as('running') : as('unknown');
+}
+
+/**
+ * Whether an instance sits on a cluster. A placement failure names the cluster that turned the
+ * instance down, which does not make it run there. With `knownClusterIds` an instance on a cluster
+ * that is not registered counts as unplaced too.
+ */
+export function isPlacedInstance(
+  instance: Instance,
+  knownClusterIds?: { has(clusterId: string): boolean },
+): boolean {
+  const { cluster_id: clusterId, status } = instance;
+  return !!clusterId && !isPlacementFailure(status) && (knownClusterIds?.has(clusterId) ?? true);
+}
+
+export function placedInstances(
+  service: Service,
+  knownClusterIds?: { has(clusterId: string): boolean },
+): Instance[] {
+  return service.instance_list.filter((instance) => isPlacedInstance(instance, knownClusterIds));
+}
+
+export function unplacedInstances(
+  service: Service,
+  knownClusterIds?: { has(clusterId: string): boolean },
+): Instance[] {
+  return service.instance_list.filter((instance) => !isPlacedInstance(instance, knownClusterIds));
+}
+
+/** Clusters by id, as `instanceState` looks them up. */
+export type ClusterLookup = ReadonlyMap<
+  string,
+  Pick<Cluster, 'active' | 'last_modified_timestamp'>
+>;
+
+export function clustersById<C extends { readonly _id: string }>(
+  clusters: readonly C[],
+): ReadonlyMap<string, C> {
+  return new Map(clusters.map((cluster) => [cluster._id, cluster]));
+}
+
+export interface InstanceState extends StatusDescription {
+  /**
+   * The instance sits on a cluster that is not reporting, so its status and figures are the last
+   * known ones: never count it as running.
+   */
+  stale: boolean;
+}
+
+/**
+ * What state an instance is in, given the clusters. A cluster missing from the lookup (still
+ * loading, or removed) does not make an instance stale, otherwise "last known" would flash until
+ * the clusters are loaded.
+ */
+export function instanceState(instance: Instance, clusters: ClusterLookup): InstanceState {
+  const cluster = isPlacedInstance(instance) ? clusters.get(instance.cluster_id!) : undefined;
+  return {
+    ...describeStatus(instance.status, instance.status_detail),
+    stale: cluster !== undefined && clusterReportState(cluster) !== 'reporting',
+  };
 }
 
 /**
@@ -194,6 +313,14 @@ export function hasMetrics(instance: Instance): boolean {
   );
 }
 
+/**
+ * Whether an instance's CPU and memory may be shown or added up: a failed instance keeps leftover
+ * numbers that look like an idle one's, and a stale one's are out of date.
+ */
+export function isMeasured(instance: Instance, state: InstanceState): boolean {
+  return !state.stale && !isAbnormalTone(state.tone) && hasMetrics(instance);
+}
+
 /** Tones that mean something is wrong, as opposed to working, waiting or idle. */
 export function isAbnormalTone(tone: StatusTone): tone is 'destructive' | 'warning' {
   return tone === 'destructive' || tone === 'warning';
@@ -224,11 +351,12 @@ export type ServiceAttention =
  * service that is merely being scheduled needs nothing, it resolves on its own.
  */
 export function serviceAttention(service: Service): ServiceAttention | null {
-  const own = describeStatus(service.status, service.status_detail);
-  if (isAbnormalTone(own.tone)) {
+  const state = serviceState(service);
+  // A state taken over from an instance is reported below, with how many are affected.
+  if (isAbnormalTone(state.tone) && state.status === service.status) {
     return {
       kind: 'service',
-      tone: own.tone,
+      tone: state.tone,
       status: service.status,
       detail: service.status_detail,
     };
@@ -246,7 +374,7 @@ export function serviceAttention(service: Service): ServiceAttention | null {
       failing: failing.length,
     };
   }
-  if (isUndeployed(service)) {
+  if (state.kind === 'not-deployed') {
     return { kind: 'undeployed', tone: 'neutral', status: undefined, detail: undefined };
   }
   return null;
@@ -265,29 +393,44 @@ export function compareTones(a: StatusTone, b: StatusTone): number {
   return TONE_RANK[b] - TONE_RANK[a];
 }
 
-export interface StatusSummary {
+export interface InstanceSummary {
   /** The worst tone present (destructive > warning > info > success > neutral); neutral when empty. */
   tone: StatusTone;
   total: number;
+  /** Known to run right now, so neither finished nor stale. */
   running: number;
+  /** One-shot instances that finished. */
+  completed: number;
   pending: number;
   failed: number;
+  /** On a cluster that is not reporting, whatever they last said. */
+  stale: number;
   other: number;
 }
 
-/** Folds several service (or instance) statuses into one, e.g. for an application. */
-export function summarizeStatuses(statuses: readonly (string | undefined)[]): StatusSummary {
-  const summary: StatusSummary = {
+/** Counts instances by state, each one once. */
+export function summarizeInstances(
+  instances: readonly Instance[],
+  clusters: ClusterLookup,
+): InstanceSummary {
+  const summary: InstanceSummary = {
     tone: 'neutral',
-    total: statuses.length,
+    total: instances.length,
     running: 0,
+    completed: 0,
     pending: 0,
     failed: 0,
+    stale: 0,
     other: 0,
   };
-  for (const status of statuses) {
-    const { tone, pulse } = describeStatus(status);
-    if (tone === 'success') summary.running += 1;
+  for (const instance of instances) {
+    const { tone, pulse, stale } = instanceState(instance, clusters);
+    if (stale) {
+      summary.stale += 1;
+      continue;
+    }
+    if (instance.status?.toUpperCase() === 'COMPLETED') summary.completed += 1;
+    else if (tone === 'success') summary.running += 1;
     else if (tone === 'info' || pulse) summary.pending += 1;
     else if (isAbnormalTone(tone)) summary.failed += 1;
     else summary.other += 1;

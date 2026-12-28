@@ -10,7 +10,13 @@ export const ADDON_NAME_PATTERN = /^[a-z0-9-]+$/;
 export const uiAddonSchema = z.object({
   name: z.string().regex(ADDON_NAME_PATTERN),
   version: z.string().min(1),
-  sdk: z.string().refine((range) => semver.validRange(range) !== null, 'not a valid semver range'),
+  sdk: z
+    .string()
+    .refine((range) => semver.validRange(range) !== null, 'not a valid semver range')
+    .optional()
+    .describe(
+      "SDK range the addon needs. Optional: the build's own manifest decides, this only saves the download.",
+    ),
 });
 
 export const uiAddonsQueryKey = ['ui-addons'] as const;
@@ -90,11 +96,6 @@ export function addonEntryUrl(name: string, origin = window.location.origin): st
 
 export function addonBasePath(name: string): string {
   return `/addons/${name}`;
-}
-
-/** Strips a leading `./` or `/` from an addon nav path. The addon's root comes out empty. */
-export function relativeAddonPath(path: string): string {
-  return path.replace(/^\.?\/?/, '');
 }
 
 export function isHttpUrl(value: string): boolean {

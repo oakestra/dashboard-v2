@@ -82,11 +82,16 @@ export const sharedDeps: SharedDependencies = {
   // Its version moves with the SDK's (one Changesets group).
   '@oakestra/api': { singleton: true, requiredVersion: caretRange(SDK_VERSION) },
   '@oakestra/ui': { singleton: true, requiredVersion: uiRange },
-  // Heavy optional parts of the UI library. Separate shared modules so the host only fetches
-  // them for pages that import them; addons import the same specifiers and reuse the host copy.
+  // Heavy optional parts of the UI library. Separate shared modules so addons
+  // import the same specifiers and reuse the host copy. The host loads each one it uses at startup,
+  // so whatever is large behind an entry has to be a dynamic import (map, flow, chart).
   '@oakestra/ui/chart': { singleton: true, requiredVersion: uiRange },
+  // The Recharts parts, for addons only. The host downloads every shared module it imports at
+  // startup, so the shell must not import this one (assert-prod-bundle checks).
+  '@oakestra/ui/chart-primitives': { singleton: true, requiredVersion: uiRange },
   '@oakestra/ui/data-table': { singleton: true, requiredVersion: uiRange },
   '@oakestra/ui/command': { singleton: true, requiredVersion: uiRange },
+  '@oakestra/ui/combobox': { singleton: true, requiredVersion: uiRange },
   '@oakestra/ui/map': { singleton: true, requiredVersion: uiRange },
   // The lazy LocationMap wrapper. Its own module so importing it does not pull in `ui/map`.
   '@oakestra/ui/location-map': { singleton: true, requiredVersion: uiRange },

@@ -44,8 +44,8 @@ const clusters: Cluster[] = Array.from({ length: 30 }, (_, i) => {
 
 const searchValue = (cluster: Cluster) => `${cluster.name} ${cluster.location}`;
 const sortOptions: readonly DataListSortOption<Cluster>[] = [
-  { id: 'name', label: 'Name', value: (cluster) => cluster.name },
-  { id: 'nodes', label: 'Most nodes', value: (cluster) => cluster.nodes, desc: true },
+  { value: 'name', label: 'Name', sortValue: (cluster) => cluster.name },
+  { value: 'nodes', label: 'Most nodes', sortValue: (cluster) => cluster.nodes, desc: true },
 ];
 
 const meta = {

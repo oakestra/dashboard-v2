@@ -9,7 +9,7 @@ export const FLOW_PRELOAD_TIMEOUT = 15_000;
 // beforeAll instead of in whichever test happens to render a graph first.
 export async function preloadFlowGraph() {
   const { container, unmount } = render(
-    <FlowGraph ariaLabel="preload" nodes={[{ id: 'preload', label: 'preload' }]} edges={[]} />,
+    <FlowGraph label="preload" nodes={[{ id: 'preload', label: 'preload' }]} edges={[]} />,
   );
   await waitFor(() => expect(container.querySelector('.react-flow')).not.toBeNull(), {
     timeout: 10_000,

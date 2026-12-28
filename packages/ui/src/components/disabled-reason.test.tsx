@@ -6,7 +6,6 @@ import { Button } from './button';
 import { DisabledReason } from './disabled-reason';
 import { DropdownMenuItem } from './dropdown-menu';
 import { RowMenu, RowMenuItem } from './row-menu';
-import { TooltipProvider } from './tooltip';
 
 describe('DisabledReason', () => {
   it('leaves the child alone without a reason', () => {
@@ -22,11 +21,9 @@ describe('DisabledReason', () => {
   it('makes the reason reachable by keyboard and screen readers', async () => {
     const user = userEvent.setup();
     const { container } = render(
-      <TooltipProvider>
-        <DisabledReason reason="Every service already has an instance">
-          <Button disabled>Deploy all</Button>
-        </DisabledReason>
-      </TooltipProvider>,
+      <DisabledReason reason="Every service already has an instance">
+        <Button disabled>Deploy all</Button>
+      </DisabledReason>,
     );
     const wrapper = container.querySelector<HTMLElement>('[data-slot="disabled-reason"]')!;
     expect(wrapper).toHaveAttribute('tabindex', '0');

@@ -1,6 +1,7 @@
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { copyText } from '../lib/clipboard';
 import { cn } from '../lib/utils';
 import { Button } from './button';
 import { toast } from './sonner';
@@ -37,11 +38,10 @@ export function CopyButton({
   useEffect(() => () => clearTimeout(timer.current), []);
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-    } catch {
-      // Clipboard access is denied on insecure origins and in some embedded contexts.
-      toast.error('Could not copy to the clipboard');
+    if (!(await copyText(value))) {
+      toast.error('Could not copy to the clipboard', {
+        description: 'Select the text and press Ctrl+C or Cmd+C.',
+      });
       return;
     }
     setCopied(true);

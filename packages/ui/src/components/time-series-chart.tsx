@@ -1,24 +1,29 @@
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  Line,
-  LineChart,
-  XAxis,
-  YAxis,
-  type ChartConfig,
-} from './chart';
-import { useId, useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
+import type * as React from 'react';
 
 import { formatBytes, formatPercent } from '../lib/format';
+import { chartHeightClassName } from '../lib/chart-height';
 import { cn } from '../lib/utils';
+import { Skeleton } from './skeleton';
+
+// Recharts is about 460 KB. This module belongs to an entry that the shell loads with its first
+// page, so the import has to stay dynamic. It is relative, not `@oakestra/ui/chart-primitives`:
+// Module Federation loads every shared module at startup that the host imports by name, even
+// from a lazy chunk.
+const TimeSeriesPlot = lazy(() => import('./time-series-plot'));
 
 export interface TimeSeriesPoint {
-  timestamp: Date;
-  value: number;
+  timestamp: Date | number;
+  /** `null` (or a value that is not finite) is a known gap: the line breaks there. */
+  value: number | null;
+}
+
+export interface TimeSeries {
+  /** Stable id; the default color follows from it. */
+  key: string;
+  label: string;
+  color?: string;
+  data: readonly TimeSeriesPoint[];
 }
 
 export type TimeSeriesUnit = 'percent' | 'bytes' | 'number';
@@ -29,219 +34,158 @@ const formatters: Record<TimeSeriesUnit, (value: number) => string> = {
   number: (value) => value.toLocaleString(),
 };
 
-interface TimeSeriesChartProps {
-  data: readonly TimeSeriesPoint[];
-  /** Used as the accessible name and, with `showTitle`, as a visible caption. */
-  title: string;
+interface TimeSeriesChartBaseProps {
+  /** The accessible name and, with `showLabel`, a visible caption. */
+  label: string;
   /** Picks tick and tooltip formatting. A function overrides it. */
   unit?: TimeSeriesUnit | ((value: number) => string);
+  /**
+   * Ends of the value axis, `'auto'` for one that follows the data. By default it follows the
+   * data, except that `percent` starts at 0 and spans at least 10%, so noise does not look like
+   * load. Values beyond a fixed end still widen it.
+   */
+  domain?: readonly [number | 'auto', number | 'auto'];
   variant?: 'line' | 'area';
-  /** Series color; defaults to the theme's first chart color. */
-  color?: string;
-  showTitle?: boolean;
+  /** Shown instead of the axes when no series has a value. */
+  emptyLabel?: React.ReactNode;
+  showLabel?: boolean;
   className?: string;
 }
 
-const secondFormat = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-});
-const minuteFormat = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-const dayFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-
-const SECOND = 1000;
-const MINUTE = 60 * SECOND;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-const TICK_STEPS = [
-  5 * SECOND,
-  15 * SECOND,
-  30 * SECOND,
-  MINUTE,
-  2 * MINUTE,
-  5 * MINUTE,
-  10 * MINUTE,
-  15 * MINUTE,
-  30 * MINUTE,
-  HOUR,
-  2 * HOUR,
-  3 * HOUR,
-  6 * HOUR,
-  12 * HOUR,
-  DAY,
-];
-const MAX_TICKS = 5;
-
-/**
- * Axis ticks for byte values on round binary multiples. Recharts rounds in decimal, which comes out
- * as 1.9 MB, 3.8 MB, 5.7 MB once the labels are formatted in units of 1024.
- */
-export function byteTicks(max: number): number[] | undefined {
-  if (max <= 0) return undefined;
-  const unit = 1024 ** Math.floor(Math.log(max) / Math.log(1024));
-  const scaled = max / unit;
-  const step = [0.25, 0.5, 1, 2, 5, 10, 25, 50, 100, 250].find((s) => scaled / s <= 4) ?? 250;
-  const ticks = [0];
-  while (ticks.at(-1)! < max) ticks.push(ticks.length * step * unit);
-  return ticks;
+interface SingleSeriesProps {
+  /** The samples of one series, in any order. */
+  data: readonly TimeSeriesPoint[];
+  /** Series color; defaults to the theme's first chart color. */
+  color?: string;
+  series?: never;
 }
 
-/**
- * Ticks on round multiples of one step, with a label precise enough for that step. Letting
- * Recharts pick ticks on a time scale and printing them as HH:MM repeats a label ("10:20, 10:20")
- * whenever the data spans only a few minutes.
- */
-export function timeTicks(
-  min: number,
-  max: number,
-): { ticks: number[]; format: (time: number) => string } {
-  const span = max - min;
-  const step =
-    TICK_STEPS.find((candidate) => span / candidate <= MAX_TICKS) ??
-    Math.ceil(span / MAX_TICKS / DAY) * DAY;
-  const format =
-    step < MINUTE
-      ? (time: number) => secondFormat.format(time)
-      : step < DAY
-        ? (time: number) => minuteFormat.format(time)
-        : (time: number) => dayFormat.format(time);
-  if (span <= 0) return { ticks: [min], format };
-  const ticks: number[] = [];
-  for (let tick = Math.ceil(min / step) * step; tick <= max; tick += step) ticks.push(tick);
-  return { ticks, format };
+interface MultiSeriesProps {
+  /** Several series on one time axis, with a legend. They need not be sampled at the same times. */
+  series: readonly TimeSeries[];
+  data?: never;
+  color?: never;
 }
-const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'medium',
-});
+
+type TimeSeriesChartProps = TimeSeriesChartBaseProps & (SingleSeriesProps | MultiSeriesProps);
+
+/** The values of all series at one point in time. */
+export type TimeSeriesRow = {
+  time: number;
+  /** What each series draws here, by its position. `null` breaks the line. */
+  values: (number | null)[];
+  /** Whether the value was measured at this time, not only drawn through it. */
+  measured: boolean[];
+};
+
+/**
+ * One row per point in time over all series, oldest first. A series without a sample at a time
+ * that another one has gets a point on its own line there: Recharts would otherwise take the
+ * missing value for a gap.
+ */
+export function toRows(allSeries: readonly (readonly TimeSeriesPoint[])[]): TimeSeriesRow[] {
+  const samples = allSeries.map((data) => {
+    const byTime = new Map<number, number | null>();
+    for (const { timestamp, value } of data) {
+      const time = Number(timestamp);
+      if (Number.isFinite(time)) byTime.set(time, Number.isFinite(value) ? value : null);
+    }
+    return byTime;
+  });
+  const times = [...new Set(samples.flatMap((byTime) => [...byTime.keys()]))].sort((a, b) => a - b);
+  const columns = samples.map((byTime) => {
+    const own = times.filter((time) => byTime.has(time));
+    let next = 0;
+    return times.map((time) => {
+      if (byTime.has(time)) {
+        next += 1;
+        return byTime.get(time) ?? null;
+      }
+      const before = own[next - 1];
+      const after = own[next];
+      if (before === undefined || after === undefined) return null;
+      const from = byTime.get(before) ?? null;
+      const to = byTime.get(after) ?? null;
+      if (from === null || to === null) return null;
+      return from + ((to - from) * (time - before)) / (after - before);
+    });
+  });
+  return times.map((time, row) => ({
+    time,
+    values: columns.map((column) => column[row] ?? null),
+    measured: samples.map((byTime) => typeof byTime.get(time) === 'number'),
+  }));
+}
+
+/** The numbers a sighted reader takes from the picture. */
+function summarize(
+  rows: readonly TimeSeriesRow[],
+  index: number,
+  format: (value: number) => string,
+) {
+  const values = rows.flatMap((row) => (row.measured[index] ? [row.values[index]!] : []));
+  if (values.length === 0) return 'no data';
+  const low = values.reduce((a, b) => Math.min(a, b));
+  const high = values.reduce((a, b) => Math.max(a, b));
+  return `latest ${format(values.at(-1)!)}, lowest ${format(low)}, highest ${format(high)}`;
+}
 
 export function TimeSeriesChart({
   data,
-  title,
+  series,
+  label: chartLabel,
   unit = 'number',
+  domain,
   variant = 'area',
   color = 'var(--chart-1)',
-  showTitle = false,
+  emptyLabel = 'No data yet',
+  showLabel = false,
   className,
 }: TimeSeriesChartProps) {
   const format = typeof unit === 'function' ? unit : formatters[unit];
-  // SVG gradient ids are document-global, so every chart needs its own.
-  const gradientId = `ts-fill-${useId().replace(/:/g, '')}`;
   // Pages with a chart re-render on every poll, but `data` keeps its identity until the samples
-  // change, so points and ticks are memoized on it.
-  const { points, valueTicks, ticks, formatTick } = useMemo(() => {
-    // Recharts wants a numeric x value to scale a time axis properly.
-    const points = data.map((point) => ({ time: point.timestamp.getTime(), value: point.value }));
-    const valueTicks =
-      unit === 'bytes' ? byteTicks(Math.max(...points.map((point) => point.value))) : undefined;
-    const { ticks, format: formatTick } = timeTicks(
-      points.at(0)?.time ?? 0,
-      points.at(-1)?.time ?? 0,
-    );
-    return { points, valueTicks, ticks, formatTick };
-  }, [data, unit]);
-  const config = useMemo(
-    () => ({ value: { label: title, color } }) satisfies ChartConfig,
-    [title, color],
+  // change, so the rows are memoized on it.
+  const rows = useMemo(
+    () => toRows(series ? series.map((entry) => entry.data) : [data ?? []]),
+    [series, data],
   );
-  const last = points.at(-1);
-
-  const axes = (
-    <>
-      <CartesianGrid vertical={false} />
-      <XAxis
-        dataKey="time"
-        type="number"
-        scale="time"
-        domain={['dataMin', 'dataMax']}
-        tickLine={false}
-        axisLine={false}
-        tickMargin={8}
-        ticks={ticks}
-        minTickGap={24}
-        tickFormatter={(value: number) => formatTick(value)}
-      />
-      <YAxis
-        // Recharts wraps tick labels that do not fit; 72px keeps "976.6 KB" on one line.
-        width={72}
-        tickLine={false}
-        axisLine={false}
-        tickMargin={4}
-        tickFormatter={(value: number) => format(value)}
-        {...(valueTicks ? { ticks: valueTicks, domain: [0, valueTicks.at(-1)!] } : {})}
-      />
-      <ChartTooltip
-        content={
-          <ChartTooltipContent
-            hideIndicator
-            labelFormatter={(_label, payload) => {
-              const time = payload[0]?.payload?.time;
-              return typeof time === 'number' ? dateTimeFormat.format(time) : '';
-            }}
-            formatter={(value, name) => (
-              <div className="flex w-full justify-between gap-4">
-                <span className="text-muted-foreground">
-                  {config[name as 'value']?.label ?? name}
-                </span>
-                <span className="font-mono font-medium tabular-nums">{format(Number(value))}</span>
-              </div>
-            )}
-          />
-        }
-      />
-    </>
-  );
+  const empty = rows.every((row) => row.values.every((value) => value === null));
+  const named = series ?? [{ key: 'data', label: chartLabel }];
 
   return (
-    <figure
-      className={cn('space-y-2', className)}
-      role="img"
-      aria-label={last ? `${title}, latest value ${format(last.value)}` : `${title}, no data`}
-    >
-      {showTitle ? <figcaption className="text-sm font-medium">{title}</figcaption> : null}
-      <ChartContainer
-        config={config}
-        className="aspect-auto h-60 w-full"
-        initialDimension={{ width: 600, height: 240 }}
-      >
-        {variant === 'line' ? (
-          <LineChart data={points} margin={{ left: 4, right: 8, top: 4 }}>
-            {axes}
-            <Line
-              dataKey="value"
-              type="monotone"
-              stroke="var(--color-value)"
-              strokeWidth={2}
-              dot={false}
-              isAnimationActive={false}
-            />
-          </LineChart>
-        ) : (
-          <AreaChart data={points} margin={{ left: 4, right: 8, top: 4 }}>
-            <defs>
-              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.28} />
-                <stop offset="100%" stopColor="var(--color-value)" stopOpacity={0.02} />
-              </linearGradient>
-            </defs>
-            {axes}
-            <Area
-              dataKey="value"
-              type="monotone"
-              stroke="var(--color-value)"
-              fill={`url(#${gradientId})`}
-              strokeWidth={2}
-              isAnimationActive={false}
-            />
-          </AreaChart>
-        )}
-      </ChartContainer>
+    <figure className={cn('space-y-2', className)} aria-label={chartLabel}>
+      {showLabel ? <figcaption className="text-sm font-medium">{chartLabel}</figcaption> : null}
+      <ul className="sr-only">
+        {named.map(({ key, label }, index) => (
+          <li key={key}>
+            {named.length > 1 ? <>{label}: </> : null}
+            {summarize(rows, index, format)}
+          </li>
+        ))}
+      </ul>
+      {empty ? (
+        <div
+          className={cn(
+            chartHeightClassName,
+            'flex w-full items-center justify-center text-sm text-muted-foreground',
+          )}
+        >
+          {emptyLabel}
+        </div>
+      ) : (
+        <Suspense fallback={<Skeleton className={cn(chartHeightClassName, 'w-full')} />}>
+          <TimeSeriesPlot
+            label={chartLabel}
+            rows={rows}
+            unit={unit}
+            format={format}
+            domain={domain}
+            variant={variant}
+            color={color}
+            series={series}
+          />
+        </Suspense>
+      )}
     </figure>
   );
 }

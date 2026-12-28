@@ -102,41 +102,6 @@ export {
   type SheetSize,
   type SheetVariant,
 } from './components/sheet';
-export {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupAction,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarInput,
-  SidebarInset,
-  SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarMenuSkeleton,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
-  SidebarProvider,
-  SidebarRail,
-  SidebarSeparator,
-  SidebarTrigger,
-  useSidebar,
-  type SidebarMenuSubButtonProps,
-  type SidebarTriggerProps,
-  type SidebarProviderProps,
-  type SidebarProps,
-  type SidebarGroupLabelProps,
-  type SidebarGroupActionProps,
-  type SidebarMenuButtonProps,
-  type SidebarMenuActionProps,
-  type SidebarMenuSkeletonProps,
-} from './components/sidebar';
 export { Skeleton } from './components/skeleton';
 export {
   Table,
@@ -148,7 +113,7 @@ export {
   TableHeader,
   TableRow,
 } from './components/table';
-export { Toaster, toast, type ToasterProps } from './components/sonner';
+export { toast } from './components/sonner';
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/tooltip';
 export {
   Accordion,
@@ -170,11 +135,7 @@ export {
   AlertDialogTrigger,
 } from './components/alert-dialog';
 export { Checkbox } from './components/checkbox';
-export {
-  CheckboxGroup,
-  type CheckboxGroupOption,
-  type CheckboxGroupProps,
-} from './components/checkbox-group';
+export { CheckboxGroup, type CheckboxGroupProps } from './components/checkbox-group';
 export { Collapsible, CollapsibleContent, CollapsibleTrigger } from './components/collapsible';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog';
 export {
@@ -250,12 +211,9 @@ export {
   type StackProps,
 } from './components/layout';
 export {
-  PageChromeProvider,
   PageLink,
   UnsavedChangesGuard,
   useDocumentTitle,
-  type PageChrome,
-  type PageChromeProviderProps,
   type PageLinkProps,
 } from './components/page-chrome';
 export {
@@ -363,6 +321,7 @@ export {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
+  type SelectItemProps,
   type SelectTriggerProps,
 } from './components/select';
 export { Switch } from './components/switch';
@@ -384,12 +343,10 @@ export {
 } from './components/toggle-group';
 export { useIsMobile } from './hooks/use-mobile';
 export { cn } from './lib/utils';
-// Lives in the root export so the host can configure maps at startup without loading the map
-// subpath (and its stylesheet) on every page.
-export { setMapWorkerUrl } from './lib/map-worker';
-export { DEFAULT_MAP_STYLES, setMapStyles, type MapStyleUrls } from './lib/map-styles';
+export { copyText } from './lib/clipboard';
 export { CopyButton, type CopyButtonProps } from './components/copy-button';
 export { JsonViewer, type JsonViewerProps } from './components/json-viewer';
+export { LogViewer, type LogViewerProps } from './components/log-viewer';
 export { CodeBlock, InlineCode, type CodeBlockProps } from './components/code-block';
 export { RelativeTime, type RelativeTimeProps } from './components/relative-time';
 export {
@@ -403,11 +360,8 @@ export {
   type FilterChipOption,
   type FilterChipsProps,
 } from './components/filter-chips';
-export {
-  OptionSelect,
-  type OptionSelectOption,
-  type OptionSelectProps,
-} from './components/option-select';
+export { OptionSelect, type OptionSelectProps } from './components/option-select';
+export type { Option } from './lib/option';
 export { createToneMap, humanizeState } from './lib/tone';
 export { QueryErrorAlert, type QueryErrorAlertProps } from './components/query-error-alert';
 export { downloadJson, downloadText } from './lib/download';
@@ -427,3 +381,50 @@ export {
   parseLegacyDate,
   plural,
 } from './lib/format';
+
+// Host only: the dashboard renders or configures these once, so addons do not need them.
+export {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupAction,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInput,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSkeleton,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarSeparator,
+  SidebarTrigger,
+  useSidebar,
+  type SidebarMenuSubButtonProps,
+  type SidebarTriggerProps,
+  type SidebarProviderProps,
+  type SidebarProps,
+  type SidebarGroupLabelProps,
+  type SidebarGroupActionProps,
+  type SidebarMenuButtonProps,
+  type SidebarMenuActionProps,
+  type SidebarMenuSkeletonProps,
+} from './components/sidebar';
+export { Toaster, type ToasterProps } from './components/sonner';
+export {
+  PageChromeProvider,
+  type PageChrome,
+  type PageChromeProviderProps,
+} from './components/page-chrome';
+// Lives in the root export so the host can configure maps at startup without loading the map
+// subpath (and its stylesheet) on every page.
+export { setMapWorkerUrl } from './lib/map-worker';
+export { DEFAULT_MAP_STYLES, setMapStyles, type MapStyleUrls } from './lib/map-styles';

@@ -6,6 +6,12 @@
 
 import { Plugin as Plugin_2 } from 'vite';
 
+// @public (undocumented)
+export interface AddonBackendProxy {
+    rewrite?: (path: string) => string;
+    target: string;
+}
+
 // @public
 export function defaultAddonPort(name: string): number;
 
@@ -14,6 +20,8 @@ export function oakestraAddon(options: OakestraAddonOptions): Plugin_2[];
 
 // @public (undocumented)
 export interface OakestraAddonOptions {
+    allowedClasses?: readonly (string | RegExp)[];
+    backend?: string | AddonBackendProxy;
     entry?: string;
     name: string;
     port?: number;

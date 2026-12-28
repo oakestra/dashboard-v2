@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { ApplicationFormDialog } from '../applications/components/ApplicationFormDialog';
+import { HealthBadge } from '../applications/components/HealthBadge';
 import { describeServiceCounts, type ApplicationHealth } from '../applications/health';
 import { newestFirst } from '../queries';
 import { useOverviewData } from './data';
@@ -33,15 +34,14 @@ export function RecentApplications() {
   const addonPath = useAddonPath();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
-  const { applications, healthById, applicationsLoading, error, retry } = useOverviewData();
+  const { applications, healthById, missingServices, applicationsLoading, error, retry } =
+    useOverviewData();
 
   const dialog = (
     <ApplicationFormDialog
       open={creating}
       onOpenChange={setCreating}
-      onSaved={(created) => {
-        if (created) void navigate(addonPath(created._id));
-      }}
+      onCreated={(created) => void navigate(addonPath(created._id))}
     />
   );
 
@@ -85,6 +85,7 @@ export function RecentApplications() {
           <ApplicationList
             applications={newestFirst(applications).slice(0, RECENT_APPLICATIONS)}
             healthById={healthById}
+            missingServices={missingServices}
           />
         )}
       </SectionCard>
@@ -112,9 +113,11 @@ function RecentApplicationsSkeleton() {
 function ApplicationList({
   applications,
   healthById,
+  missingServices,
 }: {
   applications: readonly Application[];
   healthById: ReadonlyMap<string, ApplicationHealth | undefined>;
+  missingServices: ReadonlySet<string>;
 }) {
   const addonPath = useAddonPath();
   return (
@@ -139,7 +142,11 @@ function ApplicationList({
               </MetaList>
             }
             trailing={
-              health ? <StatusBadge tone={health.tone}>{health.label}</StatusBadge> : undefined
+              health ? (
+                <HealthBadge health={health} />
+              ) : missingServices.has(application._id) ? (
+                <StatusBadge tone="neutral">Services not loaded</StatusBadge>
+              ) : undefined
             }
           />
         );

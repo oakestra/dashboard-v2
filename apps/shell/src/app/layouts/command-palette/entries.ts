@@ -5,6 +5,7 @@ import type {
   CommandResultTone,
   IconProps,
 } from '@oakestra/dashboard-sdk';
+import { LogOutIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
 
 import {
@@ -13,14 +14,18 @@ import {
   type ResolvedContribution,
 } from '../../../core/extensions/registry';
 import type { AddonSettingsLink } from '../../../core/addons/addon-settings';
+import type { ThemePreference } from '../../../core/theme/theme';
 import type { NavEntry } from '../nav-model';
+import { THEME_OPTIONS } from '../theme-options';
 import type { ExternalLink } from '../use-nav';
 import type { Matchable } from './match';
 
 export type EntryTarget =
   | { kind: 'path'; path: string }
   | { kind: 'external'; href: string }
-  | { kind: 'run'; run: (context: CommandContext) => void | Promise<void> };
+  | { kind: 'run'; run: (context: CommandContext) => void | Promise<void> }
+  /** Something only the shell can do. Contributed commands get a context instead. */
+  | { kind: 'shell'; run: () => void | Promise<void> };
 
 /** One row of the palette, whatever it came from. */
 export interface PaletteEntry extends Matchable {
@@ -119,4 +124,33 @@ export function settingsEntries(links: readonly AddonSettingsLink[]): PaletteEnt
     source: link.source,
     target: { kind: 'path', path: link.href },
   }));
+}
+
+/** What the account menu offers besides links: the theme and logging out. */
+export function accountEntries({
+  theme,
+  setTheme,
+  logout,
+}: {
+  theme: ThemePreference;
+  setTheme: (theme: ThemePreference) => void;
+  logout: () => Promise<void>;
+}): PaletteEntry[] {
+  return [
+    ...THEME_OPTIONS.map(({ value, label, icon }): PaletteEntry => ({
+      value: `account:theme-${value}`,
+      label: `${label} theme`,
+      description: value === theme ? 'In use' : undefined,
+      keywords: ['appearance', 'mode', 'colors'],
+      icon,
+      target: { kind: 'shell', run: () => setTheme(value) },
+    })),
+    {
+      value: 'account:logout',
+      label: 'Log out',
+      keywords: ['logout', 'sign out', 'signout', 'account'],
+      icon: LogOutIcon,
+      target: { kind: 'shell', run: logout },
+    },
+  ];
 }

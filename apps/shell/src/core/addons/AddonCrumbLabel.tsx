@@ -1,7 +1,7 @@
 import { AddonContext, type AddonCrumbProps } from '@oakestra/dashboard-sdk';
+import { ErrorBoundary } from '@oakestra/dashboard-sdk/host';
 import { Suspense, type ComponentType } from 'react';
 
-import { ErrorBoundary } from '../extensions/ErrorBoundary';
 import type { AddonEntry } from './addon-registry';
 import { addonSource } from './ui-addons';
 

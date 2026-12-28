@@ -37,7 +37,6 @@ describe('import boundaries', () => {
       'addons/example/vitest.config.ts',
       "import { oakestraAddon } from '@oakestra/dashboard-sdk/vite';",
     ],
-    ['addons/example/src/x.ts', "import { ADDON_ID } from 'virtual:oakestra-addon';"],
     ['addons/example/src/x.ts', "import { ExamplePage } from './pages/ExamplePage';"],
     ['addons/example/src/x.ts', "import type { Paths } from '@oakestra/api';"],
     // A shared singleton since it carries the JSON client, so runtime imports cost nothing.
@@ -72,6 +71,11 @@ describe('import boundaries', () => {
     ['packages/mocks/src/x.ts', "import { slaV2Schema } from '@oakestra/api';"],
     ['packages/dashboard-sdk/src/x.ts', "import type { OakestraEndpoints } from '@oakestra/api';"],
     ['tools/mock-system-manager/src/x.ts', "import { createHandlers } from '@oakestra/mocks';"],
+    ['packages/dashboard-sdk/src/test-page-chrome.tsx', "void import('@oakestra/ui');"],
+    [
+      'packages/dashboard-sdk/src/test-page-chrome.test.tsx',
+      "import { PageLink } from '@oakestra/ui';",
+    ],
     ['modules/help/src/x.ts', "import { defineAddon } from '@oakestra/dashboard-sdk';"],
     ['modules/help/src/x.ts', "import { Button } from '@oakestra/ui';"],
     ['modules/help/src/x.ts', "import { DataTable } from '@oakestra/ui/data-table';"],
@@ -79,6 +83,10 @@ describe('import boundaries', () => {
     ['addons/example/src/x.ts', "import { FlowGraph } from '@oakestra/ui/flow';"],
     ['modules/help/src/x.ts', "import { SettingsForm } from '@oakestra/ui/form';"],
     ['addons/example/src/x.ts', "import { SettingsForm } from '@oakestra/ui/form';"],
+    ['modules/help/src/x.ts', "import { Combobox } from '@oakestra/ui/combobox';"],
+    ['addons/example/src/x.ts', "import { Combobox } from '@oakestra/ui/combobox';"],
+    ['modules/help/src/x.ts', "import { Line } from '@oakestra/ui/chart-primitives';"],
+    ['addons/example/src/x.ts', "import { Line } from '@oakestra/ui/chart-primitives';"],
     ['modules/help/src/x.ts', "import type { Cluster } from '@oakestra/api';"],
     ['modules/help/src/x.ts', "import { parseClusterLocation } from '@oakestra/api';"],
     ['modules/help/src/x.ts', "import { HelpPage } from './pages/HelpPage';"],
@@ -135,7 +143,7 @@ describe('import boundaries', () => {
     ],
     [
       'modules/help/src/x.ts',
-      "import { ADDON_ID } from 'virtual:oakestra-addon';",
+      "import { sharedDeps } from '@oakestra/dashboard-sdk/federation';",
       '@typescript-eslint/no-restricted-imports',
     ],
     [
@@ -256,6 +264,11 @@ describe('import boundaries', () => {
     [
       'packages/ui/src/x.ts',
       "import { SDK_VERSION } from '../../dashboard-sdk/src/version';",
+      'boundaries/dependencies',
+    ],
+    [
+      'packages/dashboard-sdk/src/x.ts',
+      "import { Button } from '@oakestra/ui';",
       'boundaries/dependencies',
     ],
     [

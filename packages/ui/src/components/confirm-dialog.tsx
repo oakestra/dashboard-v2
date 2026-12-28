@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { useLastWhileOpen } from '../lib/use-last-while-open';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -32,19 +33,17 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
 }
 
-function ConfirmDialog({
-  open,
-  onOpenChange,
-  title,
-  description,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
-  destructive = false,
-  pending = false,
-  pendingLabel = 'Working...',
-  error,
-  onConfirm,
-}: ConfirmDialogProps) {
+function ConfirmDialog({ open, onOpenChange, onConfirm, ...content }: ConfirmDialogProps) {
+  const {
+    title,
+    description,
+    confirmLabel = 'Confirm',
+    cancelLabel = 'Cancel',
+    destructive = false,
+    pending = false,
+    pendingLabel = 'Working...',
+    error,
+  } = useLastWhileOpen(open, content);
   return (
     <AlertDialog
       open={open}
@@ -69,8 +68,9 @@ function ConfirmDialog({
               caller decides when to close (after the mutation settles). */}
           <Button
             variant={destructive ? 'destructive' : 'default'}
-            loading={pending}
-            onClick={onConfirm}
+            pending={pending}
+            // The button can still be hit while the dialog fades out.
+            onClick={open ? onConfirm : undefined}
           >
             {pending ? pendingLabel : confirmLabel}
           </Button>

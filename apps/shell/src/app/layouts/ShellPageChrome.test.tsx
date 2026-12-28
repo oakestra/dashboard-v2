@@ -1,9 +1,9 @@
 import { Page, PageLink, TabNavLink, UnsavedChangesGuard } from '@oakestra/ui';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { createMemoryRouter, Outlet, RouterProvider, useNavigate } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { RouteHandle } from '../../core/router/route-handle';
 import { ShellPageChrome } from './ShellPageChrome';
@@ -34,6 +34,15 @@ function Editor() {
   );
 }
 
+function SlowPage() {
+  const [name, setName] = useState<string>();
+  return (
+    <Page title={name} fallbackTitle="Application" loading={name === undefined}>
+      <button onClick={() => setName('shop')}>Finish loading</button>
+    </Page>
+  );
+}
+
 function renderChrome(route = '/settings') {
   const router = createMemoryRouter(
     [
@@ -50,6 +59,7 @@ function renderChrome(route = '/settings') {
             element: <p>Other content</p>,
             handle: { crumb: 'Other' } satisfies RouteHandle,
           },
+          { path: 'slow', element: <SlowPage /> },
           { path: 'bare', element: <p>Bare content</p> },
         ],
       },
@@ -61,6 +71,10 @@ function renderChrome(route = '/settings') {
 }
 
 describe('<ShellPageChrome>', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('names the tab after the page, a crumb, or the app', async () => {
     const router = renderChrome();
     await waitFor(() => expect(document.title).toBe('Runner settings - Oakestra'));
@@ -68,6 +82,28 @@ describe('<ShellPageChrome>', () => {
     await waitFor(() => expect(document.title).toBe('Other - Oakestra'));
     await router.navigate('/bare');
     await waitFor(() => expect(document.title).toBe('Oakestra'));
+  });
+
+  it('waits for the final title before it reads out a page that is still loading', async () => {
+    vi.useFakeTimers();
+    const router = renderChrome();
+    await act(() => router.navigate('/slow'));
+    expect(document.title).toBe('Application - Oakestra');
+    const announcer = screen.getByTestId('route-announcer');
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(announcer).toHaveTextContent('');
+
+    act(() => screen.getByRole('button', { name: 'Finish loading' }).click());
+    act(() => void vi.advanceTimersByTime(600));
+    expect(announcer).toHaveTextContent('shop - Oakestra');
+  });
+
+  it('reads out the stand-in when a page takes very long to load', async () => {
+    vi.useFakeTimers();
+    const router = renderChrome();
+    await act(() => router.navigate('/slow'));
+    act(() => void vi.advanceTimersByTime(3100));
+    expect(screen.getByTestId('route-announcer')).toHaveTextContent('Application - Oakestra');
   });
 
   it('lets a tab that says it is not current overrule the path', async () => {

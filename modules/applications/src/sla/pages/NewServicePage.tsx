@@ -20,6 +20,8 @@ export function NewServicePage() {
       <QueryState
         query={application}
         skeleton="form"
+        // Keeps the draft when the application is deleted or no longer readable meanwhile.
+        keepOnError
         errorTitle="Could not load the data for this form"
         notFound={{
           title: 'Application not found',
@@ -32,7 +34,7 @@ export function NewServicePage() {
             <ServiceForm
               application={loaded}
               customerId={customerId}
-              initialValues={defaultServiceValues()}
+              initialValues={defaultServiceValues(loaded.application_namespace)}
             />
           ) : (
             <NoOrganizationAlert />

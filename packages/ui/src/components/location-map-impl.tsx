@@ -12,7 +12,8 @@ import {
   useMap,
   type MapGeoJSONData,
 } from '@oakestra/ui/map';
-import type { MapLocation, MapLocationTone } from './location-map-types';
+import type { MapLocation } from './location-map-types';
+import type { StatusTone } from './status-badge';
 
 // MapLibre takes [lng, lat], unlike the lat/lng order used everywhere else in the shell.
 const WORLD_CENTER: [number, number] = [0, 20];
@@ -21,17 +22,23 @@ const SINGLE_POINT_ZOOM = 6;
 const KM_PER_DEGREE = 111.32;
 const CIRCLE_STEPS = 64;
 // MapLibre paint properties do not understand CSS variables, so the circle colors are literals at
-// a lightness that reads on both the light and dark basemap: the Oakestra slate-teal (chart-1),
-// an amber close to the warning token and a neutral grey.
-const CIRCLE_COLORS: Record<MapLocationTone, string> = {
-  default: '#46839d',
+// a lightness that reads on both the light and dark basemap, close to the tokens of the markers.
+// Without a tone it is the Oakestra slate-teal (chart-1).
+const CIRCLE_COLOR = '#46839d';
+const CIRCLE_COLORS: Record<StatusTone, string> = {
+  success: '#3f8f5f',
   warning: '#c98a1b',
-  muted: '#8a94a0',
+  info: '#3b78c4',
+  destructive: '#c4473d',
+  neutral: '#8a94a0',
 };
-const MARKER_CLASSES: Record<MapLocationTone, string> = {
-  default: 'bg-primary ring-primary/25',
+const MARKER_CLASS = 'bg-primary ring-primary/25';
+const MARKER_CLASSES: Record<StatusTone, string> = {
+  success: 'bg-success ring-success/25',
   warning: 'bg-warning ring-warning/25',
-  muted: 'bg-muted-foreground ring-muted-foreground/25',
+  info: 'bg-info ring-info/25',
+  destructive: 'bg-destructive ring-destructive/25',
+  neutral: 'bg-muted-foreground ring-muted-foreground/25',
 };
 
 // Equirectangular offsets: off by a few percent for large radii far from the equator, which is
@@ -111,10 +118,10 @@ function LocationCircle({
   lat: number;
   lng: number;
   radiusKm: number;
-  tone: MapLocationTone;
+  tone?: StatusTone;
 }) {
   const data = useMemo(() => circlePolygon(lat, lng, radiusKm), [lat, lng, radiusKm]);
-  const color = CIRCLE_COLORS[tone];
+  const color = tone ? CIRCLE_COLORS[tone] : CIRCLE_COLOR;
   // MapGeoJSON reapplies paint properties whenever these objects change identity.
   const fillPaint = useMemo(() => ({ 'fill-color': color, 'fill-opacity': 0.15 }), [color]);
   const linePaint = useMemo(() => ({ 'line-color': color, 'line-width': 1.5 }), [color]);
@@ -154,13 +161,13 @@ function LocationMarker({
   lat,
   lng,
   label,
-  tone = 'default',
+  tone,
   href,
   renderLink,
 }: MapLocation & { renderLink: (props: MarkerLinkProps) => ReactNode }) {
   const dot = cn(
     'block size-4 rounded-full border-2 border-white shadow-md ring-4 dark:border-background',
-    MARKER_CLASSES[tone],
+    tone ? MARKER_CLASSES[tone] : MARKER_CLASS,
   );
   return (
     <MapMarker longitude={lng} latitude={lat}>
@@ -183,7 +190,7 @@ function LocationMarker({
 export interface LocationMapImplProps {
   locations: readonly MapLocation[];
   className?: string;
-  ariaLabel?: string;
+  label?: string;
   /**
    * Renders the link of a marker with an `href`. Defaults to a plain anchor; pass the host's
    * router link (`<Link to={href} ...>`) to navigate without a page load.
@@ -194,7 +201,7 @@ export interface LocationMapImplProps {
 export default function LocationMapImpl({
   locations,
   className,
-  ariaLabel = 'Map of locations',
+  label: mapLabel = 'Map of locations',
   renderLink = (props) => <DefaultMarkerLink {...props} />,
 }: LocationMapImplProps) {
   const locationKey = (location: MapLocation) =>
@@ -203,7 +210,7 @@ export default function LocationMapImpl({
   return (
     <div
       role="region"
-      aria-label={ariaLabel}
+      aria-label={mapLabel}
       // MapLibre controls carry their own z-indexes; a new stacking context keeps them below the
       // app's dialogs and popovers.
       className={`isolate ${className ?? 'h-72 w-full overflow-hidden rounded-lg border'}`}
@@ -217,7 +224,7 @@ export default function LocationMapImpl({
                 lat={location.lat}
                 lng={location.lng}
                 radiusKm={location.radiusKm}
-                tone={location.tone ?? 'default'}
+                tone={location.tone}
               />
             ) : null,
           )}

@@ -56,7 +56,7 @@ export interface MockAddonsManagerOptions {
 // the browser sent.
 const INTERNAL_ORIGIN = 'http://mock-addons-manager';
 
-const DEFAULT_SDK = '^0.1.0';
+const DEFAULT_SDK = '*';
 const DEFAULT_VERSION = '0.1.0';
 
 export function createMockAddonsManager(options: MockAddonsManagerOptions = {}): Server {

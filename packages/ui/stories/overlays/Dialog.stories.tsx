@@ -106,3 +106,27 @@ export const LargeWithScrollingBody: Story = {
     );
   },
 };
+
+/** With `dismissible={false}` only the buttons close it, for content that would be lost. */
+export const NotDismissible: Story = {
+  tags: ['!autodocs'],
+  args: { defaultOpen: true },
+  render: (args) => (
+    <Dialog {...args}>
+      <DialogTrigger asChild>
+        <Button>Create key</Button>
+      </DialogTrigger>
+      <DialogContent dismissible={false}>
+        <DialogHeader>
+          <DialogTitle>Key created</DialogTitle>
+          <DialogDescription>It is shown only once.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button>Done</Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+};

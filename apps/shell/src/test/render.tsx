@@ -21,7 +21,7 @@ export interface RenderAppOptions {
   modules?: readonly CoreModule[];
   /**
    * Linked addon packages to mount, e.g. `linkedAddons` from app/modules or
-   * `[{ definition: help, mount: '/help' }]`. Registered at startup like in production.
+   * `[{ name: 'help', definition: help, mount: '/help' }]`. Registered at startup like in production.
    */
   linked?: readonly LinkedAddon[];
   /** Initial URL. */

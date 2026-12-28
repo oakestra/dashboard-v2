@@ -10,7 +10,6 @@ export type {
   FlowMeter,
   FlowNode,
   FlowNodeKind,
-  FlowTone,
 } from './flow-graph-types';
 
 // React Flow and dagre are only needed by pages that draw a graph.

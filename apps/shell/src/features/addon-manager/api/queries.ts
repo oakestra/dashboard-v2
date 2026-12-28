@@ -1,10 +1,14 @@
-import { isTransitionalAddonStatus, type AddonStatus, type InstalledAddon } from '@oakestra/api';
+import {
+  isTransitionalAddonStatus,
+  type InstalledAddonStatus,
+  type InstalledAddon,
+} from '@oakestra/api';
 import { queryOptions } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { AddonsAdminApi } from '../../../core/addons/addons-admin';
 import { addonManagerKeys } from '../keys';
-import type { PendingReview } from './pending-reviews';
+import type { AddonOperation } from './operations';
 import {
   INSTALLED_IDLE_POLL_MS,
   INSTALLED_POLL_MS,
@@ -19,7 +23,7 @@ import {
  * everything that queries the installed list (the layout and both tabs), hence one per API.
  */
 export class TransitionTracker {
-  private readonly since = new Map<string, { status: AddonStatus; at: number }>();
+  private readonly since = new Map<string, { status: InstalledAddonStatus; at: number }>();
 
   observe(addons: readonly InstalledAddon[], now = Date.now()): void {
     const seen = new Set<string>();
@@ -127,10 +131,13 @@ export function marketplaceAddonsQuery(api: AddonsAdminApi) {
 }
 
 /**
- * One definition this page registered, polled until its review is done. `GET /<id>` returns
+ * One definition this user registered, polled until its review is done. `GET /<id>` returns
  * definitions of any status, unlike the list.
  */
-export function definitionReviewQuery(api: AddonsAdminApi, review: PendingReview) {
+export function definitionReviewQuery(
+  api: AddonsAdminApi,
+  review: Pick<AddonOperation, 'id' | 'since'>,
+) {
   return queryOptions({
     queryKey: addonManagerKeys.review(review.id),
     queryFn: ({ signal }) => api.marketplace.get(review.id, { signal }),

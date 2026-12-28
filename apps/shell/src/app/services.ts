@@ -10,6 +10,7 @@ import type { AuthSession } from '../core/auth/session';
 import type { AppConfig } from '../core/config/config';
 import { DEFAULT_PRESET, type Preset } from '../core/config/preset';
 import { createContributionRegistry, type ContributionRegistry } from '../core/extensions/registry';
+import { featurePaths } from '../core/host/host-context';
 import type { CoreModule } from '../core/modules';
 import { notify } from '../core/notify/notify';
 import { createQueryClient } from '../core/query/query-client';
@@ -27,6 +28,8 @@ export interface AppServices {
   theme: ThemeStore;
   /** The deployment preset, already checked by applyPreset. */
   preset: Preset;
+  /** Base path of every enabled feature that has pages, for the host context's `featurePath`. */
+  featurePaths: ReadonlyMap<string, string>;
 }
 
 export interface AppServicesOptions {
@@ -44,6 +47,7 @@ export function createAppServices(
   config: AppConfig,
   options: AppServicesOptions = {},
 ): AppServices {
+  const { preset = DEFAULT_PRESET, linked = [] } = options;
   const storage = options.storage ?? window.localStorage;
   const contributions = createContributionRegistry();
   for (const module of modules) {
@@ -52,7 +56,7 @@ export function createAppServices(
     contributions.getState().register(source, module.contributions);
   }
   const addons = createAddonRegistry();
-  registerLinkedAddons(options.linked ?? [], { addons, contributions });
+  registerLinkedAddons(linked, { addons, contributions });
   const { api, addonBackendFetch, auth, addonsAdmin } = createApiServices({
     apiUrl: config.apiUrl,
     addonsManagerUrl: config.addonsManagerUrl,
@@ -68,7 +72,8 @@ export function createAppServices(
     api,
     addonBackendFetch,
     addonsAdmin,
-    preset: options.preset ?? DEFAULT_PRESET,
+    preset,
+    featurePaths: featurePaths(modules, linked, preset.addons),
     theme: createThemeStore({
       storage,
       matchMedia: (query) => window.matchMedia(query),

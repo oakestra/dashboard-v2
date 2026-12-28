@@ -11,6 +11,7 @@ describe('password reset', () => {
     const { user } = renderApp({ modules: [authModule], route: '/reset-password', user: null });
 
     await user.type(await screen.findByLabelText('Username'), 'nobody');
+    expect(document.title).toBe('Reset your password - Oakestra');
     await user.click(screen.getByRole('button', { name: 'Send reset link' }));
     expect(await screen.findByTestId('reset-requested')).toBeVisible();
     expect(mockStore.data.resetTokens).toEqual([]);

@@ -37,7 +37,7 @@ describe('LocationMap', () => {
   it('draws a marker per location, circles for radii, and fits them into view', async () => {
     render(
       <LocationMap
-        ariaLabel="Cluster locations"
+        label="Cluster locations"
         locations={[
           { lat: 52.52, lng: 13.405, radiusKm: 100, label: 'Berlin' },
           { lat: 48.14, lng: 11.58, label: 'Munich' },
@@ -62,19 +62,19 @@ describe('LocationMap', () => {
 
   it('centers on a single point and shows the world without locations', async () => {
     const { rerender } = render(
-      <LocationMap locations={[{ lat: 1, lng: 2, label: 'A' }]} ariaLabel="Map" />,
+      <LocationMap locations={[{ lat: 1, lng: 2, label: 'A' }]} label="Map" />,
     );
     await screen.findByRole('img', { name: 'A' });
     expect(camera.jumpTo).toHaveBeenLastCalledWith({ center: [2, 1], zoom: 6 });
 
-    rerender(<LocationMap locations={[]} ariaLabel="Map" />);
+    rerender(<LocationMap locations={[]} label="Map" />);
     expect(camera.jumpTo).toHaveBeenLastCalledWith({ center: [0, 20], zoom: 1 });
   });
 
   it('links markers that have an href and colors them by tone', async () => {
     render(
       <LocationMap
-        ariaLabel="Map"
+        label="Map"
         locations={[
           { lat: 1, lng: 2, label: 'A', href: '/infrastructure/clusters/a' },
           { lat: 3, lng: 4, label: 'B (inactive)', tone: 'warning', radiusKm: 10 },
@@ -89,10 +89,27 @@ describe('LocationMap', () => {
     expect(screen.getByRole('img', { name: 'B (inactive)' })).toHaveClass('bg-warning');
   });
 
+  it('draws a place without a tone in the primary colour and takes any status tone', async () => {
+    render(
+      <LocationMap
+        label="Map"
+        locations={[
+          { lat: 1, lng: 2, label: 'Plain' },
+          { lat: 3, lng: 4, label: 'Idle', tone: 'neutral' },
+          { lat: 5, lng: 6, label: 'Down', tone: 'destructive' },
+        ]}
+      />,
+    );
+
+    expect(await screen.findByRole('img', { name: 'Plain' })).toHaveClass('bg-primary');
+    expect(screen.getByRole('img', { name: 'Idle' })).toHaveClass('bg-muted-foreground');
+    expect(screen.getByRole('img', { name: 'Down' })).toHaveClass('bg-destructive');
+  });
+
   it('lets the host render marker links', async () => {
     render(
       <LocationMap
-        ariaLabel="Map"
+        label="Map"
         locations={[{ lat: 1, lng: 2, label: 'A', href: '/x' }]}
         renderLink={({ href, label }) => <button data-href={href}>{label} (router)</button>}
       />,
@@ -109,7 +126,7 @@ describe('LocationMap', () => {
     // React reports errors caught by a boundary on the console.
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    render(<LocationMap locations={[]} ariaLabel="Empty map" />);
+    render(<LocationMap locations={[]} label="Empty map" />);
 
     expect(await screen.findByRole('region', { name: 'Empty map' })).toHaveTextContent(
       'WebGL is unavailable',

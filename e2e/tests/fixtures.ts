@@ -40,6 +40,12 @@ export const addonsManager = {
   },
 };
 
+/** The parts of an addon's mf-manifest.json the tests read or change. */
+export interface AddonManifest {
+  metaData: { remoteEntry: { name: string; path: string } };
+  exposes: { assets: Record<'js' | 'css', { sync: string[] }> }[];
+}
+
 /** tools/mock-system-manager: fixture users log in with their username as password. */
 export const mockApi = {
   async reset(): Promise<void> {
@@ -118,6 +124,41 @@ export async function withoutUiAddonsPolling(page: Page): Promise<void> {
     const response = await route.fetch();
     const config = (await response.json()) as Record<string, unknown>;
     await route.fulfill({ response, json: { ...config, addonsPollIntervalMs: 3_600_000 } });
+  });
+}
+
+/** Copy of the example addon's page that `serveNewExampleBuild` rewrites. */
+const EXAMPLE_BANNER = 'rendered by a remote loaded at runtime';
+export const NEW_EXAMPLE_BANNER = 'rendered by the upgraded build';
+
+/**
+ * Makes the example addon's manifest name a second build: the same files below `v2/`, with another
+ * text on the page. The browser runs a module once per URL, so the text only shows when the new
+ * entry was loaded.
+ */
+export async function serveNewExampleBuild(page: Page): Promise<void> {
+  await page.route('**/addon-assets/example/mf-manifest.json', async (route) => {
+    const response = await route.fetch();
+    const manifest = (await response.json()) as AddonManifest;
+    manifest.metaData.remoteEntry.path = 'v2';
+    for (const { assets } of manifest.exposes) {
+      for (const files of [assets.js, assets.css]) files.sync = files.sync.map((f) => `v2/${f}`);
+    }
+    await route.fulfill({ json: manifest });
+  });
+  // Chunks and stylesheets are imported relative to the entry, so all of them come through here.
+  await page.route('**/addon-assets/example/v2/**', async (route) => {
+    const url = route.request().url().replace('/example/v2/', '/example/');
+    const response = await route.fetch({ url });
+    if (!response.ok() || !new URL(url).pathname.endsWith('.js')) {
+      await route.fulfill({ response });
+      return;
+    }
+    const code = await response.text();
+    await route.fulfill({
+      contentType: 'text/javascript',
+      body: code.replace(EXAMPLE_BANNER, NEW_EXAMPLE_BANNER),
+    });
   });
 }
 

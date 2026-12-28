@@ -6,7 +6,7 @@ import {
   type TokenPair,
 } from '../models/auth.ts';
 import type { OakestraClient } from '../client.ts';
-import { body, parse, send } from './request.ts';
+import { IGNORE_BODY, body, parse, send } from './request.ts';
 
 export interface PasswordResetRequest {
   username: string;
@@ -45,12 +45,12 @@ export function createAuthEndpoints(client: OakestraClient): AuthEndpoints {
     },
     async requestPasswordReset(request) {
       await send({ method: 'POST', path: '/user/' }, () =>
-        client.POST('/user/', { body: body(request) }),
+        client.POST('/user/', { body: body(request), ...IGNORE_BODY }),
       );
     },
     async resetPassword(request) {
       await send({ method: 'PUT', path: '/user/' }, () =>
-        client.PUT('/user/', { body: body(request) }),
+        client.PUT('/user/', { body: body(request), ...IGNORE_BODY }),
       );
     },
   };

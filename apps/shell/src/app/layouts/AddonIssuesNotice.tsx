@@ -10,8 +10,8 @@ import { useAddonRegistry } from '../../core/addons/addon-registry-context';
 import { useModuleEnabled } from '../../core/modules';
 
 /**
- * How long an addon has to stay `failed` before an admin hears about it. The container of a freshly
- * installed addon fails its first loads while it starts, and the loader keeps retrying.
+ * How long an addon has to stay unreachable before an admin hears about it. The container of a
+ * freshly installed addon fails its first loads while it starts, and the loader keeps retrying.
  */
 export const ADDON_ISSUE_GRACE_MS = 30_000;
 
@@ -23,6 +23,11 @@ type AddonIssue = Extract<AddonEntry, { state: 'failed' | 'incompatible' }>;
 // them, and the link here would lead nowhere.
 function isIssue(entry: AddonEntry): entry is AddonIssue {
   return entry.origin !== 'linked' && (entry.state === 'failed' || entry.state === 'incompatible');
+}
+
+/** Whether it may still recover by itself. Everything else needs another build of the addon. */
+function mayRecover(issue: AddonIssue): boolean {
+  return issue.state === 'failed' && (issue.reason === 'unreachable' || issue.reason === 'timeout');
 }
 
 /** Includes the version, so a dismissed failure does not silence the next release's. */
@@ -81,9 +86,7 @@ function AddonIssues() {
   const issues = Object.values(entries).filter(isIssue);
   const shown = issues.filter(
     (issue) =>
-      !dismissed.has(issueKey(issue)) &&
-      // Never retried and never going to recover by itself, so there is nothing to wait for.
-      (issue.state === 'incompatible' || elapsed.has(issueKey(issue))),
+      !dismissed.has(issueKey(issue)) && (!mayRecover(issue) || elapsed.has(issueKey(issue))),
   );
 
   const dismiss = () => {
@@ -94,11 +97,9 @@ function AddonIssues() {
 
   return (
     <>
-      {issues
-        .filter((issue) => issue.state === 'failed')
-        .map((issue) => (
-          <GraceTimer key={issueKey(issue)} id={issueKey(issue)} onElapsed={markElapsed} />
-        ))}
+      {issues.filter(mayRecover).map((issue) => (
+        <GraceTimer key={issueKey(issue)} id={issueKey(issue)} onElapsed={markElapsed} />
+      ))}
       {shown.length > 0 ? (
         // Not role="alert": this shows up long after the page loaded and is no reason to interrupt
         // a screen reader in the middle of something else.

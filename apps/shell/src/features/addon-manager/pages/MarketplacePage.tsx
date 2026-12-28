@@ -19,7 +19,7 @@ const searchValue = (addon: MarketplaceAddon) =>
 
 // One option: no picker, just a stable order.
 const SORT_OPTIONS: readonly DataListSortOption<MarketplaceAddon>[] = [
-  { id: 'name', label: 'Name', value: (addon) => addon.name },
+  { value: 'name', label: 'Name', sortValue: (addon) => addon.name },
 ];
 
 export function MarketplacePage() {
@@ -57,7 +57,7 @@ export function MarketplacePage() {
 
   return (
     <Stack gap="lg">
-      {installed.isError && marketplace.isSuccess ? (
+      {installed.isError && marketplace.data ? (
         <QueryErrorAlert
           data-testid="installed-unknown"
           title="Could not load the installed addons"
@@ -68,7 +68,7 @@ export function MarketplacePage() {
         </QueryErrorAlert>
       ) : null}
 
-      {marketplace.isError ? (
+      {marketplace.isError && !marketplace.data ? (
         <QueryErrorAlert
           data-testid="marketplace-error"
           title="Could not load the marketplace"

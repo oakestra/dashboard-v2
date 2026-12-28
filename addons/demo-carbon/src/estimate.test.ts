@@ -1,6 +1,7 @@
+import type { Cluster } from '@oakestra/dashboard-sdk';
 import { describe, expect, it } from 'vitest';
 
-import { footprintOf, summarize, type Cluster } from './estimate';
+import { footprintOf, summarize } from './estimate';
 
 const reporting = {
   _id: 'c-1',

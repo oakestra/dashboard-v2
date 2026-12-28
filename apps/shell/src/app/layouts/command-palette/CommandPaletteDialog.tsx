@@ -4,6 +4,7 @@ import {
   useHostContext,
   type CurrentUser,
 } from '@oakestra/dashboard-sdk';
+import { ErrorBoundary } from '@oakestra/dashboard-sdk/host';
 import { Kbd, SourceTag, StatusDot } from '@oakestra/ui';
 import {
   CommandDialog,
@@ -14,16 +15,27 @@ import {
 } from '@oakestra/ui/command';
 import { useQueryClient } from '@tanstack/react-query';
 import { ExternalLinkIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type RefObject,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router';
 
 import { useAddonSettingsLinks } from '../../../core/addons/addon-settings';
-import { ErrorBoundary } from '../../../core/extensions/ErrorBoundary';
 import { useContributions } from '../../../core/extensions/use-contributions';
+import { useTheme } from '../../../core/theme/theme-context';
+import { useLogout } from '../use-logout';
 import { useNav } from '../use-nav';
 import { commandContextFor, type CommandHost } from './context';
 import {
+  accountEntries,
   actionEntries,
   goToEntries,
   isRemote,
@@ -31,7 +43,7 @@ import {
   type PaletteEntry,
 } from './entries';
 import { filterAndRank } from './match';
-import { useDebounced, useSourceSearch } from './use-source-search';
+import { useDebounced, useSourceSearch, type SourceSearch } from './use-source-search';
 
 function EntryIcon({ entry }: { entry: PaletteEntry }) {
   const { icon: Icon, tone, source } = entry;
@@ -65,6 +77,7 @@ const ENTER_HINTS: Record<PaletteEntry['target']['kind'], string> = {
   path: 'Enter opens',
   external: 'Enter opens a new tab',
   run: 'Enter runs',
+  shell: 'Enter runs',
 };
 
 function EntryRow({
@@ -79,9 +92,6 @@ function EntryRow({
   const { source } = entry;
   return (
     <CommandItem
-      // cmdk selects the first row when one mounts and nothing is selected, not when a row becomes
-      // enabled, so a stale row that turns out to be current has to count as a new one.
-      key={disabled ? 'stale' : 'current'}
       value={entry.value}
       disabled={disabled}
       onSelect={() => onSelect(entry)}
@@ -131,6 +141,92 @@ function EntryGroup({
   );
 }
 
+const MOVE_KEYS: ReadonlySet<string> = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
+
+/**
+ * The selected row, given the enabled rows in display order. That is the top one, even if it
+ * arrived late, until the user moves to another row, which then stays selected while it is listed.
+ * cmdk alone would keep the row that arrived first and let slower groups fill in above it.
+ */
+function useSelection(
+  rows: readonly PaletteEntry[],
+  list: RefObject<HTMLElement | null>,
+  input: RefObject<HTMLElement | null>,
+) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const moving = useRef(false);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+
+  const isPicked = rows.some((row) => row.value === picked);
+  const selected = (isPicked ? picked : rows[0]?.value) ?? '';
+
+  // cmdk derives this from its own moves only, not from a changed `value`.
+  useLayoutEffect(() => {
+    const row = findRow(list.current, selected);
+    if (row) input.current?.setAttribute('aria-activedescendant', row.id);
+  });
+
+  const order = rows.map((row) => row.value).join('\n');
+  const latest = useRef({ isPicked, selected });
+  useLayoutEffect(() => {
+    latest.current = { isPicked, selected };
+  });
+  // Only when the rows changed: a move by keyboard scrolls by itself, one by pointer must not.
+  useLayoutEffect(() => {
+    if (!list.current) return;
+    if (latest.current.isPicked) {
+      findRow(list.current, latest.current.selected)?.scrollIntoView({ block: 'nearest' });
+    } else scrollToStart(list.current);
+  }, [order, list]);
+
+  return {
+    selected,
+    reset: () => setPicked(null),
+    /** Lets cmdk move the selection for this key press. */
+    onMoveKey: () => {
+      moving.current = true;
+      queueMicrotask(() => {
+        moving.current = false;
+      });
+    },
+    // cmdk also reports the rows it selects by itself, when one mounts or the query changes.
+    onValueChange: (value: string) => {
+      if (moving.current) setPicked(value);
+    },
+    /** The browser also sends these when a row appears below a pointer that rests. */
+    onPointerMove: (event: PointerEvent) => {
+      const last = pointer.current;
+      pointer.current = { x: event.clientX, y: event.clientY };
+      if (!last || (last.x === event.clientX && last.y === event.clientY)) return;
+      const row = (event.target as Element).closest('[cmdk-item]:not([aria-disabled=true])');
+      const value = row?.getAttribute('data-value');
+      if (value) setPicked(value);
+    },
+  };
+}
+
+function scrollToStart(element: HTMLElement) {
+  element.scrollTop = 0;
+}
+
+function findRow(list: HTMLElement | null, value: string): HTMLElement | undefined {
+  return [...(list?.querySelectorAll<HTMLElement>('[cmdk-item]') ?? [])].find(
+    (row) => row.dataset.value === value,
+  );
+}
+
+/**
+ * What an Enter pressed before the results were there opens: the first result in the order of the
+ * sources. `undefined` while a source that comes before it is still searching, null for nothing.
+ */
+function firstResult(searches: readonly SourceSearch[]): PaletteEntry | null | undefined {
+  for (const search of searches) {
+    if (search.searching) return undefined;
+    if (search.entries[0]) return search.entries[0];
+  }
+  return null;
+}
+
 /**
  * The dialog itself. It only exists while open, so every open starts with an empty query and no
  * reset is needed.
@@ -154,7 +250,10 @@ export function CommandPaletteDialog({
 
   const [input, setInput] = useState('');
   const typed = input.trim();
-  const settled = useDebounced(typed);
+  // Enter was pressed for this query before there was a row to open.
+  const [submitted, setSubmitted] = useState<string | null>(null);
+  const debounced = useDebounced(typed);
+  const settled = submitted === typed ? typed : debounced;
 
   const nav = useNav();
   const actions = useContributions('command.actions');
@@ -169,8 +268,41 @@ export function CommandPaletteDialog({
     () => filterAndRank([...actionEntries(actions), ...settingsEntries(settingsLinks)], typed),
     [actions, settingsLinks, typed],
   );
+  const theme = useTheme();
+  const logout = useLogout();
+  const account = filterAndRank(
+    accountEntries({
+      theme: theme.preference,
+      setTheme: (preference) => theme.setPreference(preference),
+      logout,
+    }),
+    typed,
+  );
   const localActions = matchingActions.filter((entry) => !isRemote(entry.source));
   const addonActions = matchingActions.filter((entry) => isRemote(entry.source));
+
+  // Without a query, actions come first: the sidebar already lists the pages, and here they would
+  // push every action below the fold.
+  const actionGroups = [
+    { heading: 'Actions', entries: localActions },
+    { heading: 'From addons', entries: addonActions },
+  ];
+  const goToGroup = { heading: 'Go to', entries: goTo };
+  const localGroups = [
+    ...(typed ? [goToGroup, ...actionGroups] : [...actionGroups, goToGroup]),
+    { heading: 'Account', entries: account },
+  ];
+  const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const enabledRows = [
+    ...localGroups.flatMap((group) => group.entries),
+    ...searches.flatMap((search) => (search.stale ? [] : search.entries)),
+  ];
+  const { selected, reset, onMoveKey, onValueChange, onPointerMove } = useSelection(
+    enabledRows,
+    listRef,
+    inputRef,
+  );
 
   const select = async ({ target, source, label }: PaletteEntry) => {
     // Synchronously, for commands that open something themselves or ask a question right away.
@@ -179,10 +311,14 @@ export function CommandPaletteDialog({
       window.open(target.href, '_blank', 'noopener,noreferrer');
       return;
     }
-    if (!source) return;
-    const context = commandContextFor(host, source);
     // Not covered by any error boundary: this runs in an event handler, and after the dialog closed.
     try {
+      if (target.kind === 'shell') {
+        await target.run();
+        return;
+      }
+      if (!source) return;
+      const context = commandContextFor(host, source);
       if (target.kind === 'run') await target.run(context);
       else context.navigate(target.path);
     } catch (error) {
@@ -192,16 +328,35 @@ export function CommandPaletteDialog({
   };
   const onSelect = (entry: PaletteEntry) => void select(entry);
 
+  useEffect(() => {
+    if (submitted === null) return;
+    const entry = firstResult(searches);
+    if (entry === undefined) return;
+    // Not in the effect itself: `select` flushes the closing dialog.
+    const timer = setTimeout(() => {
+      setSubmitted(null);
+      if (entry) void select(entry);
+    });
+    return () => clearTimeout(timer);
+  });
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.nativeEvent.isComposing) return;
+    if (MOVE_KEYS.has(event.key)) {
+      setSubmitted(null);
+      onMoveKey();
+    } else if (event.key === 'Enter' && !selected && searching.length > 0) {
+      setSubmitted(typed);
+    }
+  };
+
   const searching = searches.filter((search) => search.searching);
   const failed = searches.filter((search) => search.failed);
   const nothingFound =
     typed !== '' &&
     searching.length === 0 &&
-    goTo.length === 0 &&
-    matchingActions.length === 0 &&
+    localGroups.every((group) => group.entries.length === 0) &&
     searches.every((search) => search.entries.length === 0);
-
-  const goToGroup = <EntryGroup heading="Go to" entries={goTo} onSelect={onSelect} />;
 
   return (
     <CommandDialog
@@ -219,24 +374,34 @@ export function CommandPaletteDialog({
         // On by default, and it makes Ctrl+K "move up", the same key that closes the palette.
         vimBindings: false,
         loop: true,
+        value: selected,
+        onValueChange,
+        disablePointerSelection: true,
+        onKeyDown,
         // CommandDialog's defaults are sized for one-line rows of a larger list.
         className: '[&_[cmdk-item]]:py-1.5 [&_[cmdk-item]_svg]:h-4 [&_[cmdk-item]_svg]:w-4',
       }}
     >
       <CommandInput
+        ref={inputRef}
         placeholder="Find or run anything"
         value={input}
-        onValueChange={setInput}
+        onValueChange={(value) => {
+          setInput(value);
+          setSubmitted(null);
+          reset();
+        }}
         className="text-base"
       />
-      <CommandList className="max-h-[min(26rem,calc(100dvh-10rem))]">
-        {/* Typing usually means going somewhere. An empty palette leads with what can be run, the
-            sidebar already lists the pages and would push every action below the fold. */}
-        {typed ? goToGroup : null}
-        <EntryGroup heading="Actions" entries={localActions} onSelect={onSelect} />
-        <EntryGroup heading="From addons" entries={addonActions} onSelect={onSelect} />
-        {typed ? null : goToGroup}
-        {/* Below everything that is known at once, so results arriving never move the selection. */}
+      <CommandList
+        ref={listRef}
+        onPointerMove={onPointerMove}
+        className="max-h-[min(26rem,calc(100dvh-10rem))]"
+      >
+        {localGroups.map((group) => (
+          <EntryGroup key={group.heading} {...group} onSelect={onSelect} />
+        ))}
+        {/* Below everything that is known at once, so most results arrive below the selection. */}
         {searches.map((search) => (
           <EntryGroup
             key={search.key}

@@ -18,6 +18,7 @@ export const accessTokenClaimsSchema: z.ZodObject<{
     roles: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>, z.ZodTransform<string[], string[] | null | undefined>>;
     organization: z.ZodOptional<z.ZodString>;
     exp: z.ZodNumber;
+    iat: z.ZodOptional<z.ZodNumber>;
     type: z.ZodOptional<z.ZodString>;
 }, z.core.$loose>;
 
@@ -30,17 +31,9 @@ export type AddonNetwork = z.infer<typeof addonNetworkSchema>;
 // @public (undocumented)
 export const addonNetworkSchema: z.ZodObject<{
     name: z.ZodString;
-    driver: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    enable_ipv6: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
+    driver: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    enable_ipv6: z.ZodCatch<z.ZodOptional<z.ZodNullable<z.ZodBoolean>>>;
 }, z.core.$loose>;
-
-// @public
-export interface AddonsClient {
-    // (undocumented)
-    readonly baseUrl: string;
-    // (undocumented)
-    request(request: AddonsRequest): Promise<AddonsResponse>;
-}
 
 // @public (undocumented)
 export interface AddonsClientOptions {
@@ -56,12 +49,12 @@ export type AddonService = z.infer<typeof addonServiceSchema>;
 export const addonServiceSchema: z.ZodObject<{
     service_name: z.ZodString;
     image: z.ZodString;
-    command: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    networks: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>, z.ZodTransform<string[], string[] | null | undefined>>;
-    volumes: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>, z.ZodTransform<string[], string[] | null | undefined>>;
-    ports: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
-    environment: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
-    labels: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
+    command: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    networks: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<string[], unknown[]>>>>, z.ZodTransform<string[], string[] | null | undefined>>>;
+    volumes: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<string[], unknown[]>>>>, z.ZodTransform<string[], string[] | null | undefined>>>;
+    ports: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodCatch<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>>;
+    environment: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodCatch<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>>;
+    labels: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodCatch<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>>;
 }, z.core.$loose>;
 
 // @public (undocumented)
@@ -75,24 +68,6 @@ export interface AddonsManagerEndpoints {
     // (undocumented)
     remove(id: string, options?: RequestOptions): Promise<RemoveAddonResult>;
     setStatus(id: string, status: AddonStatus, options?: RequestOptions): Promise<InstalledAddon>;
-}
-
-// @public (undocumented)
-export interface AddonsRequest extends RequestOptions {
-    // (undocumented)
-    body?: unknown;
-    // (undocumented)
-    method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
-    path: string;
-    // (undocumented)
-    query?: Record<string, string | undefined>;
-}
-
-// @public (undocumented)
-export interface AddonsResponse {
-    body: unknown;
-    // (undocumented)
-    status: number;
 }
 
 // @public (undocumented)
@@ -113,10 +88,13 @@ export type AddonVolume = z.infer<typeof addonVolumeSchema>;
 // @public (undocumented)
 export const addonVolumeSchema: z.ZodObject<{
     name: z.ZodString;
-    driver: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    driver_opts: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
-    labels: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
+    driver: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    driver_opts: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodCatch<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>>;
+    labels: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodCatch<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>>;
 }, z.core.$loose>;
+
+// @public
+export function adminCount(organization: Pick<Organization, 'member'>): number;
 
 // @public
 export class ApiError extends Error {
@@ -134,6 +112,7 @@ export class ApiError extends Error {
     // (undocumented)
     readonly path: string;
     readonly service: string;
+    readonly sessionAlive: boolean | undefined;
     // (undocumented)
     readonly status: number;
 }
@@ -160,6 +139,8 @@ export interface ApiErrorOptions {
     method: string;
     path: string;
     service?: string;
+    // (undocumented)
+    sessionAlive?: boolean;
     status: number;
 }
 
@@ -181,17 +162,17 @@ export interface ApplicationEndpoints {
 // @public (undocumented)
 export const applicationSchema: z.ZodObject<{
     _id: z.ZodString;
-    applicationID: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
+    applicationID: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
     application_name: z.ZodString;
     application_namespace: z.ZodString;
-    application_desc: z.ZodPipe<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>, z.ZodTransform<string, string | undefined>>;
+    application_desc: z.ZodPipe<z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>, z.ZodTransform<string, string | undefined>>;
     microservices: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodPipe<z.ZodObject<{
         _id: z.ZodString;
     }, z.core.$loose>, z.ZodTransform<string, {
         [x: string]: unknown;
         _id: string;
     }>>]>>>>, z.ZodTransform<string[], string[] | null | undefined>>;
-    userId: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
+    userId: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
 }, z.core.$loose>;
 
 // @public
@@ -219,6 +200,11 @@ export interface AuthEndpoints {
     }): Promise<void>;
 }
 
+// @public
+export function canOpenApplication(application: Pick<Application, 'userId'>, user: {
+    readonly username: string;
+} | null): boolean;
+
 // @public (undocumented)
 export type Cluster = z.infer<typeof clusterSchema>;
 
@@ -241,6 +227,9 @@ export interface ClusterLocation {
     radius?: number;
 }
 
+// @public
+export type ClusterLookup = ReadonlyMap<string, Pick<Cluster, 'active' | 'last_modified_timestamp'>>;
+
 // @public (undocumented)
 export type ClusterReportState = 'reporting' | 'silent' | 'never-reported';
 
@@ -248,10 +237,15 @@ export type ClusterReportState = 'reporting' | 'silent' | 'never-reported';
 export function clusterReportState(cluster: Pick<Cluster, 'active' | 'last_modified_timestamp'>): ClusterReportState;
 
 // @public (undocumented)
+export function clustersById<C extends {
+    readonly _id: string;
+}>(clusters: readonly C[]): ReadonlyMap<string, C>;
+
+// @public (undocumented)
 export const clusterSchema: z.ZodObject<{
     _id: z.ZodString;
     cluster_name: z.ZodString;
-    cluster_location: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
+    cluster_location: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
     active: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodBoolean>>, z.ZodTransform<boolean, boolean | null | undefined>>;
     active_nodes: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     aggregated_cpu_percent: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
@@ -259,14 +253,16 @@ export const clusterSchema: z.ZodObject<{
     memory_percent: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     memory_in_mb: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     total_cpu_cores: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
+    vgpus: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     total_gpu_cores: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     gpu_percent: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     gpu_temp: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     vram: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
+    gpu_vram_free: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>>;
     vram_percent: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     vcpus: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
-    ip: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    port: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    ip: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    port: z.ZodCatch<z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>>;
     virtualization: z.ZodPipe<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>, z.ZodTransform<string[], string[] | null | undefined>>, z.ZodTransform<string[], string[]>>;
     csi_drivers: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodCatch<z.ZodUnion<readonly [z.ZodString, z.ZodPipe<z.ZodObject<{
         name: z.ZodString;
@@ -286,24 +282,11 @@ export const clusterSchema: z.ZodObject<{
         [x: string]: unknown;
         name: string;
     }>>]>>>>>, z.ZodTransform<string[], string[] | null | undefined>>>;
-    cpu_history: z.ZodPipe<z.ZodOptional<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
+    cpu_history: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
         [x: string]: unknown;
         timestamp: Date;
         value: number;
-    }[], unknown[]>>>, z.ZodTransform<{
-        [x: string]: unknown;
-        timestamp: Date;
-        value: number;
-    }[], {
-        [x: string]: unknown;
-        timestamp: Date;
-        value: number;
-    }[] | undefined>>;
-    memory_history: z.ZodPipe<z.ZodOptional<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
-        [x: string]: unknown;
-        timestamp: Date;
-        value: number;
-    }[], unknown[]>>>, z.ZodTransform<{
+    }[], unknown[]>>>>, z.ZodTransform<{
         [x: string]: unknown;
         timestamp: Date;
         value: number;
@@ -311,7 +294,20 @@ export const clusterSchema: z.ZodObject<{
         [x: string]: unknown;
         timestamp: Date;
         value: number;
-    }[] | undefined>>;
+    }[] | null | undefined>>>;
+    memory_history: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
+        [x: string]: unknown;
+        timestamp: Date;
+        value: number;
+    }[], unknown[]>>>>, z.ZodTransform<{
+        [x: string]: unknown;
+        timestamp: Date;
+        value: number;
+    }[], {
+        [x: string]: unknown;
+        timestamp: Date;
+        value: number;
+    }[] | null | undefined>>>;
     last_modified_timestamp: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<Date, string | number>>>>;
 }, z.core.$loose>;
 
@@ -373,17 +369,17 @@ interface components {
     };
 }
 
-// @public (undocumented)
-export function createAddonsClient(options: AddonsClientOptions): AddonsClient;
+// @public
+export function createAddonsClient(options: AddonsClientOptions): JsonClient;
 
 // @public
-export function createAddonsManagerApi(client: AddonsClient): AddonsManagerEndpoints;
+export function createAddonsManagerApi(client: JsonClient): AddonsManagerEndpoints;
 
 // @public (undocumented)
 export function createJsonClient(options: JsonClientOptions): JsonClient;
 
 // @public
-export function createMarketplaceApi(client: AddonsClient): MarketplaceEndpoints;
+export function createMarketplaceApi(client: JsonClient): MarketplaceEndpoints;
 
 // @public (undocumented)
 export function createOakestraApi(client: OakestraClient): OakestraEndpoints;
@@ -407,6 +403,22 @@ export function describeStatus(status: string | undefined, detail?: string): Sta
 export interface ErrorMessageOptions {
     service?: string;
     serviceLabel?: string;
+    sessionAlive?: boolean;
+}
+
+// @public (undocumented)
+export interface EventsOptions<T> extends StreamOptions {
+    lastEventId?: string;
+    onOpen?: () => void;
+    onResumeState?: (state: EventsResumeState) => void;
+    parse?: 'json' | 'text';
+    schema?: StandardSchemaV1<unknown, T>;
+}
+
+// @public
+export interface EventsResumeState {
+    readonly lastEventId: string;
+    readonly retry?: number;
 }
 
 // @public
@@ -417,9 +429,6 @@ export function formatClusterLocation(value: string | null | undefined): string 
 
 // @public
 export function hasMetrics(instance: Instance): boolean;
-
-// @public (undocumented)
-export function hasTransitionalInstance(services: readonly Service[]): boolean;
 
 // @public (undocumented)
 export type HistoryPoint = z.infer<typeof historyPointSchema>;
@@ -442,6 +451,8 @@ export interface HttpErrorInput {
     // (undocumented)
     serviceLabel?: string;
     // (undocumented)
+    sessionAlive?: boolean;
+    // (undocumented)
     status: number;
 }
 
@@ -449,25 +460,25 @@ export interface HttpErrorInput {
 export type InstalledAddon = z.infer<typeof installedAddonSchema>;
 
 // @public (undocumented)
-export const installedAddonSchema: z.ZodObject<{
+export const installedAddonSchema: z.ZodPipe<z.ZodObject<{
     _id: z.ZodString;
-    marketplace_id: z.ZodString;
     name: z.ZodString;
-    description: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string, string | null | undefined>>;
-    services: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
-        service_name: z.ZodString;
-        image: z.ZodString;
-        command: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        networks: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>, z.ZodTransform<string[], string[] | null | undefined>>;
-        volumes: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>, z.ZodTransform<string[], string[] | null | undefined>>;
-        ports: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
-        environment: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
-        labels: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
-    }, z.core.$loose>>>>, z.ZodTransform<{
+    description: z.ZodPipe<z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>, z.ZodTransform<string, string | undefined>>;
+    services: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
         [x: string]: unknown;
         service_name: string;
         image: string;
-        command?: string | null | undefined;
+        command: string | undefined;
+        networks: string[];
+        volumes: string[];
+        ports: Record<string, string>;
+        environment: Record<string, string>;
+        labels: Record<string, string>;
+    }[], unknown[]>>>>, z.ZodTransform<{
+        [x: string]: unknown;
+        service_name: string;
+        image: string;
+        command: string | undefined;
         networks: string[];
         volumes: string[];
         ports: Record<string, string>;
@@ -477,65 +488,139 @@ export const installedAddonSchema: z.ZodObject<{
         [x: string]: unknown;
         service_name: string;
         image: string;
-        command?: string | null | undefined;
+        command: string | undefined;
         networks: string[];
         volumes: string[];
         ports: Record<string, string>;
         environment: Record<string, string>;
         labels: Record<string, string>;
-    }[] | null | undefined>>;
-    volumes: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
-        name: z.ZodString;
-        driver: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        driver_opts: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
-        labels: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
-    }, z.core.$loose>>>>, z.ZodTransform<{
+    }[] | null | undefined>>>;
+    volumes: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
         [x: string]: unknown;
         name: string;
-        driver?: string | null | undefined;
+        driver: string | undefined;
+        driver_opts: Record<string, string>;
+        labels: Record<string, string>;
+    }[], unknown[]>>>>, z.ZodTransform<{
+        [x: string]: unknown;
+        name: string;
+        driver: string | undefined;
         driver_opts: Record<string, string>;
         labels: Record<string, string>;
     }[], {
         [x: string]: unknown;
         name: string;
-        driver?: string | null | undefined;
+        driver: string | undefined;
         driver_opts: Record<string, string>;
         labels: Record<string, string>;
-    }[] | null | undefined>>;
-    networks: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
-        name: z.ZodString;
-        driver: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        enable_ipv6: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
-    }, z.core.$loose>>>>, z.ZodTransform<{
+    }[] | null | undefined>>>;
+    networks: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
         [x: string]: unknown;
         name: string;
-        driver?: string | null | undefined;
+        driver: string | undefined;
+        enable_ipv6?: boolean | null | undefined;
+    }[], unknown[]>>>>, z.ZodTransform<{
+        [x: string]: unknown;
+        name: string;
+        driver: string | undefined;
         enable_ipv6?: boolean | null | undefined;
     }[], {
         [x: string]: unknown;
         name: string;
-        driver?: string | null | undefined;
+        driver: string | undefined;
         enable_ipv6?: boolean | null | undefined;
-    }[] | null | undefined>>;
-    status: z.ZodEnum<{
-        active: "active";
-        disabled: "disabled";
-        disabling: "disabling";
-        failed: "failed";
-        installing: "installing";
-        partially_active: "partially_active";
-    }>;
-    status_details: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodObject<{
-        failed_services: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>, z.ZodTransform<string[], string[] | null | undefined>>;
+    }[] | null | undefined>>>;
+    marketplace_id: z.ZodString;
+    status: z.ZodCatch<z.ZodString>;
+    status_details: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        failed_services: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<string[], unknown[]>>>>, z.ZodTransform<string[], string[] | null | undefined>>>;
     }, z.core.$loose>>>, z.ZodTransform<{
         [x: string]: unknown;
         failed_services: string[];
     } | undefined, {
         [x: string]: unknown;
         failed_services: string[];
-    } | null | undefined>>;
-    logs: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>>, z.ZodTransform<string | undefined, string | string[] | null | undefined>>;
-}, z.core.$loose>;
+    } | null | undefined>>>;
+    logs: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>]>>>, z.ZodTransform<string | undefined, string | string[] | null | undefined>>>;
+}, z.core.$loose>, z.ZodTransform<{
+    [x: string]: unknown;
+    _id: string;
+    name: string;
+    description: string;
+    services: {
+        [x: string]: unknown;
+        service_name: string;
+        image: string;
+        command: string | undefined;
+        networks: string[];
+        volumes: string[];
+        ports: Record<string, string>;
+        environment: Record<string, string>;
+        labels: Record<string, string>;
+    }[];
+    volumes: {
+        [x: string]: unknown;
+        name: string;
+        driver: string | undefined;
+        driver_opts: Record<string, string>;
+        labels: Record<string, string>;
+    }[];
+    networks: {
+        [x: string]: unknown;
+        name: string;
+        driver: string | undefined;
+        enable_ipv6?: boolean | null | undefined;
+    }[];
+    marketplace_id: string;
+    status: string;
+    status_details: {
+        [x: string]: unknown;
+        failed_services: string[];
+    } | undefined;
+    logs: string | undefined;
+} & {
+    status: InstalledAddonStatus;
+    rawStatus?: string;
+}, {
+    [x: string]: unknown;
+    _id: string;
+    name: string;
+    description: string;
+    services: {
+        [x: string]: unknown;
+        service_name: string;
+        image: string;
+        command: string | undefined;
+        networks: string[];
+        volumes: string[];
+        ports: Record<string, string>;
+        environment: Record<string, string>;
+        labels: Record<string, string>;
+    }[];
+    volumes: {
+        [x: string]: unknown;
+        name: string;
+        driver: string | undefined;
+        driver_opts: Record<string, string>;
+        labels: Record<string, string>;
+    }[];
+    networks: {
+        [x: string]: unknown;
+        name: string;
+        driver: string | undefined;
+        enable_ipv6?: boolean | null | undefined;
+    }[];
+    marketplace_id: string;
+    status: string;
+    status_details: {
+        [x: string]: unknown;
+        failed_services: string[];
+    } | undefined;
+    logs: string | undefined;
+}>>;
+
+// @public
+export type InstalledAddonStatus = AddonStatus | 'unknown';
 
 // @public (undocumented)
 export type Instance = z.infer<typeof instanceSchema>;
@@ -556,35 +641,22 @@ export function instanceProblem(instance: Instance): string | undefined;
 // @public (undocumented)
 export const instanceSchema: z.ZodObject<{
     instance_number: z.ZodCoercedNumber<unknown>;
-    status: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    status_detail: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    cluster_id: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    cluster_location: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    worker_id: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    publicip: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    host_ip: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
+    status: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    status_detail: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    cluster_id: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    cluster_location: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    worker_id: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    publicip: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    host_ip: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
     host_port: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     cpu_percent: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     memory_percent: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     disk: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
-    cpu_history: z.ZodPipe<z.ZodOptional<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
+    cpu_history: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
         [x: string]: unknown;
         timestamp: Date;
         value: number;
-    }[], unknown[]>>>, z.ZodTransform<{
-        [x: string]: unknown;
-        timestamp: Date;
-        value: number;
-    }[], {
-        [x: string]: unknown;
-        timestamp: Date;
-        value: number;
-    }[] | undefined>>;
-    memory_history: z.ZodPipe<z.ZodOptional<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
-        [x: string]: unknown;
-        timestamp: Date;
-        value: number;
-    }[], unknown[]>>>, z.ZodTransform<{
+    }[], unknown[]>>>>, z.ZodTransform<{
         [x: string]: unknown;
         timestamp: Date;
         value: number;
@@ -592,10 +664,47 @@ export const instanceSchema: z.ZodObject<{
         [x: string]: unknown;
         timestamp: Date;
         value: number;
-    }[] | undefined>>;
-    logs: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
+    }[] | null | undefined>>>;
+    memory_history: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
+        [x: string]: unknown;
+        timestamp: Date;
+        value: number;
+    }[], unknown[]>>>>, z.ZodTransform<{
+        [x: string]: unknown;
+        timestamp: Date;
+        value: number;
+    }[], {
+        [x: string]: unknown;
+        timestamp: Date;
+        value: number;
+    }[] | null | undefined>>>;
+    logs: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
     last_modified_timestamp: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<Date, string | number>>>>;
 }, z.core.$loose>;
+
+// @public (undocumented)
+export interface InstanceState extends StatusDescription {
+    stale: boolean;
+}
+
+// @public
+export function instanceState(instance: Instance, clusters: ClusterLookup): InstanceState;
+
+// @public (undocumented)
+export interface InstanceSummary {
+    completed: number;
+    // (undocumented)
+    failed: number;
+    // (undocumented)
+    other: number;
+    // (undocumented)
+    pending: number;
+    running: number;
+    stale: number;
+    tone: StatusTone;
+    // (undocumented)
+    total: number;
+}
 
 // @public
 export const INVALID_RESPONSE_CODE = "invalid_response";
@@ -612,6 +721,17 @@ export function isAbnormalTone(tone: StatusTone): tone is 'destructive' | 'warni
 // @public
 export function isApiError(error: unknown): error is ApiError;
 
+// @public (undocumented)
+export function isMarkedSessionAlive(response: Response): boolean;
+
+// @public
+export function isMeasured(instance: Instance, state: InstanceState): boolean;
+
+// @public
+export function isPlacedInstance(instance: Instance, knownClusterIds?: {
+    has(clusterId: string): boolean;
+}): boolean;
+
 // @public
 export function isPlacementFailure(status: string | undefined): boolean;
 
@@ -622,9 +742,6 @@ export function isTransitionalAddonStatus(status: string): status is Transitiona
 export function isTransitionalStatus(status: string | undefined): boolean;
 
 // @public
-export function isUndeployed(service: Service): boolean;
-
-// @public
 export function isWorkerPlacementFailure(status: string | undefined): boolean;
 
 // @public
@@ -633,6 +750,11 @@ export interface JsonClient {
     readonly baseUrl: string;
     // (undocumented)
     delete: Shorthand;
+    events<T = string>(path: JsonPath, options: EventsOptions<T> & {
+        parse: 'text';
+    }): AsyncGenerator<ServerEvent<T>>;
+    // (undocumented)
+    events<T = unknown>(path: JsonPath, options?: EventsOptions<T>): AsyncGenerator<ServerEvent<T>>;
     // (undocumented)
     get: Shorthand;
     // (undocumented)
@@ -642,17 +764,17 @@ export interface JsonClient {
     // (undocumented)
     put: Shorthand;
     // (undocumented)
-    request<Schema extends StandardSchemaV1>(method: JsonClientMethod, path: string, options: JsonSchemaOptions<Schema>): Promise<Output<Schema>>;
+    request<Schema extends StandardSchemaV1>(method: JsonClientMethod, path: JsonPath, options: JsonSchemaOptions<Schema>): Promise<Output<Schema>>;
     // (undocumented)
-    request<T = unknown>(method: JsonClientMethod, path: string, options?: JsonRequestOptions): Promise<T>;
-    send<Schema extends StandardSchemaV1>(method: JsonClientMethod, path: string, options: JsonSchemaOptions<Schema>): Promise<JsonResponse<Output<Schema>>>;
+    request<T = unknown>(method: JsonClientMethod, path: JsonPath, options?: JsonRequestOptions): Promise<T>;
+    send<Schema extends StandardSchemaV1>(method: JsonClientMethod, path: JsonPath, options: JsonSchemaOptions<Schema>): Promise<JsonResponse<Output<Schema>>>;
     // (undocumented)
-    send<T = unknown>(method: JsonClientMethod, path: string, options?: JsonRequestOptions): Promise<JsonResponse<T>>;
+    send<T = unknown>(method: JsonClientMethod, path: JsonPath, options?: JsonRequestOptions): Promise<JsonResponse<T>>;
     // (undocumented)
     readonly service: string;
     // (undocumented)
     readonly serviceLabel: string;
-    stream(path: string, options?: StreamOptions): Promise<Response>;
+    stream(path: JsonPath, options?: StreamOptions): Promise<Response>;
 }
 
 // @public (undocumented)
@@ -668,6 +790,9 @@ export interface JsonClientOptions {
     service?: string;
     serviceLabel?: string;
 }
+
+// @public
+export type JsonPath = string | readonly (string | number)[];
 
 // @public
 export type JsonQuery = Record<string, string | number | boolean | null | undefined | readonly (string | number | boolean)[]>;
@@ -697,6 +822,9 @@ export interface JsonSchemaOptions<Schema extends StandardSchemaV1> extends Json
 }
 
 // @public
+export function lastAdminBlock(organization: Pick<Organization, 'name' | 'member'>, userId: string, nextRoles: readonly string[]): string | null;
+
+// @public
 export function lenientArray<T extends z.ZodType>(item: T, label: string): z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<z.output<T>[], unknown[]>>;
 
 // @public (undocumented)
@@ -719,21 +847,22 @@ export type MarketplaceAddon = z.infer<typeof marketplaceAddonSchema>;
 export const marketplaceAddonSchema: z.ZodObject<{
     _id: z.ZodString;
     name: z.ZodString;
-    description: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string, string | null | undefined>>;
-    services: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
-        service_name: z.ZodString;
-        image: z.ZodString;
-        command: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        networks: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>, z.ZodTransform<string[], string[] | null | undefined>>;
-        volumes: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>, z.ZodTransform<string[], string[] | null | undefined>>;
-        ports: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
-        environment: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
-        labels: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
-    }, z.core.$loose>>>>, z.ZodTransform<{
+    description: z.ZodPipe<z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>, z.ZodTransform<string, string | undefined>>;
+    services: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
         [x: string]: unknown;
         service_name: string;
         image: string;
-        command?: string | null | undefined;
+        command: string | undefined;
+        networks: string[];
+        volumes: string[];
+        ports: Record<string, string>;
+        environment: Record<string, string>;
+        labels: Record<string, string>;
+    }[], unknown[]>>>>, z.ZodTransform<{
+        [x: string]: unknown;
+        service_name: string;
+        image: string;
+        command: string | undefined;
         networks: string[];
         volumes: string[];
         ports: Record<string, string>;
@@ -743,52 +872,54 @@ export const marketplaceAddonSchema: z.ZodObject<{
         [x: string]: unknown;
         service_name: string;
         image: string;
-        command?: string | null | undefined;
+        command: string | undefined;
         networks: string[];
         volumes: string[];
         ports: Record<string, string>;
         environment: Record<string, string>;
         labels: Record<string, string>;
-    }[] | null | undefined>>;
-    volumes: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
-        name: z.ZodString;
-        driver: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        driver_opts: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
-        labels: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>, z.ZodTransform<Record<string, string>, Record<string, string> | null | undefined>>;
-    }, z.core.$loose>>>>, z.ZodTransform<{
+    }[] | null | undefined>>>;
+    volumes: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
         [x: string]: unknown;
         name: string;
-        driver?: string | null | undefined;
+        driver: string | undefined;
+        driver_opts: Record<string, string>;
+        labels: Record<string, string>;
+    }[], unknown[]>>>>, z.ZodTransform<{
+        [x: string]: unknown;
+        name: string;
+        driver: string | undefined;
         driver_opts: Record<string, string>;
         labels: Record<string, string>;
     }[], {
         [x: string]: unknown;
         name: string;
-        driver?: string | null | undefined;
+        driver: string | undefined;
         driver_opts: Record<string, string>;
         labels: Record<string, string>;
-    }[] | null | undefined>>;
-    networks: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
-        name: z.ZodString;
-        driver: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        enable_ipv6: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
-    }, z.core.$loose>>>>, z.ZodTransform<{
+    }[] | null | undefined>>>;
+    networks: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
         [x: string]: unknown;
         name: string;
-        driver?: string | null | undefined;
+        driver: string | undefined;
+        enable_ipv6?: boolean | null | undefined;
+    }[], unknown[]>>>>, z.ZodTransform<{
+        [x: string]: unknown;
+        name: string;
+        driver: string | undefined;
         enable_ipv6?: boolean | null | undefined;
     }[], {
         [x: string]: unknown;
         name: string;
-        driver?: string | null | undefined;
+        driver: string | undefined;
         enable_ipv6?: boolean | null | undefined;
-    }[] | null | undefined>>;
-    status: z.ZodOptional<z.ZodEnum<{
+    }[] | null | undefined>>>;
+    status: z.ZodCatch<z.ZodOptional<z.ZodEnum<{
         approved: "approved";
         under_review: "under_review";
         verification_failed: "verification_failed";
-    }>>;
-    ui: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodObject<{
+    }>>>;
+    ui: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodObject<{
         service: z.ZodString;
         sdk: z.ZodString;
     }, z.core.$loose>>>, z.ZodTransform<{
@@ -799,7 +930,7 @@ export const marketplaceAddonSchema: z.ZodObject<{
         [x: string]: unknown;
         service: string;
         sdk: string;
-    } | null | undefined>>;
+    } | null | undefined>>>;
 }, z.core.$loose>;
 
 // @public (undocumented)
@@ -816,6 +947,9 @@ export interface MarketplaceEndpoints {
     // (undocumented)
     remove(id: string, options?: RequestOptions): Promise<void>;
 }
+
+// @public
+export function markSessionAlive(response: Response): Response;
 
 // @public
 export function messageFromErrorBody(body: unknown, status: number, options?: ErrorMessageOptions): string;
@@ -2659,6 +2793,14 @@ export const permissionsSchema: z.ZodObject<{
 }, z.core.$loose>;
 
 // @public (undocumented)
+export function placedInstances(service: Service, knownClusterIds?: {
+    has(clusterId: string): boolean;
+}): Instance[];
+
+// @public
+export function placementFailureStatus(service: Service): string | undefined;
+
+// @public (undocumented)
 export const refreshResponseSchema: z.ZodObject<{
     token: z.ZodString;
 }, z.core.$loose>;
@@ -2717,8 +2859,19 @@ export const ROOT_ORGANIZATION_NAME = "root";
 // @public
 export function schedulerDetail(detail: string | undefined): string | undefined;
 
+// @public
+export interface ServerEvent<T = unknown> {
+    readonly data: T;
+    readonly event: string;
+    readonly id: string;
+    readonly retry?: number;
+}
+
 // @public (undocumented)
 export type Service = z.infer<typeof serviceSchema>;
+
+// @public
+export const SERVICE_RUNTIME_KEYS: ReadonlySet<string>;
 
 // @public (undocumented)
 export type ServiceAttention =
@@ -2753,9 +2906,9 @@ export type ServiceCreateResult = z.infer<typeof serviceCreateResultSchema>;
 
 // @public
 export const serviceCreateResultSchema: z.ZodObject<{
-    job_id: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
+    job_id: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
     deployed_services: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
-        service_name: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
+        service_name: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
         status: z.ZodOptional<z.ZodNumber>;
     }, z.core.$loose>>>>, z.ZodTransform<{
         [x: string]: unknown;
@@ -2767,8 +2920,8 @@ export const serviceCreateResultSchema: z.ZodObject<{
         status?: number | undefined;
     }[] | null | undefined>>;
     failed_services: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
-        service_name: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        message: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
+        service_name: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+        message: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
         status: z.ZodOptional<z.ZodNumber>;
     }, z.core.$loose>>>>, z.ZodTransform<{
         [x: string]: unknown;
@@ -2799,33 +2952,36 @@ export interface ServiceEndpoints {
 // @public (undocumented)
 export const serviceSchema: z.ZodObject<{
     _id: z.ZodString;
-    microserviceID: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
+    microserviceID: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
     microservice_name: z.ZodString;
     microservice_namespace: z.ZodString;
-    applicationID: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    app_name: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    app_ns: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    job_name: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    virtualization: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    code: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    image: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    state: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    port: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>>, z.ZodTransform<string | undefined, string | number | null | undefined>>;
+    description: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    applicationID: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    app_name: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    app_ns: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    job_name: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    virtualization: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    code: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    image: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    state: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    port: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
     memory: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     vcpus: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     vgpus: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
+    vram: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     vtpus: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     storage: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     bandwidth_in: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
     bandwidth_out: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
-    cmd: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>, z.ZodTransform<string[], string[] | null | undefined>>;
-    args: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>, z.ZodTransform<string[], string[] | null | undefined>>;
-    environment: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>, z.ZodTransform<string[], string[] | null | undefined>>;
-    volumes: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
-        volume_id: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        csi_driver: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        mount_path: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    }, z.core.$loose>>>>, z.ZodTransform<{
+    cmd: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<string[], unknown[]>>>>, z.ZodTransform<string[], string[] | null | undefined>>>;
+    args: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<string[], unknown[]>>>>, z.ZodTransform<string[], string[] | null | undefined>>>;
+    environment: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<string[], unknown[]>>>>, z.ZodTransform<string[], string[] | null | undefined>>>;
+    volumes: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
+        [x: string]: unknown;
+        volume_id: string | undefined;
+        csi_driver: string | undefined;
+        mount_path: string | undefined;
+    }[], unknown[]>>>>, z.ZodTransform<{
         [x: string]: unknown;
         volume_id: string | undefined;
         csi_driver: string | undefined;
@@ -2835,21 +2991,22 @@ export const serviceSchema: z.ZodObject<{
         volume_id: string | undefined;
         csi_driver: string | undefined;
         mount_path: string | undefined;
-    }[] | null | undefined>>;
-    added_files: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>, z.ZodTransform<string[], string[] | null | undefined>>;
-    status: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    status_detail: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
+    }[] | null | undefined>>>;
+    added_files: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<string[], unknown[]>>>>, z.ZodTransform<string[], string[] | null | undefined>>>;
+    status: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    status_detail: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
     addresses: z.ZodCatch<z.ZodOptional<z.ZodObject<{
-        rr_ip: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        rr_ip_v6: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        RR_ip: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        closest_ip: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        closest_ip_v6: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        instances: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
-            from: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-            to: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-            start: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        }, z.core.$loose>>>>, z.ZodTransform<{
+        rr_ip: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+        rr_ip_v6: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+        RR_ip: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+        closest_ip: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+        closest_ip_v6: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+        instances: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
+            [x: string]: unknown;
+            from: string | undefined;
+            to: string | undefined;
+            start: string | undefined;
+        }[], unknown[]>>>>, z.ZodTransform<{
             [x: string]: unknown;
             from: string | undefined;
             to: string | undefined;
@@ -2859,70 +3016,57 @@ export const serviceSchema: z.ZodObject<{
             from: string | undefined;
             to: string | undefined;
             start: string | undefined;
-        }[] | null | undefined>>;
+        }[] | null | undefined>>>;
     }, z.core.$loose>>>;
-    RR_ip: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    RR_ip_v6: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-    constraints: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
-        type: z.ZodString;
-    }, z.core.$loose>>>>, z.ZodTransform<{
+    RR_ip: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    RR_ip_v6: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
+    constraints: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
+        [x: string]: unknown;
+        type: string;
+    }[], unknown[]>>>>, z.ZodTransform<{
         [x: string]: unknown;
         type: string;
     }[], {
         [x: string]: unknown;
         type: string;
-    }[] | null | undefined>>;
-    connectivity: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
-        target_microservice_id: z.ZodString;
-    }, z.core.$loose>>>>, z.ZodTransform<{
+    }[] | null | undefined>>>;
+    connectivity: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
+        [x: string]: unknown;
+        target_microservice_id: string;
+    }[], unknown[]>>>>, z.ZodTransform<{
         [x: string]: unknown;
         target_microservice_id: string;
     }[], {
         [x: string]: unknown;
         target_microservice_id: string;
-    }[] | null | undefined>>;
-    instance_list: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
-        instance_number: z.ZodCoercedNumber<unknown>;
-        status: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        status_detail: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        cluster_id: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        cluster_location: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        worker_id: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        publicip: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        host_ip: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        host_port: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
-        cpu_percent: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
-        memory_percent: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
-        disk: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
-        cpu_history: z.ZodPipe<z.ZodOptional<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
+    }[] | null | undefined>>>;
+    instance_list: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
+        [x: string]: unknown;
+        instance_number: number;
+        status: string | undefined;
+        status_detail: string | undefined;
+        cluster_id: string | undefined;
+        cluster_location: string | undefined;
+        worker_id: string | undefined;
+        publicip: string | undefined;
+        host_ip: string | undefined;
+        host_port?: number | undefined;
+        cpu_percent?: number | undefined;
+        memory_percent?: number | undefined;
+        disk?: number | undefined;
+        cpu_history: {
             [x: string]: unknown;
             timestamp: Date;
             value: number;
-        }[], unknown[]>>>, z.ZodTransform<{
+        }[];
+        memory_history: {
             [x: string]: unknown;
             timestamp: Date;
             value: number;
-        }[], {
-            [x: string]: unknown;
-            timestamp: Date;
-            value: number;
-        }[] | undefined>>;
-        memory_history: z.ZodPipe<z.ZodOptional<z.ZodPipe<z.ZodArray<z.ZodUnknown>, z.ZodTransform<{
-            [x: string]: unknown;
-            timestamp: Date;
-            value: number;
-        }[], unknown[]>>>, z.ZodTransform<{
-            [x: string]: unknown;
-            timestamp: Date;
-            value: number;
-        }[], {
-            [x: string]: unknown;
-            timestamp: Date;
-            value: number;
-        }[] | undefined>>;
-        logs: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
-        last_modified_timestamp: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<Date, string | number>>>>;
-    }, z.core.$loose>>>>, z.ZodTransform<{
+        }[];
+        logs: string | undefined;
+        last_modified_timestamp?: Date | undefined;
+    }[], unknown[]>>>>, z.ZodTransform<{
         [x: string]: unknown;
         instance_number: number;
         status: string | undefined;
@@ -2974,16 +3118,39 @@ export const serviceSchema: z.ZodObject<{
         }[];
         logs: string | undefined;
         last_modified_timestamp?: Date | undefined;
-    }[] | null | undefined>>;
+    }[] | null | undefined>>>;
     next_instance_progressive_number: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<number, string | number>>>>;
 }, z.core.$loose>;
 
 // @public (undocumented)
+export interface ServiceState extends StatusDescription {
+    // (undocumented)
+    kind: ServiceStateKind;
+    status: string | undefined;
+}
+
+// @public
+export function serviceState(service: Service): ServiceState;
+
+// @public (undocumented)
+export type ServiceStateKind =
+/** No instance and nothing on the way. */
+'not-deployed' |
+/** Requested, but the scheduler has not answered yet, so there is no instance to show. */
+'requested' |
+/** An instance is being placed, started or stopped. */
+'pending' | 'running' | 'completed' |
+/** The scheduler found no place for the service or for one of its instances. */
+'unplaced' | 'failed' |
+/** A status this version does not know. */
+'unknown';
+
+// @public (undocumented)
 interface Shorthand {
     // (undocumented)
-    <Schema extends StandardSchemaV1>(path: string, options: JsonSchemaOptions<Schema>): Promise<Output<Schema>>;
+    <Schema extends StandardSchemaV1>(path: JsonPath, options: JsonSchemaOptions<Schema>): Promise<Output<Schema>>;
     // (undocumented)
-    <T = unknown>(path: string, options?: JsonRequestOptions): Promise<T>;
+    <T = unknown>(path: JsonPath, options?: JsonRequestOptions): Promise<T>;
 }
 
 // @public
@@ -3002,12 +3169,14 @@ export const slaApplicationSchema: z.ZodObject<{
         microserviceID: z.ZodOptional<z.ZodString>;
         microservice_name: z.ZodString;
         microservice_namespace: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
         virtualization: z.ZodString;
         arch: z.ZodOptional<z.ZodArray<z.ZodString>>;
         code: z.ZodString;
         memory: z.ZodOptional<z.ZodNumber>;
         vcpus: z.ZodOptional<z.ZodNumber>;
         vgpus: z.ZodOptional<z.ZodNumber>;
+        vram: z.ZodOptional<z.ZodNumber>;
         vtpus: z.ZodOptional<z.ZodNumber>;
         bandwidth_in: z.ZodOptional<z.ZodNumber>;
         bandwidth_out: z.ZodOptional<z.ZodNumber>;
@@ -3096,12 +3265,14 @@ export const slaMicroserviceSchema: z.ZodObject<{
     microserviceID: z.ZodOptional<z.ZodString>;
     microservice_name: z.ZodString;
     microservice_namespace: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
     virtualization: z.ZodString;
     arch: z.ZodOptional<z.ZodArray<z.ZodString>>;
     code: z.ZodString;
     memory: z.ZodOptional<z.ZodNumber>;
     vcpus: z.ZodOptional<z.ZodNumber>;
     vgpus: z.ZodOptional<z.ZodNumber>;
+    vram: z.ZodOptional<z.ZodNumber>;
     vtpus: z.ZodOptional<z.ZodNumber>;
     bandwidth_in: z.ZodOptional<z.ZodNumber>;
     bandwidth_out: z.ZodOptional<z.ZodNumber>;
@@ -3165,12 +3336,14 @@ export const slaV1Schema: z.ZodObject<{
         microserviceID: z.ZodOptional<z.ZodString>;
         microservice_name: z.ZodString;
         microservice_namespace: z.ZodString;
+        description: z.ZodOptional<z.ZodString>;
         virtualization: z.ZodString;
         arch: z.ZodOptional<z.ZodArray<z.ZodString>>;
         code: z.ZodString;
         memory: z.ZodOptional<z.ZodNumber>;
         vcpus: z.ZodOptional<z.ZodNumber>;
         vgpus: z.ZodOptional<z.ZodNumber>;
+        vram: z.ZodOptional<z.ZodNumber>;
         vtpus: z.ZodOptional<z.ZodNumber>;
         bandwidth_in: z.ZodOptional<z.ZodNumber>;
         bandwidth_out: z.ZodOptional<z.ZodNumber>;
@@ -3242,12 +3415,14 @@ export const slaV2Schema: z.ZodObject<{
             microserviceID: z.ZodOptional<z.ZodString>;
             microservice_name: z.ZodString;
             microservice_namespace: z.ZodString;
+            description: z.ZodOptional<z.ZodString>;
             virtualization: z.ZodString;
             arch: z.ZodOptional<z.ZodArray<z.ZodString>>;
             code: z.ZodString;
             memory: z.ZodOptional<z.ZodNumber>;
             vcpus: z.ZodOptional<z.ZodNumber>;
             vgpus: z.ZodOptional<z.ZodNumber>;
+            vram: z.ZodOptional<z.ZodNumber>;
             vtpus: z.ZodOptional<z.ZodNumber>;
             bandwidth_in: z.ZodOptional<z.ZodNumber>;
             bandwidth_out: z.ZodOptional<z.ZodNumber>;
@@ -3315,21 +3490,6 @@ export interface StatusDescription {
     tone: StatusTone;
 }
 
-// @public (undocumented)
-export interface StatusSummary {
-    // (undocumented)
-    failed: number;
-    // (undocumented)
-    other: number;
-    // (undocumented)
-    pending: number;
-    // (undocumented)
-    running: number;
-    tone: StatusTone;
-    // (undocumented)
-    total: number;
-}
-
 // @public
 export type StatusTone = 'success' | 'warning' | 'destructive' | 'info' | 'neutral';
 
@@ -3340,7 +3500,7 @@ export interface StreamOptions extends JsonRequestOptions {
 }
 
 // @public
-export function summarizeStatuses(statuses: readonly (string | undefined)[]): StatusSummary;
+export function summarizeInstances(instances: readonly Instance[], clusters: ClusterLookup): InstanceSummary;
 
 // @public
 export const timestamp: z.ZodPipe<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>, z.ZodTransform<Date, string | number>>;
@@ -3359,6 +3519,11 @@ export const TRANSITIONAL_ADDON_STATUSES: readonly ["installing", "disabling"];
 
 // @public (undocumented)
 export type TransitionalAddonStatus = (typeof TRANSITIONAL_ADDON_STATUSES)[number];
+
+// @public (undocumented)
+export function unplacedInstances(service: Service, knownClusterIds?: {
+    has(clusterId: string): boolean;
+}): Instance[];
 
 // @public (undocumented)
 export type User = z.infer<typeof userSchema>;
@@ -3392,10 +3557,10 @@ export interface UserEndpoints {
 export const userSchema: z.ZodObject<{
     _id: z.ZodString;
     name: z.ZodString;
-    email: z.ZodPipe<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>, z.ZodTransform<string, string | undefined>>;
-    created_at: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
+    email: z.ZodPipe<z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>, z.ZodTransform<string, string | undefined>>;
+    created_at: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
     roles: z.ZodOptional<z.ZodArray<z.ZodString>>;
-    organization_id: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | undefined, string | null | undefined>>;
+    organization_id: z.ZodCatch<z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>, z.ZodTransform<string, string | number | boolean>>>>, z.ZodTransform<string | undefined, string | null | undefined>>>;
 }, z.core.$strip>;
 
 // @public

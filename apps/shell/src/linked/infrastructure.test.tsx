@@ -1,5 +1,5 @@
 import { http, HttpResponse } from '@oakestra/mocks';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import infrastructure from '@oakestra/module-infrastructure';
@@ -21,7 +21,11 @@ describe('infrastructure (linked addon)', () => {
   beforeAll(preloadFlowGraph, FLOW_PRELOAD_TIMEOUT);
 
   it('is linked at /infrastructure', () => {
-    expect(linkedAddons).toContainEqual({ definition: infrastructure, mount: '/infrastructure' });
+    expect(linkedAddons).toContainEqual({
+      name: 'infrastructure',
+      definition: infrastructure,
+      mount: '/infrastructure',
+    });
   });
 
   it('lists the clusters with a summary and the overview map', async () => {
@@ -261,6 +265,35 @@ describe('infrastructure (linked addon)', () => {
 
     expect(within(list).queryByRole('link', { name: 'test-cluster' })).not.toBeInTheDocument();
     expect(within(list).getByRole('link', { name: 'edge-munich' })).toBeVisible();
+  });
+
+  it('keeps search and sort in the URL, so Back restores them', async () => {
+    const { router } = renderInfrastructure({ route: '/infrastructure?q=e&sort=cpu' });
+    const list = await clusterList();
+    expect(screen.getByRole('searchbox', { name: /clusters/i })).toHaveValue('e');
+    expect(screen.getByRole('combobox', { name: 'Sort Clusters' })).toHaveTextContent(
+      'Highest CPU usage',
+    );
+
+    fireEvent.click(within(list).getByRole('link', { name: 'edge-munich' }));
+    await screen.findByRole('heading', { name: 'edge-munich' });
+    await act(() => router.navigate(-1));
+
+    await clusterList();
+    expect(screen.getByRole('searchbox', { name: /clusters/i })).toHaveValue('e');
+    expect(router.state.location.search).toBe('?q=e&sort=cpu');
+  });
+
+  it('links an Admin only to services of their own', async () => {
+    const { applications, services } = mockStore.data;
+    applications.find((candidate) => candidate.application_name === 'iotpipe')!.userId = 'alice';
+    const [instance] = services.find((s) => s.microservice_name === 'ingest')!.instance_list;
+    const node = `worker:${String(instance!.cluster_id)}:${String(instance!.worker_id)}`;
+    renderInfrastructure({ route: `/infrastructure?node=${encodeURIComponent(node)}` });
+
+    const panel = await screen.findByRole('region', { name: /^Details of / });
+    expect((await within(panel).findAllByText(/owned by alice/)).length).toBeGreaterThan(0);
+    expect(within(panel).queryByRole('link', { name: 'ingest' })).not.toBeInTheDocument();
   });
 
   it('sorts clusters without a figure below the ones reporting', async () => {

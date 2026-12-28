@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -250,5 +250,18 @@ describe('DataTable', () => {
       expect(screen.getByRole('searchbox')).toHaveValue('alp');
       expect(names()).toEqual(['Alpha']);
     });
+  });
+
+  it('keeps the page across a refetch and starts over with another sort', async () => {
+    const user = userEvent.setup();
+    const props = { label: 'People', columns, pageSizeOptions: [2, 10] };
+    const { rerender } = render(<DataTable {...props} data={rows} />);
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    rerender(<DataTable {...props} data={rows.map((row) => ({ ...row }))} />);
+    // TanStack resets the page in a microtask after the render that caused it.
+    await act(async () => {});
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Name' }));
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
   });
 });

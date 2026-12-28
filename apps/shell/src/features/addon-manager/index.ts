@@ -1,12 +1,13 @@
-import { PuzzleIcon } from 'lucide-react';
+import { PlusIcon, PuzzleIcon, StoreIcon } from 'lucide-react';
 import { redirect, type LoaderFunctionArgs } from 'react-router';
 
 import { requireRole } from '../../core/auth/guards';
 import type { CoreModule } from '../../core/modules';
 import type { RouteHandle } from '../../core/router/route-handle';
 
-import { INSTALLED_PATH } from './paths';
+import { INSTALLED_PATH, MARKETPLACE_PATH } from './paths';
 
+export { AddonWatcher } from './components/AddonWatcher';
 export { addonManagerKeys } from './keys';
 export { INSTALLED_PATH, MARKETPLACE_PATH, installedAddonLink } from './paths';
 
@@ -60,6 +61,26 @@ export const addonManagerModule: CoreModule = {
         group: 'management',
         // See the Management ordering note in modules/infrastructure/src/index.ts.
         order: 40,
+        roles: ['Admin'],
+      },
+    ],
+    'command.actions': [
+      {
+        id: 'marketplace',
+        label: 'Open marketplace',
+        description: 'Install an addon',
+        keywords: ['addons', 'store', 'extensions'],
+        icon: StoreIcon,
+        path: MARKETPLACE_PATH,
+        roles: ['Admin'],
+      },
+      {
+        id: 'register',
+        label: 'Register addon',
+        description: 'Submit an addon definition to the marketplace',
+        keywords: ['add', 'new', 'create', 'publish', 'definition'],
+        icon: PlusIcon,
+        path: `${MARKETPLACE_PATH}?register=1`,
         roles: ['Admin'],
       },
     ],

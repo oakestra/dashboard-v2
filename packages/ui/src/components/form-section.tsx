@@ -1,5 +1,5 @@
 import { ChevronDownIcon } from 'lucide-react';
-import { createContext, useContext, useId, useLayoutEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useState } from 'react';
 import type * as React from 'react';
 import { HeadingLevelProvider, useHeadingLevel } from '../lib/heading-level';
 import {
@@ -15,6 +15,7 @@ import {
   useOutline,
   useSectionStatus,
 } from './form-registry';
+import { onReveal } from './form-section-reveal';
 
 /** True inside a FormSection: a nested one drops its frame and stays out of the outline. */
 const NestedContext = createContext(false);
@@ -46,8 +47,8 @@ interface FormSectionProps extends Omit<React.ComponentProps<'section'>, 'title'
 
 /**
  * A titled group of settings or form fields. A collapsible section opens by itself when something
- * inside it is invalid, because a failed submit must never point at a field nobody can see. Its
- * content stays mounted while closed, so those fields keep their values and validation.
+ * inside it becomes invalid, and again when a failed submit focuses a field in it. Its content
+ * stays mounted while closed, so the fields keep their values and validation.
  */
 function FormSection({
   id: idProp,
@@ -87,14 +88,23 @@ function FormSection({
   }, [nested, register, id, title, invalid]);
 
   const [open, setOpen] = useState(defaultOpen);
+  // Off when the section is scrolled to right after opening, which needs its final height.
+  const [animated, setAnimated] = useState(true);
   // Adjusting state while rendering (instead of in an effect) avoids a flash of the closed panel.
-  const [forcedOpen, setForcedOpen] = useState(false);
-  if (collapsible && invalid && !forcedOpen) {
-    setForcedOpen(true);
-    setOpen(true);
-  } else if (!invalid && forcedOpen) {
-    setForcedOpen(false);
+  const [wasInvalid, setWasInvalid] = useState(false);
+  if (invalid !== wasInvalid) {
+    setWasInvalid(invalid);
+    if (invalid) setOpen(true);
   }
+  useEffect(() => {
+    // Looked up by id, because a `ref` in the props belongs to the caller.
+    const section = collapsible ? document.getElementById(id) : null;
+    if (!section) return;
+    return onReveal(section, () => {
+      setAnimated(false);
+      setOpen(true);
+    });
+  }, [collapsible, id]);
   const shown = !collapsible || open;
 
   const card = variant === 'card';
@@ -149,7 +159,10 @@ function FormSection({
             type="button"
             aria-expanded={open}
             aria-controls={contentId}
-            onClick={() => setOpen((current) => !current)}
+            onClick={() => {
+              setAnimated(true);
+              setOpen((current) => !current);
+            }}
             className={cn(
               'flex w-full cursor-pointer items-center justify-between gap-3 text-left',
               rowHoverClassName,
@@ -183,7 +196,12 @@ function FormSection({
           )}
         >
           <div className="min-w-0 space-y-1">
-            <Heading id={titleId} className={headingClassName}>
+            {/* Focusable for the outline, which moves the reader here. */}
+            <Heading
+              id={titleId}
+              tabIndex={-1}
+              className={cn('rounded-sm', headingClassName, focusRingClassName)}
+            >
               {title}
             </Heading>
             {descriptionNode}
@@ -199,7 +217,8 @@ function FormSection({
           inert={!shown}
           style={shown ? undefined : { visibility: 'hidden' }}
           className={cn(
-            'grid transition-[grid-template-rows,visibility] duration-200 ease-out',
+            'grid',
+            animated && 'transition-[grid-template-rows,visibility] duration-200 ease-out',
             shown ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
           )}
         >

@@ -7,7 +7,7 @@ import { coreModules, linkedAddons, selectLinkedAddons, selectModules } from './
 import { applyPreset } from './preset';
 
 const apply = (raw: PresetInput) => applyPreset(coreModules, linkedAddons, parsePreset(raw));
-const linkedIds = (raw: PresetInput) => apply(raw).linked.map((addon) => addon.definition.id);
+const linkedIds = (raw: PresetInput) => apply(raw).linked.map((addon) => addon.name);
 const addon = (name: string, mount?: string) => ({
   name,
   version: '1.0.0',
@@ -92,7 +92,7 @@ describe('applyPreset', () => {
 
 describe('applyPreset with linked addons', () => {
   it('selects linked addons by id like core modules', () => {
-    expect(linkedIds({})).toEqual(linkedAddons.map((addon) => addon.definition.id));
+    expect(linkedIds({})).toEqual(linkedAddons.map((addon) => addon.name));
     expect(linkedIds({ modules: ['overview', 'help'] })).toEqual(['help']);
     expect(linkedIds({ modules: ['overview'] })).toEqual([]);
     expect(apply({ modules: ['overview'] }).modules.map((m) => m.id)).toEqual(['auth', 'overview']);
@@ -100,7 +100,7 @@ describe('applyPreset with linked addons', () => {
 
   it('lets a preset addon replace a linked one under its mount', () => {
     const { linked, preset } = apply({ addons: [addon('help')] });
-    expect(linked.map((addon) => addon.definition.id)).not.toContain('help');
+    expect(linked.map((addon) => addon.name)).not.toContain('help');
     expect(preset.addons[0]).toMatchObject({ name: 'help', mount: '/help' });
     // It is enabled through the preset's addons even when `modules` leaves the linked one out.
     expect(

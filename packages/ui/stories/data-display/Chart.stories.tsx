@@ -17,7 +17,7 @@ import {
   XAxis,
   YAxis,
   type ChartConfig,
-} from '../../src/chart';
+} from '../../src/chart-primitives';
 
 const usage = Array.from({ length: 24 }, (_, hour) => ({
   time: `${String(hour).padStart(2, '0')}:00`,
@@ -49,7 +49,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Imported from the `@oakestra/ui/chart` subpath, which also re-exports the Recharts parts so features never import `recharts` directly. Series colors come from `ChartConfig` and the `--chart-1` to `--chart-5` tokens.',
+          'The Recharts parts, re-exported by the `@oakestra/ui/chart-primitives` subpath, for a chart that `TimeSeriesChart` (`@oakestra/ui/chart`) does not cover. Never import `recharts` directly. Series colors come from `ChartConfig` and the `--chart-1` to `--chart-5` tokens.',
       },
     },
   },

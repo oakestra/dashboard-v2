@@ -7,44 +7,34 @@ import {
   useOakestraApi,
 } from '@oakestra/dashboard-sdk';
 import {
-  Alert,
   Button,
-  DisabledReason,
   DropdownMenuItem,
   DropdownMenuSeparator,
   Page,
   QueryState,
   Stack,
-  StatusBadge,
-  QueryErrorAlert,
-  plural,
   RowMenu,
 } from '@oakestra/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  InfoIcon,
-  PencilIcon,
-  PlayIcon,
-  PlusIcon,
-  Trash2Icon,
-  TriangleAlertIcon,
-} from 'lucide-react';
+import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { seededApplicationQuery } from '../../queries';
-import { useDeployAll } from '../../services/mutations';
-import { isUndeployed, usePollWhileTransitional } from '../../services/status';
+import { usePollWhileTransitional } from '../../services/status';
+import { useClusters } from '../../use-clusters';
 import { applicationHealth, describeServiceCounts } from '../health';
 import { ContributedMenuItems } from '../../components/ContributedMenuItems';
 import { TAB_COMPONENTS } from '../../components/tab-components';
 import { ApplicationTopology } from '../components/ApplicationTopology';
-import { ServicesList } from '../components/ServicesList';
+import { DeploymentNotice } from '../components/DeploymentNotice';
+import { HealthBadge } from '../components/HealthBadge';
+import { SERVICES_LIST_PARAMS, ServicesList } from '../components/ServicesList';
 import { ApplicationFormDialog } from '../components/ApplicationFormDialog';
 import { DeleteApplicationDialog } from '../components/DeleteApplicationDialog';
 
-// The selected node only means something on the topology tab.
-const TOPOLOGY_PARAMS = ['node'];
+// The list's params only mean something on the services tab, the selected node on the topology tab.
+const TAB_PARAMS = [...SERVICES_LIST_PARAMS, 'node'];
 
 export function ApplicationDetailPage() {
   const { appId = '' } = useParams();
@@ -56,71 +46,32 @@ export function ApplicationDetailPage() {
   const application = useQuery(seededApplicationQuery(api, useQueryClient(), appId));
   const refetchInterval = usePollWhileTransitional();
   const services = useQuery({ ...servicesByApplicationQuery(api, appId), refetchInterval });
-  const deployAll = useDeployAll();
+  const clusters = useClusters();
   const tabContext = useMemo(() => ({ applicationId: appId }), [appId]);
   const contributedActions = useContributedActions('application.detail.actions', tabContext);
 
   const app = application.data;
-  // The backend marks a service REQUESTED right away but only adds the instance once it is
-  // scheduled, so an empty instance list alone would let a second click deploy it again.
-  const undeployed = (services.data ?? []).filter(isUndeployed);
-
-  const health = applicationHealth(services.data ?? []);
-  const canDeploy = undeployed.length > 0 && !deployAll.isPending;
-  const deployUndeployed = () => deployAll.mutate(undeployed.map((service) => service._id));
-
-  // A service the scheduler already looked at (no capacity, failed) is not "not deployed": it was
-  // tried and needs a retry, which is what deploying it again does.
-  const stuck = undeployed.filter((service) => service.status !== undefined).length;
-  const onlyStuck = undeployed.length > 0 && stuck === undeployed.length;
-  const bannerText = onlyStuck
-    ? `${plural(stuck, 'service')} could not be scheduled.`
-    : stuck > 0
-      ? `${plural(undeployed.length - stuck, 'service')} not deployed yet, ${stuck} could not be scheduled.`
-      : `${plural(undeployed.length, 'service')} ${undeployed.length === 1 ? 'is' : 'are'} not deployed yet.`;
+  const health = applicationHealth(services.data ?? [], clusters);
 
   const servicesPanel = (target: Application) => (
     <Stack gap="sm" data-tour="application-services">
-      {undeployed.length > 0 ? (
-        // A standing hint, not an event: role=status keeps screen readers from interrupting.
-        <Alert
-          role="status"
-          variant={stuck > 0 ? 'warning' : 'info'}
-          className="flex flex-wrap items-center justify-between gap-3"
-        >
-          <span className="flex items-center gap-2">
-            {stuck > 0 ? (
-              <TriangleAlertIcon aria-hidden className="size-4 shrink-0" />
-            ) : (
-              <InfoIcon aria-hidden className="size-4 shrink-0" />
-            )}
-            <span className="text-foreground">{bannerText}</span>
-          </span>
-          <Button
-            size="sm"
-            disabled={!canDeploy}
-            loading={deployAll.isPending}
-            onClick={deployUndeployed}
-          >
-            <PlayIcon aria-hidden />{' '}
-            {onlyStuck ? 'Try again' : undeployed.length === 1 ? 'Deploy it' : 'Deploy them'}
-          </Button>
-        </Alert>
-      ) : null}
-      {services.isError ? (
-        <QueryErrorAlert
-          title="Could not load the services"
-          error={services.error}
-          onRetry={() => void services.refetch()}
-        />
-      ) : (
-        <ServicesList
-          applicationId={target._id}
-          applicationNamespace={target.application_namespace}
-          services={services.data}
-          loading={services.isPending}
-        />
-      )}
+      <QueryState
+        query={services}
+        scope="section"
+        skeleton="list"
+        errorTitle="Could not load the services"
+      >
+        {(loaded) => (
+          <>
+            <DeploymentNotice applicationId={target._id} services={loaded} />
+            <ServicesList
+              applicationId={target._id}
+              applicationNamespace={target.application_namespace}
+              services={loaded}
+            />
+          </>
+        )}
+      </QueryState>
     </Stack>
   );
 
@@ -128,7 +79,7 @@ export function ApplicationDetailPage() {
     <Page
       title={app?.application_name}
       fallbackTitle="Application"
-      pending={application.isPending}
+      loading={application.isPending}
       description={app?.application_desc || undefined}
       meta={
         app ? (
@@ -136,7 +87,7 @@ export function ApplicationDetailPage() {
             <span className="font-mono text-xs">{app.application_namespace}</span>
             {services.data ? (
               <>
-                <StatusBadge tone={health.tone}>{health.label}</StatusBadge>
+                <HealthBadge health={health} />
                 <span className="tabular-nums">{describeServiceCounts(health)}</span>
               </>
             ) : null}
@@ -152,22 +103,6 @@ export function ApplicationDetailPage() {
                 <PlusIcon aria-hidden /> New service
               </Link>
             </Button>
-            <DisabledReason
-              reason={
-                !canDeploy && !deployAll.isPending
-                  ? 'Every service already has an instance.'
-                  : undefined
-              }
-            >
-              <Button
-                variant="outline"
-                disabled={!canDeploy}
-                loading={deployAll.isPending}
-                onClick={deployUndeployed}
-              >
-                <PlayIcon aria-hidden /> Deploy all
-              </Button>
-            </DisabledReason>
             <RowMenu label="More actions" size="icon">
               <DropdownMenuItem onSelect={() => setEditing(true)}>
                 <PencilIcon aria-hidden /> Edit
@@ -197,7 +132,7 @@ export function ApplicationDetailPage() {
               point="application.detail.tabs"
               context={tabContext}
               components={TAB_COMPONENTS}
-              tabParams={TOPOLOGY_PARAMS}
+              tabParams={TAB_PARAMS}
               tabs={[
                 { id: 'services', label: 'Services', content: servicesPanel(loaded) },
                 {

@@ -10,8 +10,12 @@ describe('parseUiAddons', () => {
       { name: 'Bad Name', version: '1.0.0', sdk: '^1.0.0' },
       { name: 'nosdk', version: '1.0.0', sdk: 'not a range' },
       { name: 'flops', version: '2.0.0', sdk: '^1.0.0' },
+      { name: 'local--flops', version: '1.0.0' },
     ]);
-    expect(result).toEqual([{ name: 'flops', version: '1.0.0', sdk: '^1.0.0' }]);
+    expect(result).toEqual([
+      { name: 'flops', version: '1.0.0', sdk: '^1.0.0' },
+      { name: 'local--flops', version: '1.0.0' },
+    ]);
   });
 
   it('treats a non-array body as unavailable', () => {

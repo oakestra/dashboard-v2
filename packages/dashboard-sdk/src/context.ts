@@ -11,7 +11,7 @@ export interface HostLinks {
   readonly grafanaUrl?: string;
 }
 
-/** What the shell provides to every addon. Addons read it through the hooks, not directly. */
+/** Host only: what the shell provides to every addon. Addons read it through the hooks. */
 export interface HostContextValue {
   /** SDK version the shell was built with. May be newer than the one an addon was built with. */
   readonly sdkVersion: string;
@@ -30,6 +30,11 @@ export interface HostContextValue {
    * Read it through useFeatureEnabled().
    */
   readonly isFeatureEnabled: (id: string) => boolean;
+  /**
+   * Absolute base path of the feature `id` where this deployment mounts it, or undefined when it
+   * is not enabled or has no pages. Read it through usePlatformPath().
+   */
+  readonly featurePath: (id: string) => string | undefined;
   /** Read it through useHostLinks(). */
   readonly links: HostLinks;
   /** Browser-side storage behind usePreference(). */
@@ -45,16 +50,20 @@ export interface AddonContextValue {
 }
 
 // These contexts only work if shell and addons share one instance of this module. That is what the
-// `@oakestra/dashboard-sdk` singleton entry in `sharedDeps` guarantees.
+// `@oakestra/dashboard-sdk` singleton entry in `sharedDeps` guarantees, and why everything marked
+// "Host only" is exported from the root although the lint preset keeps addons from importing it
+// (hostOnlyPaths in packages/eslint-config/restrictions.js; add new names there too).
+/** Host only. Addons use the hooks: `useOakestraApi()`, `useCurrentUser()`, `useNotify()`, ... */
 export const HostContext = createContext<HostContextValue | null>(null);
 HostContext.displayName = 'OakestraHostContext';
 
+/** Host only. Addons use `useAddonContext()`. */
 export const AddonContext = createContext<AddonContextValue | null>(null);
 AddonContext.displayName = 'OakestraAddonContext';
 
 /**
- * The shell's slot renderer. The SDK cannot import shell code, so the shell hands its own `Slot`
- * in here and the exported `Slot` delegates to it.
+ * Host only: the shell's slot renderer behind `<Slot>`. The SDK cannot import shell code, so the
+ * shell hands its own `Slot` in here and the exported `Slot` delegates to it.
  */
 export const SlotRendererContext = createContext<ComponentType<
   SlotProps<RenderablePointId>
@@ -74,7 +83,7 @@ export interface ContributionEntry<P extends ExtensionPointId = ExtensionPointId
   readonly addon?: AddonContextValue;
 }
 
-/** What the shell knows about all contributions at one moment. Never mutated: a change is a new one. */
+/** Host only: all contributions at one moment. Never mutated, a change makes a new snapshot. */
 export interface ContributionSnapshot {
   /**
    * True while more contributions may still arrive: the first addon discovery has not answered
@@ -90,6 +99,7 @@ export interface ContributionSnapshot {
   ): readonly ContributionEntry<P>[];
 }
 
+/** Host only: props of `ContributionHost.Contribution`. */
 export interface ContributionViewProps {
   entry: ContributionEntry<RenderablePointId>;
   /** Spread into the component as its props, like a `<Slot>` context. */
@@ -97,9 +107,9 @@ export interface ContributionViewProps {
 }
 
 /**
- * The shell's contribution registry as the SDK reads it, for the hooks and components that need
- * the contributions themselves (`useContributions`, `SlotTabs`) rather than a rendered `<Slot>`.
- * Shaped for `useSyncExternalStore`.
+ * Host only: the shell's contribution registry as the SDK reads it, for the hooks and components
+ * that need the contributions themselves (`useContributions`, `SlotTabs`) rather than a rendered
+ * `<Slot>`. Shaped for `useSyncExternalStore`.
  */
 export interface ContributionHost {
   readonly subscribe: (onChange: () => void) => () => void;
@@ -112,7 +122,7 @@ export interface ContributionHost {
 }
 
 /**
- * Provided by the shell. Outside a shell (a plain unit test) it is null and pages see no
+ * Host only, provided by the shell. Outside a shell (a plain unit test) it is null and pages see no
  * contributions at all.
  */
 export const ContributionHostContext = createContext<ContributionHost | null>(null);

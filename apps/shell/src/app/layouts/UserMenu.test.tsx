@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { UnsavedChangesGuard } from '@oakestra/ui';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { CoreModule } from '../../core/modules';
@@ -46,6 +47,28 @@ describe('<UserMenu> theme picker', () => {
     await second.user.click(await screen.findByTestId('user-menu'));
     await screen.findByRole('menu');
     expect(screen.queryByRole('menuitem', { name: 'Profile' })).not.toBeInTheDocument();
+  });
+
+  it('asks before logging out discards unsaved changes', async () => {
+    const Dirty = () => <UnsavedChangesGuard when />;
+    const { user, services, router } = renderApp({
+      modules: [{ id: 'demo', label: 'Demo', routes: [{ index: true, element: <Dirty /> }] }],
+      route: '/',
+    });
+    const signedIn = () => services.auth.store.getState().status === 'authenticated';
+
+    await user.click(await screen.findByTestId('user-menu'));
+    await user.click(await screen.findByTestId('logout'));
+    await screen.findByRole('alertdialog', { name: 'Discard unsaved changes?' });
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(signedIn()).toBe(true);
+
+    await user.click(screen.getByTestId('user-menu'));
+    await user.click(await screen.findByTestId('logout'));
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(signedIn()).toBe(false);
   });
 
   it('is reachable with the keyboard like the other menu items', async () => {

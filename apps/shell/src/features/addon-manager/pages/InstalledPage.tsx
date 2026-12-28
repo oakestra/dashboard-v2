@@ -10,7 +10,7 @@ import {
   ItemContent,
   ItemDescription,
   ItemTitle,
-  QueryErrorAlert,
+  QueryState,
   Stack,
   plural,
   stretchedLinkClassName,
@@ -38,12 +38,12 @@ const searchValue = (addon: InstalledAddon) =>
   [addon.name, addon.description, addonStatusLabel(addon.status)].join(' ');
 
 const SORT_OPTIONS: readonly DataListSortOption<InstalledAddon>[] = [
-  { id: 'name', label: 'Name', value: (addon) => addon.name },
-  { id: 'status', label: 'Status', value: (addon) => addonStatusLabel(addon.status) },
+  { value: 'name', label: 'Name', sortValue: (addon) => addon.name },
+  { value: 'status', label: 'Status', sortValue: (addon) => addonStatusLabel(addon.status) },
   {
-    id: 'services',
+    value: 'services',
     label: 'Most services',
-    value: (addon) => addon.services.length,
+    sortValue: (addon) => addon.services.length,
     desc: true,
   },
 ];
@@ -195,8 +195,7 @@ export function InstalledPage() {
     );
   }, [addons, uiEntries]);
 
-  // While the dialog animates closed `pending` is already null; the disable copy stands in.
-  const confirmCopy = CONFIRM_COPY[pending?.kind ?? 'disable'];
+  const confirmCopy = pending && CONFIRM_COPY[pending.kind];
 
   const confirm = () => {
     if (!pending) return;
@@ -212,58 +211,50 @@ export function InstalledPage() {
 
   return (
     <Stack gap="lg">
-      {installed.isError ? (
-        <QueryErrorAlert
-          data-testid="installed-error"
-          title={
-            addons
-              ? 'Could not refresh the installed addons'
-              : 'Could not load the installed addons'
-          }
-          error={installed.error}
-          onRetry={() => void installed.refetch()}
-        >
-          {addons ? ' The list below may be out of date.' : null}
-        </QueryErrorAlert>
-      ) : null}
-      {installed.isError && !addons ? null : (
-        <DataList
-          label="Installed addons"
-          noun="addon"
-          data={addons}
-          getRowId={(addon) => addon._id}
-          loading={installed.isPending}
-          searchValue={searchValue}
-          sortOptions={SORT_OPTIONS}
-          searchPlaceholder="Search installed addons"
-          globalFilter={search}
-          onGlobalFilterChange={setSearch}
-          renderItem={(addon) => (
-            <InstalledAddonItem
-              addon={addon}
-              uiEntry={uiEntries[addon.name]}
-              stuck={stuckIds.has(addon._id)}
-              onOpen={() => setSelectedId(addon._id)}
-              onAction={(kind) => setPending({ kind, addon })}
-            />
-          )}
-          emptyState={
-            <EmptyState
-              icon={<PuzzleIcon />}
-              title="No addons installed"
-              description="Browse the marketplace to install your first addon."
-              actions={
-                <Button asChild>
-                  <Link to={MARKETPLACE_PATH}>
-                    <StoreIcon aria-hidden />
-                    Open the marketplace
-                  </Link>
-                </Button>
-              }
-            />
-          }
-        />
-      )}
+      <QueryState
+        query={installed}
+        errorTitle="Could not load the installed addons"
+        skeleton="list"
+        staleNotice
+      >
+        {(data) => (
+          <DataList
+            label="Installed addons"
+            noun="addon"
+            data={data}
+            getRowId={(addon) => addon._id}
+            searchValue={searchValue}
+            sortOptions={SORT_OPTIONS}
+            searchPlaceholder="Search installed addons"
+            globalFilter={search}
+            onGlobalFilterChange={setSearch}
+            renderItem={(addon) => (
+              <InstalledAddonItem
+                addon={addon}
+                uiEntry={uiEntries[addon.name]}
+                stuck={stuckIds.has(addon._id)}
+                onOpen={() => setSelectedId(addon._id)}
+                onAction={(kind) => setPending({ kind, addon })}
+              />
+            )}
+            emptyState={
+              <EmptyState
+                icon={<PuzzleIcon />}
+                title="No addons installed"
+                description="Browse the marketplace to install your first addon."
+                actions={
+                  <Button asChild>
+                    <Link to={MARKETPLACE_PATH}>
+                      <StoreIcon aria-hidden />
+                      Open the marketplace
+                    </Link>
+                  </Button>
+                }
+              />
+            }
+          />
+        )}
+      </QueryState>
 
       <UnmatchedDashboardUis entries={unmatched} />
 
@@ -280,9 +271,9 @@ export function InstalledPage() {
         onOpenChange={(open) => {
           if (!open) setPending(null);
         }}
-        title={confirmCopy.title(pending?.addon.name ?? 'addon')}
-        description={confirmCopy.description}
-        confirmLabel={confirmCopy.confirmLabel}
+        title={pending && confirmCopy?.title(pending.addon.name)}
+        description={confirmCopy?.description}
+        confirmLabel={confirmCopy?.confirmLabel}
         destructive
         pending={disable.isPending || remove.isPending}
         onConfirm={confirm}

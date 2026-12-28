@@ -49,8 +49,9 @@ const GROUPS: { title: string; description: string; tokens: string[] }[] = [
   },
   {
     title: 'Lines and focus',
-    description: 'Borders, input outlines and the focus ring.',
-    tokens: ['border', 'input', 'ring'],
+    description:
+      'Borders, input outlines, the box or track of a control (checkbox, radio, switch) and the focus ring. The last two keep 3:1 on every surface.',
+    tokens: ['border', 'input', 'control', 'ring'],
   },
   {
     title: 'Charts',

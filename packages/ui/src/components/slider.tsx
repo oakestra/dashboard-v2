@@ -13,6 +13,7 @@ interface SliderProps extends React.ComponentProps<typeof SliderPrimitive.Root> 
  * `aria-label` from the Thumb, not the Root, so a label passed to the Root never reaches the
  * element screen readers focus. `thumbValueText` is what they announce as the value, for sliders
  * whose raw number means nothing to a person, such as a position on a log scale.
+ * `aria-describedby` and `aria-invalid` go to the thumbs for the same reason.
  */
 function Slider({
   className,
@@ -22,6 +23,8 @@ function Slider({
   max = 100,
   thumbLabel,
   thumbValueText,
+  'aria-describedby': describedBy,
+  'aria-invalid': invalid,
   ...props
 }: SliderProps) {
   const values = React.useMemo(
@@ -59,8 +62,10 @@ function Slider({
           data-slot="slider-thumb"
           aria-label={labelFor(index)}
           aria-valuetext={thumbValueText}
+          aria-describedby={describedBy}
+          aria-invalid={invalid}
           className={cn(
-            'block size-4 shrink-0 rounded-full border border-primary bg-background transition-[box-shadow] hover:ring-2 hover:ring-ring/20 disabled:pointer-events-none',
+            'block size-4 shrink-0 rounded-full border border-primary bg-background transition-[box-shadow] hover:ring-2 hover:ring-ring/20 disabled:pointer-events-none aria-invalid:border-destructive',
             focusRingClassName,
           )}
         />
@@ -82,6 +87,7 @@ interface StepSliderProps {
   tick?: (value: number) => string;
   id?: string;
   'aria-describedby'?: string;
+  'aria-invalid'?: React.AriaAttributes['aria-invalid'];
   disabled?: boolean;
   onBlur?: React.FocusEventHandler<HTMLElement>;
   className?: string;
@@ -113,7 +119,7 @@ function StepSlider({
   disabled,
   onBlur,
   className,
-  ...props
+  ...aria
 }: StepSliderProps) {
   const index = nearestStep(steps, value);
   const last = steps.length - 1;
@@ -126,7 +132,7 @@ function StepSlider({
     <div data-slot="step-slider" className={cn('flex flex-col gap-2 pt-1', className)}>
       <Slider
         id={id}
-        aria-describedby={props['aria-describedby']}
+        {...aria}
         min={0}
         max={last}
         step={1}

@@ -14,7 +14,7 @@ import { ServerIcon } from 'lucide-react';
 export function ClustersPage() {
   const api = useOakestraApi();
   // A platform query of the SDK: it shares the shell's cache entry and poll. Data of your own goes
-  // under `addonQueryKey(ADDON_ID, ...)`, so the keys of addons never collide.
+  // under a key of `useAddonQueryKey()`, so the keys of addons never collide.
   const clusters = useQuery(clustersQuery(api));
 
   return (

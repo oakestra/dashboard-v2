@@ -77,6 +77,19 @@ describe('overview widgets of the linked packages', () => {
     expect(screen.getByTestId('home-widgets')).toBeEmptyDOMElement();
   });
 
+  it('does not count instances on a silent cluster as running', async () => {
+    const silent = mockStore.data.clusters.find((cluster) => !cluster.active)!;
+    const cache = mockStore.data.services.find((s) => s.microservice_name === 'cache')!;
+    cache.instance_list[0]!.cluster_id = silent._id;
+    renderOverview();
+
+    await waitFor(() => expect(tile('Instances')).toHaveTextContent('7/8'));
+    expect(tile('Instances')).toHaveTextContent('1 last known');
+    const row = (await screen.findByRole('link', { name: /webshop/ })).closest('li')!;
+    expect(row).toHaveTextContent('Partly last known');
+    expect(row).not.toHaveTextContent('Healthy');
+  });
+
   it('links the stat tiles to the pages behind them', async () => {
     renderOverview();
 

@@ -10,7 +10,6 @@ const preset = {
     {
       name: 'example',
       version: '0.1.0',
-      sdk: '^0.1.0',
       entry: '/addon-assets/example/mf-manifest.json',
       // The path of the dropped infrastructure module, which a preset addon may take over.
       mount: '/infrastructure',

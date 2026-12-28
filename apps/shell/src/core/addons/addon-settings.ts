@@ -1,4 +1,5 @@
-import { buildAddonPath, hasAnyRole, type CurrentUser } from '@oakestra/dashboard-sdk';
+import { hasAnyRole, type CurrentUser } from '@oakestra/dashboard-sdk';
+import { joinAddonPath } from '@oakestra/dashboard-sdk/host';
 import { useMemo } from 'react';
 import { useStore } from 'zustand';
 
@@ -32,7 +33,7 @@ export function addonSettingsLink(
     addonId: entry.name,
     label: settings.label ?? addonLabel(entry),
     description: settings.description,
-    href: buildAddonPath(entry.basePath, ...settings.path.split('/')),
+    href: joinAddonPath(entry.basePath, settings.path),
     source: addonSource(entry, entry.definition.label),
   };
 }

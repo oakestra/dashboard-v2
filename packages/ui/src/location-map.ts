@@ -9,6 +9,5 @@ export {
   type GeoLocation,
   type LocationMapProps,
   type MapLocation,
-  type MapLocationTone,
   type MarkerLinkProps,
 } from './components/location-map';

@@ -7,8 +7,8 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    // `name` is the addon name in /ui-addons and the definition id (ADDON_ID); `prefix` the one of
-    // prefix(ex) in src/addon.css.
+    // `name` is the addon name in /ui-addons and names the container (addonui-<name>); `prefix` must
+    // equal the one in prefix(ex) in src/addon.css.
     oakestraAddon({ name: 'example', prefix: 'ex', port: 5174 }),
   ],
 });

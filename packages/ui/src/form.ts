@@ -8,9 +8,12 @@ export {
   countErrors,
   focusFirstInvalid,
   useSchemaForm,
+  type ConfirmContent,
+  type FieldProblem,
   type SchemaForm,
   type SchemaFormOptions,
 } from './form/schema-form';
+export { secretChangeSchema } from './form/secret-change';
 export {
   Form,
   FormDialog,
@@ -28,6 +31,7 @@ export {
   CheckboxField,
   CheckboxGroupField,
   ChoiceField,
+  ComboboxField,
   ListField,
   NumberField,
   PasswordField,
@@ -42,7 +46,7 @@ export {
   type BoundFieldProps,
   type CheckboxGroupFieldProps,
   type ChoiceFieldProps,
-  type FieldOption,
+  type ComboboxFieldProps,
   type ListFieldProps,
   type NumberFieldProps,
   type PasswordFieldProps,

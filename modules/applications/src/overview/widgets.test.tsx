@@ -1,7 +1,8 @@
+import { platformQueryKeys } from '@oakestra/dashboard-sdk';
 import { renderInHost } from '@oakestra/dashboard-sdk/testing';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   ApplicationsTile,
@@ -66,6 +67,17 @@ describe('overview widgets', () => {
     }
   });
 
+  it('do not call an instance with an unknown status running', async () => {
+    const odd = [{ ...services[0]!, instance_list: [{ instance_number: 0, status: 'NEW' }] }];
+    renderInHost(<InstancesTile />, {
+      api: { ...api(), services: { listForApplication: () => Promise.resolve(odd as never) } },
+      addon,
+      user,
+    });
+
+    await waitFor(() => expect(tile('Instances')).toHaveTextContent('0/11 unknown'));
+  });
+
   it('list the services that need attention, worst first, linking below the mount', async () => {
     renderInHost(<NeedsAttention />, { api: api(), addon, user });
 
@@ -111,5 +123,70 @@ describe('overview widgets', () => {
 
     expect(await screen.findByText('Could not load your applications')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+
+  it('never call it healthy when the services of an application did not load', async () => {
+    const broken = { ...shop, _id: 'a2', application_name: 'broken' };
+    const healthy = [
+      { ...services[0]!, instance_list: [{ instance_number: 0, status: 'RUNNING' }] },
+    ];
+    let fail = true;
+    renderInHost(
+      <>
+        <ServicesTile />
+        <NeedsAttention />
+        <RecentApplications />
+      </>,
+      {
+        api: {
+          ...api([shop, broken]),
+          services: {
+            listForApplication: (id: string) =>
+              id === 'a2' && fail
+                ? Promise.reject(new Error('boom'))
+                : Promise.resolve(healthy as never),
+          },
+        },
+        addon,
+        user,
+      },
+    );
+
+    const card = await screen.findByTestId('needs-attention');
+    expect(
+      await within(card).findByText('Could not load the services of 1 application'),
+    ).toBeVisible();
+    expect(within(card).queryByText(/All services are running/)).not.toBeInTheDocument();
+    expect(tile('Services')).toHaveTextContent('1 application not loaded');
+    const row = screen.getByRole('link', { name: /broken/ });
+    expect(row.closest('li')).toHaveTextContent('Services not loaded');
+
+    fail = false;
+    await userEvent.click(within(card).getByRole('button', { name: 'Try again' }));
+    expect(await within(card).findByText(/All services are running/)).toBeVisible();
+  });
+
+  it('say that the services are not current when a refresh fails', async () => {
+    const list = vi.fn(() => Promise.resolve(services as never));
+    const { queryClient } = renderInHost(<NeedsAttention />, {
+      api: { ...api(), services: { listForApplication: list } },
+      addon,
+      user,
+    });
+    const card = await screen.findByTestId('needs-attention');
+    expect(await within(card).findAllByRole('link')).toHaveLength(2);
+    expect(within(card).queryByRole('status')).toBeNull();
+
+    list.mockImplementation(() => Promise.reject(new Error('down')));
+    await act(() => queryClient.refetchQueries({ queryKey: platformQueryKeys.services() }));
+
+    expect(await within(card).findByText('Could not refresh your services')).toBeVisible();
+    expect(within(card).getAllByRole('link')).toHaveLength(2);
+
+    list.mockImplementation(() => Promise.resolve(services as never));
+    await userEvent.click(within(card).getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(within(card).queryByText('Could not refresh your services')).toBeNull(),
+    );
   });
 });

@@ -9,7 +9,7 @@ import {
   formatClusterLocation,
   parseClusterLocation,
 } from './cluster.ts';
-import { lenientArray, numeric, timestamp } from './common.ts';
+import { lenientArray, lenientList, numeric, optionalString, text, timestamp } from './common.ts';
 import { organizationSchema } from './organization.ts';
 import { serviceSchema } from './service.ts';
 import { parseSlaDocument } from './sla.ts';
@@ -36,6 +36,28 @@ describe('timestamp', () => {
     expect(timestamp.parse(1790583581450).getTime()).toBe(1790583581450);
     expect(timestamp.parse('1790583581').getTime()).toBe(1790583581000);
     expect(timestamp.safeParse('yesterday').success).toBe(false);
+  });
+});
+
+describe('lenientList', () => {
+  it('drops malformed entries and reads anything but a list as empty', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const cmd = lenientList(text, 'commands');
+    expect(cmd.parse(['serve', 8080, true, { odd: 1 }])).toEqual(['serve', '8080', 'true']);
+    expect(warn).toHaveBeenCalledWith('[@oakestra/api] ignored 1 malformed commands');
+    expect([undefined, null, 'x', {}].map((value) => cmd.parse(value))).toEqual([[], [], [], []]);
+  });
+});
+
+describe('optionalString', () => {
+  it('never fails the entity it belongs to', () => {
+    expect(['a', 1, null, undefined, {}].map((value) => optionalString.parse(value))).toEqual([
+      'a',
+      '1',
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 });
 

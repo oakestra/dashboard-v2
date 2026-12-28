@@ -67,9 +67,11 @@ function UiList({
                 </ItemContent>
                 <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                   <span className="tabular-nums">Version {entry.version}</span>
-                  <span>
-                    SDK <span className="font-mono text-xs">{entry.sdk}</span>
-                  </span>
+                  {entry.sdk ? (
+                    <span>
+                      SDK <span className="font-mono text-xs">{entry.sdk}</span>
+                    </span>
+                  ) : null}
                   <DashboardUiBadge entry={entry} />
                 </div>
               </Item>

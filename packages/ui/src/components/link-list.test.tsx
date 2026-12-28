@@ -57,14 +57,16 @@ describe('LinkList', () => {
           title="shop"
           description="4 services"
           leading={<span>Running</span>}
-          leadingClassName="w-24"
+          leadingWidth="6rem"
           trailing={<span>2 problems</span>}
         />
       </LinkList>,
     );
     const link = screen.getByRole('link', { name: /shop/ });
     expect(link).toHaveTextContent('Runningshop4 services2 problems');
-    expect(screen.getByText('Running').parentElement).toHaveClass('w-24');
+    const column = screen.getByText('Running').parentElement;
+    expect(column).toHaveClass('@md:w-(--oak-leading-width)');
+    expect(column?.style.getPropertyValue('--oak-leading-width')).toBe('6rem');
     expect(screen.getByText('4 services')).toHaveClass('truncate');
     // The chevron of an internal link is decoration only.
     expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');

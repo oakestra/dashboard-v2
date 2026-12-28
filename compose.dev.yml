@@ -33,6 +33,20 @@ services:
     build:
       context: .
       dockerfile: addons/example/Dockerfile
+    networks:
+      default:
+        aliases:
+          # The same build installed under another name, as from a local tap (addon-runtime.spec.ts).
+          - addonui-local--example
+
+  # An addon whose backend answers with the raw request path and whose container lets browsers cache
+  # everything (proxy-headers.spec.ts). nginx, because the Node mocks parse the URL and would hide
+  # what the proxy changed. Two paths send their own Content-Disposition.
+  addonui-echo:
+    image: nginx:1.30-alpine
+    configs:
+      - source: addonui-echo
+        target: /etc/nginx/conf.d/default.conf
 
   mock-addons-manager:
     build:
@@ -54,3 +68,24 @@ services:
     ports:
       # Not 10000, so it does not collide with a real system-manager on the same machine.
       - '${MOCK_API_PORT:-10010}:10000'
+
+configs:
+  addonui-echo:
+    # `$$` is compose's escape for a single `$`.
+    content: |
+      server {
+        listen 80;
+        default_type text/plain;
+        location = /api/report {
+          add_header Content-Disposition 'attachment; filename="report.csv"';
+          return 200 report;
+        }
+        location = /api/page {
+          add_header Content-Disposition inline;
+          return 200 page;
+        }
+        location / {
+          add_header Cache-Control "max-age=3600";
+          return 200 $$request_uri;
+        }
+      }

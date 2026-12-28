@@ -3,12 +3,23 @@ import type * as React from 'react';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 import { cn } from '../lib/utils';
 
-// The shell owns theme state, so the theme is passed in instead of read from a theme library here.
+/** Above a `SaveBar`, which publishes its height, so a toast never covers the save button. */
+const aboveSaveBar = (margin: string) => ({
+  bottom: `calc(var(--oak-bottom-bar, 0px) + ${margin})`,
+});
+
+/**
+ * Host only: the dashboard renders one, and a second would show every toast twice. The theme is
+ * passed in because the host owns it.
+ */
 const Toaster = ({ theme = 'system', toastOptions, ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme}
       className="toaster group"
+      // Sonner's own margins, 24px and 16px on a phone.
+      offset={aboveSaveBar('1.5rem')}
+      mobileOffset={aboveSaveBar('1rem')}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

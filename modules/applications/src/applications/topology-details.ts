@@ -18,18 +18,19 @@ import {
 import {
   compareTones,
   describeStatus,
-  hasMetrics,
   instanceProblem,
   isAbnormalTone,
+  isMeasured,
+  unplacedInstances,
 } from '../services/status';
 import {
   clusterDisplayName,
   connectivityLinks,
   instancesByCluster,
-  notRunningReason,
-  notRunningTone,
+  missingPart,
   parseTopologyNodeId,
   placementNodeId,
+  type MissingPart,
 } from './topology';
 
 export type TopologySelection =
@@ -43,7 +44,13 @@ export type TopologySelection =
       calls: Service[];
       calledBy: Service[];
     }
-  | { kind: 'unplaced-service'; service: Service; calls: Service[]; calledBy: Service[] }
+  | {
+      kind: 'unplaced-service';
+      service: Service;
+      missing: MissingPart;
+      calls: Service[];
+      calledBy: Service[];
+    }
   | {
       kind: 'cluster';
       clusterId: string;
@@ -57,7 +64,7 @@ const servicesOnCluster = (services: readonly Service[], clusterId: string) =>
   services.filter((service) => instancesByCluster(service).has(clusterId));
 
 const unplacedServices = (services: readonly Service[]) =>
-  services.filter((service) => instancesByCluster(service).size === 0);
+  services.filter((service) => missingPart(service) !== undefined);
 
 /**
  * What a node id stands for right now. `undefined` when the id is malformed or stale (a service
@@ -98,7 +105,8 @@ export function resolveTopologyNode(
     calledBy: links.filter(([, to]) => to._id === service._id).map(([from]) => from),
   };
   if (ref.clusterId === null) {
-    return perCluster.size === 0 ? { kind: 'unplaced-service', service, ...neighbours } : undefined;
+    const missing = missingPart(service);
+    return missing && { kind: 'unplaced-service', service, missing, ...neighbours };
   }
   const instances = perCluster.get(ref.clusterId);
   if (!instances) return undefined;
@@ -128,14 +136,6 @@ export function clusterIsReporting(cluster: Cluster | undefined): boolean {
 const isAbnormalInstance = (instance: Instance) =>
   isAbnormalTone(describeStatus(instance.status).tone);
 
-/**
- * Whether an instance's figures mean anything: a failed instance keeps leftover numbers that would
- * read as an idle one, and a silent cluster's are too old to pass as current.
- */
-export function isMeasured(instance: Instance, reporting: boolean): boolean {
-  return reporting && !isAbnormalInstance(instance) && hasMetrics(instance);
-}
-
 /** "Last report 3 hours ago", for a cluster whose values are only the last known ones. */
 export function lastReportLine(cluster: Cluster): string {
   return cluster.last_modified_timestamp
@@ -162,7 +162,9 @@ export function placementUsageLine(
   instances: readonly Instance[],
   reporting: boolean,
 ): string | undefined {
-  const measured = instances.filter((instance) => isMeasured(instance, reporting));
+  const measured = instances.filter((instance) =>
+    isMeasured(instance, { ...describeStatus(instance.status), stale: !reporting }),
+  );
   if (measured.length === 0) return undefined;
   const cpu = measured.reduce((sum, instance) => sum + (instance.cpu_percent ?? 0), 0);
   const memory = measured.reduce((sum, instance) => sum + (instance.memory_percent ?? 0), 0);
@@ -223,7 +225,7 @@ export function placementAttention(instances: readonly Instance[]): TopologyAtte
 
 /** One entry of the row above the graph; `nodeId` is what clicking it selects. */
 export interface TopologyProblem {
-  id: 'failed' | 'degraded' | 'unplaced' | 'silent';
+  id: 'failed' | 'unplaced' | 'silent';
   tone: StatusTone;
   text: string;
   nodeId: string;
@@ -240,9 +242,8 @@ interface ProblemPlacement {
  * What needs the owner right now, worst first, for the row above the graph. Empty when nothing is
  * abnormal, so a healthy application shows no row at all.
  *
- * A placement on a cluster that stopped reporting is only listed as such, not as failed or
- * degraded: its states are the last known ones, and counting them as current would send the owner
- * after a failure that may be long gone. Selecting it still shows those states.
+ * A placement on a cluster that stopped reporting is listed as such and never as failed, because
+ * the last known failure may be long gone. Selecting it still shows the last known states.
  */
 export function topologyProblems(
   services: readonly Service[],
@@ -269,43 +270,28 @@ export function topologyProblems(
   const nodeOf = (p: ProblemPlacement) => placementNodeId(p.service._id, p.clusterId);
 
   const problems: TopologyProblem[] = [];
-  const instancesWithTone = (tone: StatusTone) => {
-    const hits = reporting.flatMap((p) =>
-      p.instances.filter((i) => describeStatus(i.status).tone === tone).map(() => p),
-    );
-    return { count: hits.length, first: hits[0] };
-  };
-
-  const failed = instancesWithTone('destructive');
-  if (failed.first) {
+  const failed = reporting.flatMap((p) => p.instances.filter(isAbnormalInstance).map(() => p));
+  if (failed[0]) {
     problems.push({
       id: 'failed',
       tone: 'destructive',
-      text: plural(failed.count, 'failed instance'),
-      nodeId: nodeOf(failed.first),
-    });
-  }
-  const degraded = instancesWithTone('warning');
-  if (degraded.first) {
-    problems.push({
-      id: 'degraded',
-      tone: 'warning',
-      text: plural(degraded.count, 'degraded instance'),
-      nodeId: nodeOf(degraded.first),
+      text: plural(failed.length, 'failed instance'),
+      nodeId: nodeOf(failed[0]),
     });
   }
 
   // A service nobody deployed or one the scheduler is still working on is not a problem yet.
-  const unplaced = sorted
-    .filter((service) => instancesByCluster(service).size === 0)
-    .map((service) => ({ service, tone: notRunningTone(service) }))
-    .filter(({ tone }) => isAbnormalTone(tone));
+  const unplaced = sorted.flatMap((service) => {
+    const missing = missingPart(service);
+    if (!missing || !isAbnormalTone(missing.tone)) return [];
+    return [{ service, tone: missing.tone, partial: missing.partial }];
+  });
   const worstUnplaced = [...unplaced].sort((a, b) => compareTones(a.tone, b.tone))[0];
   if (worstUnplaced) {
     problems.push({
       id: 'unplaced',
       tone: worstUnplaced.tone,
-      text: `${plural(unplaced.length, 'service')} not placed`,
+      text: `${plural(unplaced.length, 'service')} not ${unplaced.some(({ partial }) => partial) ? 'fully ' : ''}placed`,
       nodeId: placementNodeId(worstUnplaced.service._id, null),
     });
   }
@@ -347,6 +333,17 @@ export function clusterAttention(
   };
 }
 
+/** Why the service or one of its instances is not placed: the scheduler's message, or our hint. */
+export function missingReason({
+  service,
+  missing,
+}: Extract<TopologySelection, { kind: 'unplaced-service' }>): string | undefined {
+  const turnedDown = missing.partial ? unplacedInstances(service)[0] : undefined;
+  const detail = schedulerDetail((turnedDown ?? service).status_detail);
+  // A service without a problem keeps its last scheduler message, which is outdated.
+  return (isAbnormalTone(missing.tone) ? detail : undefined) ?? (missing.hint || undefined);
+}
+
 export interface SelectionSummary {
   title: string;
   /** What the node is, for the panel's small heading. */
@@ -383,16 +380,14 @@ export function summarizeSelection(selection: TopologySelection): SelectionSumma
       };
     }
     case 'unplaced-service': {
-      const { service } = selection;
-      const reason =
-        schedulerDetail(service.status_detail) ??
-        (describeStatus(service.status).hint || undefined);
+      const { service, missing } = selection;
+      const reason = missingReason(selection);
       return {
         title: service.microservice_name,
         kind: 'Service',
-        tone: notRunningTone(service),
+        tone: missing.tone,
         stale: false,
-        statusLabel: notRunningReason(service),
+        statusLabel: missing.label,
         lines: [
           ...(reason ? [reason] : []),
           ...neighbourLines(selection.calls, selection.calledBy),
@@ -420,7 +415,9 @@ export function summarizeSelection(selection: TopologySelection): SelectionSumma
     }
     case 'unplaced': {
       const { services } = selection;
-      const abnormal = services.filter((s) => isAbnormalTone(notRunningTone(s))).length;
+      const abnormal = services.filter((s) =>
+        isAbnormalTone(missingPart(s)?.tone ?? 'neutral'),
+      ).length;
       return {
         title: 'Not running',
         kind: 'Group',

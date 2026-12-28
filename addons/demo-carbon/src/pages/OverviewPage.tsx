@@ -1,4 +1,4 @@
-import { useFeatureEnabled } from '@oakestra/dashboard-sdk';
+import { usePlatformPath } from '@oakestra/dashboard-sdk';
 import {
   EmptyState,
   Item,
@@ -23,7 +23,8 @@ import { useFootprints } from '../use-footprints';
 
 export function OverviewPage() {
   const { query, footprints } = useFootprints();
-  const hasInfrastructure = useFeatureEnabled('infrastructure');
+  // Undefined when the deployment leaves the infrastructure pages out.
+  const infrastructurePath = usePlatformPath('infrastructure');
 
   return (
     <Page
@@ -57,7 +58,7 @@ export function OverviewPage() {
                   description="Estimated draw of reporting clusters, 24 h."
                 >
                   <TimeSeriesChart
-                    title="Fleet power over 24 hours"
+                    label="Fleet power over 24 hours"
                     data={fleet.history}
                     unit={(value) => formatKw(value)}
                   />
@@ -77,7 +78,7 @@ export function OverviewPage() {
                       <ClusterRow
                         key={footprint.clusterId}
                         footprint={footprint}
-                        linked={hasInfrastructure}
+                        href={infrastructurePath?.('clusters', footprint.clusterId)}
                       />
                     ))}
                   </ItemGroup>
@@ -91,12 +92,9 @@ export function OverviewPage() {
   );
 }
 
-function ClusterRow({ footprint, linked }: { footprint: ClusterFootprint; linked: boolean }) {
-  const title = linked ? (
-    <Link
-      className="co:hover:underline"
-      to={`/infrastructure/clusters/${encodeURIComponent(footprint.clusterId)}`}
-    >
+function ClusterRow({ footprint, href }: { footprint: ClusterFootprint; href?: string }) {
+  const title = href ? (
+    <Link className="co:hover:underline" to={href}>
       {footprint.name}
     </Link>
   ) : (

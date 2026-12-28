@@ -33,7 +33,7 @@ describe('clusterPresentation', () => {
     expect(clusterPresentation(silent())).toMatchObject({
       label: 'Silent',
       stale: true,
-      mapTone: 'muted',
+      mapTone: 'neutral',
     });
     expect(clusterPresentation(cluster({ active: false }))).toMatchObject({
       label: 'Never reported',

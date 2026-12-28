@@ -2,9 +2,6 @@ import type { ReactNode } from 'react';
 
 import type { StatusTone } from './status-badge';
 
-/** The tones of `StatusBadge`, with the same meanings. */
-export type FlowTone = StatusTone;
-
 /**
  * - `primary`: the subject of the graph (the application, the service being placed).
  * - `item`: an ordinary node with an optional one-line description.
@@ -36,7 +33,7 @@ export interface FlowNode {
   /** Defaults to `item`. */
   kind?: FlowNodeKind;
   /** Status glyph. Only `warning` and `destructive` also color the node's border. */
-  tone?: FlowTone;
+  tone?: StatusTone;
   /** Last known state without a recent report: hatched surface and a dashed glyph. */
   stale?: boolean;
   /** Pulses the glyph while the state is changing (off under reduced motion). */
@@ -84,7 +81,7 @@ export interface FlowEdge {
   /** Short tag at the middle of the edge. */
   label?: string;
   /** Stroke color; defaults to `neutral`. */
-  tone?: FlowTone;
+  tone?: StatusTone;
   /** `dashed` for a weaker or indirect relation. Defaults to `solid`. */
   variant?: 'solid' | 'dashed';
   /** A dot travelling along the edge, for live traffic or work (off under reduced motion). */
@@ -159,5 +156,5 @@ export interface FlowGraphProps {
   /** Highest frame height in px; a taller graph is panned. Defaults to 600. */
   maxHeight?: number;
   /** Names the graph for screen readers. */
-  ariaLabel: string;
+  label: string;
 }

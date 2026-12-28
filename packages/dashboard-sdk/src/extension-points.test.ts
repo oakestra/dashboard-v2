@@ -33,7 +33,6 @@ describe('extension point types', () => {
 
   it('type-checks contributed components against their point context', () => {
     defineAddon({
-      id: 'typed',
       contributions: {
         'cluster.widgets': [
           { id: 'ok', title: 'OK', component: ({ clusterId }: { clusterId: string }) => clusterId },
@@ -52,7 +51,6 @@ describe('extension point types', () => {
 
   it('gives run and search the command context', () => {
     defineAddon({
-      id: 'typed',
       contributions: {
         'command.actions': [
           { id: 'open', label: 'Open', path: 'jobs' },
@@ -80,7 +78,6 @@ describe('extension point types', () => {
 
   it('gives a detail action the entity of its page', () => {
     defineAddon({
-      id: 'typed',
       contributions: {
         'service.detail.actions': [
           { id: 'open', label: 'Open', path: 'jobs' },
@@ -88,6 +85,8 @@ describe('extension point types', () => {
             id: 'run',
             label: 'Run',
             destructive: true,
+            visible: (context, user) => context.applicationId !== '' && user !== null,
+            disabledReason: ({ serviceId }) => (serviceId ? undefined : 'Not deployed'),
             run: (ctx) => {
               expectTypeOf(ctx.serviceId).toEqualTypeOf<string>();
               expectTypeOf(ctx.navigate).toEqualTypeOf<CommandContext['navigate']>();

@@ -16,15 +16,18 @@ interface ApplicationFormDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Edits this application; creates a new one when omitted. */
   application?: Application;
-  /** Gets the created application when creating (undefined when the response did not include it). */
-  onSaved?: (application?: Application) => void;
+  /**
+   * Called with the created application instead of closing the dialog, usually to navigate to it.
+   * The open state may live in the URL, so closing first would be a second navigation.
+   */
+  onCreated?: (application: Application) => void;
 }
 
 export function ApplicationFormDialog({
   open,
   onOpenChange,
   application,
-  onSaved,
+  onCreated,
 }: ApplicationFormDialogProps) {
   const create = useCreateApplication();
   const update = useUpdateApplication(application?._id ?? '');
@@ -47,8 +50,9 @@ export function ApplicationFormDialog({
       return undefined;
     },
     onSaved: (_values, created) => {
-      onOpenChange(false);
-      onSaved?.(created);
+      // The backend's answer does not always include the application.
+      if (created && onCreated) onCreated(created);
+      else onOpenChange(false);
     },
   });
 

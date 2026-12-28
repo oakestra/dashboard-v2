@@ -15,7 +15,7 @@ export function readCached<T, K extends QueryKey>(
     ...options,
     revalidateIfStale: true,
     staleTime: FRESH_ENOUGH_MS,
-    // A failed refresh in the background is no reason for a toast.
+    // A failed refresh in the background is no reason for a toast, unless a page shows the data.
     meta: { silent: true },
   });
 }

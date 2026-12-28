@@ -11,6 +11,10 @@ import { addonApiBasePath, createAddonApi, type AddonApi } from './addon-api';
 import { hasAnyRole } from './permissions';
 import type { CurrentUser, Notify, OakestraApi, Role } from './types';
 
+/**
+ * Host only: everything the shell provides at once, including what is not scoped to one addon.
+ * Addons use the hooks below.
+ */
 export function useHostContext(): HostContextValue {
   const value = useContext(HostContext);
   if (!value) {
@@ -52,6 +56,34 @@ export function useNotify(): Notify {
  */
 export function useFeatureEnabled(id: string): boolean {
   return useHostContext().isFeatureEnabled(id);
+}
+
+/**
+ * Links into another feature of the dashboard: a function like `useAddonPath()`'s for the pages of
+ * the feature `id`, or `undefined` when the deployment leaves it out (see `useFeatureEnabled`).
+ * Unlike a hard-coded `/applications/...` it still works when a deployment moves the feature.
+ *
+ * ```tsx
+ * const applicationPath = usePlatformPath('applications');
+ * return applicationPath ? <Link to={applicationPath(application._id)}>{name}</Link> : name;
+ * ```
+ *
+ * Only the base path is certain: a package that replaces a feature under the same id may have other
+ * pages below it.
+ */
+export function usePlatformPath(id: string): ((...args: AddonPathArgs) => string) | undefined {
+  const basePath = useHostContext().featurePath(id);
+  return useMemo(
+    () =>
+      basePath === undefined
+        ? undefined
+        : (...args: AddonPathArgs) => {
+            // A feature mounted at the root: neither `//page` nor a relative `?search`.
+            const path = buildAddonPath(basePath.replace(/\/+$/, ''), ...args);
+            return path.startsWith('/') ? path : `/${path}`;
+          },
+    [basePath],
+  );
 }
 
 /**
@@ -170,4 +202,15 @@ export function addonQueryKey<const T extends readonly unknown[]>(
   ...parts: T
 ): readonly ['addon', string, ...T] {
   return ['addon', addonId, ...parts];
+}
+
+/**
+ * `addonQueryKey` bound to the addon the component belongs to: `addonKey('jobs', id)`. The function
+ * keeps its identity between renders.
+ */
+export function useAddonQueryKey(): <const T extends readonly unknown[]>(
+  ...parts: T
+) => readonly ['addon', string, ...T] {
+  const { addonId } = useAddonContext();
+  return useCallback((...parts) => addonQueryKey(addonId, ...parts), [addonId]);
 }

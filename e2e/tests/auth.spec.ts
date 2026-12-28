@@ -50,7 +50,7 @@ test.describe('roles', () => {
 
     test('the addon manager is refused', async ({ page }) => {
       await page.goto('/settings/addons');
-      await expect(page.getByText('Access denied')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
       await expect(page.getByTestId('nav-settings-settings')).toBeVisible();
     });
 

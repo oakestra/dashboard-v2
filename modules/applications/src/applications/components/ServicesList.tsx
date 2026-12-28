@@ -1,5 +1,5 @@
 import type { Service } from '@oakestra/api';
-import { useAddonPath } from '@oakestra/dashboard-sdk';
+import { useAddonPath, useListParams } from '@oakestra/dashboard-sdk';
 import {
   Button,
   ConfirmDialog,
@@ -22,40 +22,67 @@ import { CopyIcon, PlayIcon, PlusIcon, ServerIcon, Trash2Icon } from 'lucide-rea
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { StatusBadge } from '../../services/components/StatusBadge';
+import { ServiceStatusBadge } from '../../services/components/StatusBadge';
 import { useDeleteService, useDeployInstance } from '../../services/mutations';
-import { describeStatus, formatVirtualization, summarizeStatuses } from '../../services/status';
+import {
+  formatVirtualization,
+  serviceAttention,
+  serviceState,
+  summarizeInstances,
+  toneOrder,
+  type ClusterLookup,
+} from '../../services/status';
+import { useClusters } from '../../use-clusters';
 
 const searchValue = (service: Service) =>
   [
     service.microservice_name,
     service.microservice_namespace,
-    describeStatus(service.status).label,
+    serviceState(service).label,
     service.image ?? service.code,
     formatVirtualization(service.virtualization),
   ].join(' ');
 
 const SORT_OPTIONS: readonly DataListSortOption<Service>[] = [
-  { id: 'name', label: 'Name', value: (service) => service.microservice_name },
-  { id: 'status', label: 'Status', value: (service) => describeStatus(service.status).label },
+  { value: 'name', label: 'Name', sortValue: (service) => service.microservice_name },
   {
-    id: 'instances',
+    value: 'status',
+    label: 'Needs attention first',
+    sortValue: (service) => toneOrder((serviceAttention(service) ?? serviceState(service)).tone),
+  },
+  {
+    value: 'instances',
     label: 'Most instances',
-    value: (service) => service.instance_list.length,
+    sortValue: (service) => service.instance_list.length,
     desc: true,
   },
 ];
 
-/** "2/2 running", with pending and failed counts only when there are any. */
-function InstanceCount({ service }: { service: Service }) {
-  const { total, running, pending, failed } = summarizeStatuses(
-    service.instance_list.map((instance) => instance.status),
+/** The params of the list, which only mean something on the page's Services tab. */
+export const SERVICES_LIST_PARAMS = ['q', 'sort', 'page', 'size'];
+
+/** "2/2 running", with the other counts only when there are any. */
+function InstanceCount({ service, clusters }: { service: Service; clusters: ClusterLookup }) {
+  const { total, running, completed, pending, failed, stale } = summarizeInstances(
+    service.instance_list,
+    clusters,
   );
+  const expected = total - completed;
   if (total === 0) return <span className="text-sm text-muted-foreground">No instances</span>;
   return (
     <span className="text-sm tabular-nums" data-testid="instance-count">
-      {running}/{total}
-      <span className="text-muted-foreground"> running</span>
+      {expected > 0 ? (
+        <>
+          {running}/{expected}
+          <span className="text-muted-foreground"> running</span>
+        </>
+      ) : null}
+      {completed > 0 ? (
+        <span className="ml-2 text-xs text-muted-foreground">{completed} completed</span>
+      ) : null}
+      {stale > 0 ? (
+        <span className="ml-2 text-xs text-muted-foreground">{stale} last known</span>
+      ) : null}
       {pending > 0 ? <span className="ml-2 text-xs text-info">{pending} pending</span> : null}
       {failed > 0 ? <span className="ml-2 text-xs text-destructive">{failed} failed</span> : null}
     </span>
@@ -74,9 +101,11 @@ function ServiceItem({
   service,
   href,
   showNamespace,
+  clusters,
   menu,
 }: {
   service: Service;
+  clusters: ClusterLookup;
   href: string;
   showNamespace: boolean;
   menu: ReactNode;
@@ -92,7 +121,7 @@ function ServiceItem({
           </Link>
           {/* Above the stretched link: the badge's title is the only place with the raw status. */}
           <span className="relative z-10 flex">
-            <StatusBadge status={service.status} detail={service.status_detail} />
+            <ServiceStatusBadge service={service} />
           </span>
         </ItemTitle>
         {showNamespace ? (
@@ -111,7 +140,7 @@ function ServiceItem({
           </MetaList>
         ) : null}
       </ItemContent>
-      <InstanceCount service={service} />
+      <InstanceCount service={service} clusters={clusters} />
       <ItemActions className="ml-auto">{menu}</ItemActions>
     </Item>
   );
@@ -121,17 +150,13 @@ interface ServicesListProps {
   applicationId: string;
   /** Services in a different namespace than their application show it under the name. */
   applicationNamespace: string;
-  services: readonly Service[] | undefined;
-  loading: boolean;
+  services: readonly Service[];
 }
 
-export function ServicesList({
-  applicationId,
-  applicationNamespace,
-  services,
-  loading,
-}: ServicesListProps) {
+export function ServicesList({ applicationId, applicationNamespace, services }: ServicesListProps) {
   const addonPath = useAddonPath();
+  const list = useListParams({ defaultSort: 'name' });
+  const clusters = useClusters();
   const deploy = useDeployInstance();
   const remove = useDeleteService();
   const [deleting, setDeleting] = useState<Service | null>(null);
@@ -142,14 +167,15 @@ export function ServicesList({
         label="Services"
         noun="service"
         data={services}
-        loading={loading}
         getRowId={(row) => row._id}
         searchValue={searchValue}
         sortOptions={SORT_OPTIONS}
         searchPlaceholder="Search services"
+        {...list.dataList}
         renderItem={(service) => (
           <ServiceItem
             service={service}
+            clusters={clusters}
             href={addonPath(applicationId, 'services', service._id)}
             showNamespace={service.microservice_namespace !== applicationNamespace}
             menu={

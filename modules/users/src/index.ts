@@ -1,11 +1,10 @@
 import { defineAddon } from '@oakestra/dashboard-sdk';
-import { UsersIcon } from 'lucide-react';
+import { UserPlusIcon, UsersIcon } from 'lucide-react';
 import { lazy } from 'react';
 
 const UsersPage = lazy(() => import('./pages/UsersPage').then((m) => ({ default: m.UsersPage })));
 
 export default defineAddon({
-  id: 'users',
   // Also the breadcrumb of the page, so the index route needs no crumb of its own.
   label: 'Users',
   routes: [
@@ -27,6 +26,25 @@ export default defineAddon({
         group: 'management',
         order: 10,
         roles: ['Admin'],
+      },
+    ],
+    'command.actions': [
+      {
+        id: 'create-user',
+        label: 'Create user',
+        keywords: ['new', 'add', 'account'],
+        path: '?new=1',
+        icon: UserPlusIcon,
+        roles: ['Admin'],
+      },
+    ],
+    'command.sources': [
+      {
+        id: 'users',
+        label: 'Users',
+        roles: ['Admin'],
+        search: (query, ctx) =>
+          import('./search').then(({ searchUsers }) => searchUsers(query, ctx)),
       },
     ],
   },

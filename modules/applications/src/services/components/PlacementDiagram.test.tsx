@@ -17,6 +17,7 @@ const rows: PlacementRow[] = [
     blockers: [],
     vcpus: 8,
     memory: 9000,
+    gpus: 0,
     runtimes: ['docker'],
     missingCsiDrivers: [],
   },
@@ -27,6 +28,7 @@ const rows: PlacementRow[] = [
     blockers: ['memory', 'vcpus'],
     vcpus: 2,
     memory: 100,
+    gpus: 0,
     runtimes: ['docker'],
     missingCsiDrivers: [],
   },
@@ -34,7 +36,7 @@ const rows: PlacementRow[] = [
 ];
 
 describe('buildPlacementGraph', () => {
-  it('draws one edge per cluster, toned by its verdict and labelled with the first blocker', () => {
+  it('draws one edge per cluster, toned by its verdict and labelled with every blocker', () => {
     const { nodes, edges } = buildPlacementGraph(service, rows);
     expect(nodes.map((n) => [n.label, n.column])).toEqual([
       ['bigmem', 0],
@@ -44,10 +46,23 @@ describe('buildPlacementGraph', () => {
     ]);
     expect(edges.map((e) => [e.tone, e.variant, e.label])).toEqual([
       ['success', undefined, undefined],
-      ['warning', undefined, 'memory'],
+      ['warning', undefined, 'memory, vCPU'],
       ['neutral', 'dashed', undefined],
     ]);
     expect(nodes[3]?.stale).toBe(true);
+  });
+
+  it('blames the silent target of a pinned service, not the clusters it is not pinned to', () => {
+    const pinned: PlacementRow[] = [
+      { ...rows[1]!, blockers: ['target', 'memory'] } as PlacementRow,
+      { ...rows[2]!, isTarget: true },
+    ];
+    const { nodes, edges } = buildPlacementGraph(service, pinned);
+    expect(edges.map((e) => [e.tone, e.variant, e.label])).toEqual([
+      ['neutral', 'dashed', 'not the target'],
+      ['warning', undefined, 'target, not reporting'],
+    ]);
+    expect(nodes[2]).toMatchObject({ tone: 'warning', stale: undefined });
   });
 
   it('follows the rows when limits change', () => {

@@ -20,7 +20,7 @@ export function CommandSection() {
       <RowList
         legend="Environment variables"
         addLabel="Add variable"
-        onAdd={() => append({ key: '', value: '' })}
+        onAdd={() => append({ key: '', value: '', bare: false })}
       >
         {fields.map((item, index) => {
           const n = index + 1;

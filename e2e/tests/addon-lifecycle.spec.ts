@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
 
-import { addonsManager, expect, markPage, test } from './fixtures.ts';
+import {
+  addonsManager,
+  expect,
+  markPage,
+  NEW_EXAMPLE_BANNER,
+  serveNewExampleBuild,
+  test,
+} from './fixtures.ts';
 
 const exampleNav = (page: Page) => page.getByTestId('nav-example-main');
 
@@ -62,6 +69,29 @@ test.describe('addon lifecycle', () => {
       // Linked addons (help) are in the registry too.
       .toMatchObject({ example: 'loaded' });
     await expect(toast).toHaveCount(0);
+  });
+
+  test('a version installed while the addon was disabled runs without a reload', async ({
+    page,
+  }) => {
+    await page.goto('/addons/example');
+    const banner = page.getByTestId('example-banner');
+    await expect(banner).toBeVisible();
+    await expect(banner).not.toContainText(NEW_EXAMPLE_BANNER);
+    const notReloaded = await markPage(page);
+
+    await addonsManager.set('example', { enabled: false });
+    await expect(page.getByTestId('addon-disabled')).toBeVisible();
+
+    await serveNewExampleBuild(page);
+    await addonsManager.set('example', { enabled: true, version: '0.2.0' });
+
+    await expect(banner).toContainText(NEW_EXAMPLE_BANNER);
+    await page.getByTestId('nav-example-main-about').click();
+    await expect(page.getByText('0.2.0', { exact: true })).toBeVisible();
+    // Nothing of the old version is left running, so there is nothing to reload for.
+    await expect(page.getByText('A new version of example is available')).toHaveCount(0);
+    expect(await notReloaded()).toBe(true);
   });
 
   test('an addon built for an incompatible SDK is not loaded', async ({ page }) => {

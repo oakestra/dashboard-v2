@@ -62,7 +62,6 @@ describe('settings', () => {
         basePath: '/addons/flops',
         state: 'loaded',
         definition: {
-          id: 'flops',
           label: 'FLOps',
           settings: { path: 'settings', description: 'Training defaults.' },
         },

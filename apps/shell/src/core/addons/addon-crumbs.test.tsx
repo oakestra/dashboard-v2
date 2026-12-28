@@ -27,7 +27,7 @@ const routes: AddonRoute[] = [
 ];
 
 function loaded(label?: string): AddonEntry {
-  return { ...base, state: 'loaded', definition: { id: 'flops', label, routes } };
+  return { ...base, state: 'loaded', definition: { label, routes } };
 }
 
 const trail = (pathname: string, entry: AddonEntry | undefined) =>
@@ -60,9 +60,9 @@ describe('addonCrumbs', () => {
     expect(trail('/addons/flops/jobs', { ...base, state: 'loading' })).toEqual([
       ['flops', '/addons/flops'],
     ]);
-    expect(trail('/addons/flops/jobs', { ...base, state: 'failed', error: 'x' })).toEqual([
-      ['flops', '/addons/flops'],
-    ]);
+    expect(
+      trail('/addons/flops/jobs', { ...base, state: 'failed', reason: 'crashed', error: 'x' }),
+    ).toEqual([['flops', '/addons/flops']]);
     expect(trail('/addons/flops/jobs', undefined)).toEqual([['flops', '/addons/flops']]);
   });
 
@@ -70,7 +70,7 @@ describe('addonCrumbs', () => {
     const entry: AddonEntry = {
       ...base,
       state: 'loaded',
-      definition: { id: 'flops', routes: [{ index: true, crumb: 'Overview', Component: Page }] },
+      definition: { routes: [{ index: true, crumb: 'Overview', Component: Page }] },
     };
     for (const pathname of ['/addons/flops', '/addons/flops/']) {
       expect(trail(pathname, entry)).toEqual([
@@ -97,7 +97,6 @@ describe('addonCrumbs', () => {
       ...base,
       state: 'loaded',
       definition: {
-        id: 'flops',
         routes: [{ path: 'jobs/:jobId', crumb: JobCrumb, Component: Page }],
       },
     };
@@ -116,7 +115,6 @@ describe('addonCrumbs', () => {
       ...base,
       state: 'loaded',
       definition: {
-        id: 'flops',
         routes: [{ path: 'jobs/:jobId', crumb: Broken, Component: Page }],
       },
     };
@@ -131,7 +129,6 @@ describe('addonCrumbs', () => {
       ...base,
       state: 'loaded',
       definition: {
-        id: 'flops',
         routes: [
           {
             path: 'orgs',
@@ -174,7 +171,6 @@ describe('addonCrumbs', () => {
       ...base,
       state: 'loaded',
       definition: {
-        id: 'flops',
         routes: [
           {
             path: 'settings',
@@ -198,7 +194,6 @@ describe('navOverrideLabel', () => {
     ...base,
     state: 'loaded',
     definition: {
-      id: 'flops',
       label: 'FLOps',
       routes,
       contributions: { 'nav.items': [{ id: 'main', label: 'FLOps', path }] },

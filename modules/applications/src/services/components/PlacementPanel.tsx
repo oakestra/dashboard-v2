@@ -14,6 +14,7 @@ import {
   Subsection,
   cn,
   formatMegabytes,
+  plural,
 } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useMemo, useState, type ReactNode } from 'react';
@@ -31,13 +32,15 @@ import {
   limitCeilings,
   limitsCanHelp,
   memoryToPosition,
-  placementFailureStatus,
   positionToMemory,
+  requestedGpus,
+  rowPresentation,
   type CheckedPlacementRow,
+  type GpuRequest,
   type PlacementLimits,
   type PlacementRow,
 } from '../placement';
-import { describeStatus } from '../status';
+import { describeStatus, placementFailureStatus } from '../status';
 import { PlacementDiagram } from './PlacementDiagram';
 
 interface PlacementPanelProps {
@@ -70,7 +73,7 @@ export function PlacementPanel({ service, appId, onRetry, retrying }: PlacementP
 
   return (
     <SectionCard
-      // Target of the board's `#placement` links, see useScrollToPlacement. The margin keeps the
+      // Target of the board's `#placement` links, see useScrollToSection. The margin keeps the
       // title clear of the edge it is scrolled to.
       id="placement"
       className="scroll-mt-4"
@@ -86,7 +89,7 @@ export function PlacementPanel({ service, appId, onRetry, retrying }: PlacementP
     >
       {/* Below the text, not in the card's action slot: these labels would squeeze it on a phone. */}
       <div className="flex flex-wrap gap-2 px-5 pb-4">
-        <Button size="sm" variant="outline" loading={retrying} onClick={onRetry}>
+        <Button size="sm" variant="outline" pending={retrying} onClick={onRetry}>
           Retry placement
         </Button>
         <Button size="sm" variant="outline" asChild>
@@ -188,12 +191,14 @@ function ClusterList({
   if (rows.length === 0) {
     return <p className="px-5 py-3 text-sm text-muted-foreground">No clusters are registered.</p>;
   }
+  const gpus = requestedGpus(service);
   return (
     <>
       <p className={cn('px-5 py-2.5', captionClassName)}>
         Closest first. The service needs {limits.vcpus} vCPU in the cluster total,{' '}
-        {formatMegabytes(limits.memory)} of free memory and the{' '}
-        {service.virtualization ?? 'unknown'} runtime.
+        {formatMegabytes(limits.memory)} of free memory
+        {gpus ? `, ${describeGpus(gpus)}` : null} and the {service.virtualization ?? 'unknown'}{' '}
+        runtime.
       </p>
       <ul
         aria-label="What each cluster offers against what the service requests"
@@ -221,7 +226,7 @@ function ClusterList({
                 {row.report === 'silent' ? 'No recent report' : 'Never reported'}
               </p>
             ) : (
-              <CheckFacts row={row} limits={limits} runtime={service.virtualization} />
+              <CheckFacts row={row} limits={limits} runtime={service.virtualization} gpus={gpus} />
             )}
           </li>
         ))}
@@ -230,19 +235,29 @@ function ClusterList({
   );
 }
 
+/** "2 GPUs with 8 GB of free VRAM each on one worker" */
+function describeGpus({ count, vram }: GpuRequest): string {
+  const free =
+    vram > 0 ? ` with ${formatMegabytes(vram)} of free VRAM${count > 1 ? ' each' : ''}` : '';
+  return `${plural(count, 'GPU')}${free}${count > 1 ? ' on one worker' : ''}`;
+}
+
 function CheckFacts({
   row,
   limits,
   runtime,
+  gpus,
 }: {
   row: CheckedPlacementRow;
   limits: PlacementLimits;
   /** The runtime the service asks for. */
   runtime: string | undefined;
+  /** The GPUs the service asks for. */
+  gpus: GpuRequest | undefined;
 }) {
   const runtimeMissing = row.blockers.includes('runtime');
   return (
-    <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-3">
+    <dl className={cn('grid gap-x-8 gap-y-2', gpus ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}>
       <CheckFact label="vCPU">
         <Reach
           offered={row.vcpus}
@@ -259,6 +274,16 @@ function CheckFacts({
           short={row.blockers.includes('memory')}
         />
       </CheckFact>
+      {gpus ? (
+        <CheckFact label="Suitable GPUs">
+          <Reach
+            offered={row.gpus}
+            wanted={gpus.count}
+            label={String(row.gpus)}
+            short={row.blockers.includes('gpu')}
+          />
+        </CheckFact>
+      ) : null}
       <CheckFact label="Runtime">
         <span className="font-mono text-xs">{row.runtimes.join(', ') || '-'}</span>
         {/* Spelled out like "is short" next to the gauges, so the colour is never the only cue. */}
@@ -312,25 +337,19 @@ function Reach({
 }
 
 function RowResult({ row }: { row: PlacementRow }) {
-  const text = describeRowResult(row);
-  if (row.state === 'silent') {
-    return (
-      <StatusBadge tone="neutral" stale>
-        {text}
-      </StatusBadge>
-    );
-  }
-  // Not being the target says nothing about the cluster, so it does not read as a problem.
-  const offTarget = row.blockers.length === 1 && row.blockers[0] === 'target';
+  const { tone, aside } = rowPresentation(row);
+  const csiDrivers = row.state === 'silent' ? [] : row.missingCsiDrivers;
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {row.missingCsiDrivers.length > 0 ? (
-        <span className="font-mono text-xs text-muted-foreground">
-          {row.missingCsiDrivers.join(', ')}
-        </span>
+      {csiDrivers.length > 0 ? (
+        <span className="font-mono text-xs text-muted-foreground">{csiDrivers.join(', ')}</span>
       ) : null}
-      <StatusBadge tone={row.state === 'passes' || offTarget ? 'neutral' : 'warning'}>
-        {text}
+      {/* Passing only means "not ruled out", so in words it stays neutral. */}
+      <StatusBadge
+        tone={tone === 'success' ? 'neutral' : tone}
+        stale={row.state === 'silent' && aside}
+      >
+        {describeRowResult(row)}
       </StatusBadge>
     </span>
   );

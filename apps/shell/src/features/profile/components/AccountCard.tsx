@@ -11,7 +11,7 @@ import {
   parseLegacyDate,
 } from '@oakestra/ui';
 
-import { EmailField } from './EmailField';
+import { ChangeEmailDialog } from './ChangeEmailDialog';
 
 export function AccountCard({ profile, user }: { profile: User; user: CurrentUser }) {
   // The backend lets only admins change user records, including their own.
@@ -41,18 +41,16 @@ export function AccountCard({ profile, user }: { profile: User; user: CurrentUse
           </span>
         </Fact>
         <Fact label="Email">
-          <div data-testid="account-email">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span data-testid="account-email" className="min-w-0 wrap-anywhere">
+              {profile.email || '-'}
+            </span>
             {canEditEmail ? (
-              <EmailField username={user.username} email={profile.email} />
+              <ChangeEmailDialog username={user.username} email={profile.email} />
             ) : (
-              <>
-                <span>{profile.email || '-'}</span>
-                <span className={`${captionClassName} block`}>
-                  Ask an administrator to change it.
-                </span>
-              </>
+              <span className={captionClassName}>Ask an administrator to change it.</span>
             )}
-          </div>
+          </span>
         </Fact>
       </FactList>
     </SectionCard>

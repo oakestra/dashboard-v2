@@ -6,9 +6,15 @@ import { createAuthSession, ORGANIZATION_NAME_KEY, REFRESH_TOKEN_KEY } from './s
 
 const NOW = 1_800_000_000_000;
 
-function token(options: { ttl?: number; roles?: string[]; type?: 'access' | 'refresh' } = {}) {
+function token(
+  options: { ttl?: number; roles?: string[]; type?: 'access' | 'refresh'; sub?: string } = {},
+) {
   return createMockToken(
-    { sub: 'alice', roles: options.roles ?? ['Application_Provider'], organization: 'org-1' },
+    {
+      sub: options.sub ?? 'alice',
+      roles: options.roles ?? ['Application_Provider'],
+      organization: 'org-1',
+    },
     { type: options.type ?? 'access', ttlSeconds: options.ttl ?? 600, now: NOW },
   );
 }
@@ -101,6 +107,31 @@ describe('auth session', () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
+  it('measures the lifetime of a token on its own clock when that runs ahead', async () => {
+    const refresh = vi.fn(() => Promise.resolve(token()));
+    let clock = NOW + 11 * 60_000;
+    const session = createAuthSession({
+      storage: window.localStorage,
+      refresh,
+      now: () => clock,
+    });
+    session.login({ token: token(), refresh_token: 'refresh-1' });
+
+    await session.getAccessToken();
+    expect(refresh).not.toHaveBeenCalled();
+    clock += 9 * 60_000 + 31_000;
+    await session.getAccessToken();
+    await session.getAccessToken();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('lets route guards pass without the backend while a session is running', async () => {
+    const { session, refresh } = setup();
+    session.login({ token: token({ ttl: 5 }), refresh_token: 'refresh-1' });
+    expect(await session.ensureSession()).toBe(true);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it('ignores a refresh that finishes after logout', async () => {
     let resolve: (value: string) => void = () => {};
     const { session } = setup(vi.fn(() => new Promise<string>((r) => (resolve = r))));
@@ -132,6 +163,31 @@ describe('auth session', () => {
     );
     await vi.waitFor(() => expect(session.store.getState().status).toBe('authenticated'));
     expect(refresh).toHaveBeenCalledWith('from-other-tab');
+    stop();
+  });
+
+  it.each([
+    ['keeps the user when the same one logged in again', 'alice'],
+    ['does not run waiting requests in the name of someone else', 'bob'],
+  ])('on another login in another tab, %s', async (_, sub) => {
+    const { session } = setup(vi.fn(() => Promise.resolve(token({ sub }))));
+    const stop = session.watchOtherTabs(window);
+    session.login({ token: token(), refresh_token: 'refresh-1' });
+    const before = session.store.getState().user;
+
+    // The event of the logout in between is still due when the next login is already stored.
+    window.localStorage.setItem(REFRESH_TOKEN_KEY, 'from-other-tab');
+    window.dispatchEvent(new StorageEvent('storage', { key: REFRESH_TOKEN_KEY, newValue: null }));
+    const waiting = await session.getAccessToken();
+
+    if (sub === 'alice') {
+      expect(waiting).toEqual(expect.any(String));
+      expect(session.store.getState().user).toBe(before);
+    } else {
+      expect(waiting).toBeNull();
+      expect(session.store.getState().user?.username).toBe('bob');
+      expect(await session.getAccessToken()).toEqual(expect.any(String));
+    }
     stop();
   });
 });

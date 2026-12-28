@@ -6,9 +6,6 @@ import { Outlet, useMatch } from 'react-router';
 
 import { useAddonsAdminApi } from '../../../core/addons/addons-admin';
 import { installedAddonsQuery, marketplaceAddonsQuery } from '../api/queries';
-import { useInstallOutcomeToasts } from '../api/use-install-outcome-toasts';
-import { useReviewOutcomes } from '../api/use-review-outcomes';
-import { useUiAddonsSync } from '../api/use-ui-addons-sync';
 import { RegisterAddonDialog } from '../components/RegisterAddonDialog';
 import { INSTALLED_PATH, MARKETPLACE_PATH } from '../paths';
 
@@ -18,8 +15,7 @@ const TABS = [
 ] as const;
 
 export function AddonManagerLayout() {
-  // Mounted for both tabs, so a status change is noticed whichever tab is open (the pages share
-  // this query and its polling).
+  // For the counts. The pages and AddonStatusWatcher share both queries.
   const api = useAddonsAdminApi();
   const installed = useQuery(installedAddonsQuery(api));
   const marketplace = useQuery(marketplaceAddonsQuery(api));
@@ -33,12 +29,9 @@ export function AddonManagerLayout() {
   // The dialog is driven by a search param so the marketplace's empty state can open it too.
   const onMarketplace = useMatch(MARKETPLACE_PATH) !== null;
   const [register, setRegister] = useSearchParam('register');
-  useUiAddonsSync(installed.data);
-  useInstallOutcomeToasts(installed.data);
-  useReviewOutcomes();
 
   const tabs = (
-    <TabNav aria-label="Addon sections">
+    <TabNav label="Addon sections">
       {TABS.map((tab) => (
         <TabNavLink key={tab.to} href={tab.to}>
           {tab.label}

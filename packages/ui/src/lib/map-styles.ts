@@ -11,11 +11,11 @@ const STYLES_KEY = Symbol.for('oakestra.ui.mapStyles');
 type StylesHolder = { [STYLES_KEY]?: MapStyleUrls };
 
 /**
- * The public CARTO styles (Positron and Dark Matter), used when a deployment configures none. Every
- * map view sends the viewer's IP address to CARTO, a US host, and the fonts of the map labels come
- * from there too. The default has to stay a host that keeps style, tiles, sprites and glyphs
- * together in one place: a style that loads glyphs from another host sends the IP address there as
- * well.
+ * Host only. The public CARTO styles (Positron and Dark Matter), used when a deployment configures
+ * none. Every map view sends the viewer's IP address to CARTO, a US host, and the fonts of the map
+ * labels come from there too. The default has to stay a host that keeps style, tiles, sprites and
+ * glyphs together in one place: a style that loads glyphs from another host sends the IP address
+ * there as well.
  */
 export const DEFAULT_MAP_STYLES: MapStyleUrls = {
   light: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
@@ -23,9 +23,9 @@ export const DEFAULT_MAP_STYLES: MapStyleUrls = {
 };
 
 /**
- * Replaces the basemap of every map, for deployments that serve their own tiles. Takes both themes
- * at once on purpose: a deployment with one self-hosted style must not fall back to the public
- * default in dark mode.
+ * Host only. Replaces the basemap of every map, for deployments that serve their own tiles. Takes
+ * both themes at once on purpose: a deployment with one self-hosted style must not fall back to the
+ * public default in dark mode.
  */
 export function setMapStyles(styles: MapStyleUrls): void {
   (globalThis as StylesHolder)[STYLES_KEY] = styles;

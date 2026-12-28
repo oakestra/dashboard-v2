@@ -2,31 +2,12 @@ import type { CommandContext } from '@oakestra/dashboard-sdk';
 import { createCommandContext } from '@oakestra/dashboard-sdk/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { commandContextFor, isAppPath, type CommandHost } from './context';
+import { commandContextFor, type CommandHost } from './context';
 import { MAX_RESULTS_PER_SOURCE, parseResults, searchSource, SEARCH_TIMEOUT_MS } from './results';
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-});
-
-describe('isAppPath', () => {
-  it.each(['/', '/applications', '/addons/x/a%20b?y=1#z'])('accepts %s', (path) => {
-    expect(isAppPath(path)).toBe(true);
-  });
-
-  it.each([
-    '',
-    'applications',
-    './x',
-    '//evil.example',
-    '/\\evil.example',
-    '/\t/evil.example',
-    'https://evil.example/',
-    'javascript:alert(1)',
-  ])('rejects %j', (path) => {
-    expect(isAppPath(path)).toBe(false);
-  });
 });
 
 describe('parseResults', () => {

@@ -1,7 +1,10 @@
-import { platformQueryKeys, useNotify, useOakestraApi } from '@oakestra/dashboard-sdk';
+import {
+  invalidateAfterDelete,
+  platformQueryKeys,
+  useNotify,
+  useOakestraApi,
+} from '@oakestra/dashboard-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-
-import { invalidateAfterDelete } from '../queries';
 
 function useInvalidateServices() {
   const queryClient = useQueryClient();

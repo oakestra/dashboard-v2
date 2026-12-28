@@ -258,25 +258,48 @@ describe('topologyProblems', () => {
     ).toEqual([]);
   });
 
-  it('counts failed and degraded instances and selects the first placement in graph order', () => {
+  it('counts failed instances and selects the first placement in graph order', () => {
     const problems = topologyProblems(
       [
         service('s2', 'web', {
           instance_list: [at('c2', 0, 'FAILED'), at('c1', 1, 'DEAD'), at('c1', 2)],
         }),
         service('s1', 'api', {
-          instance_list: [
-            at('c1', 0, 'FAILED'),
-            instance({ instance_number: 1, status: 'NO_QUALIFIED_WORKER_FOUND' }),
-          ],
+          instance_list: [at('c1', 0, 'FAILED')],
         }),
       ],
       [cluster('c1', 'leipzig'), cluster('c2', 'berlin')],
     );
     expect(problems).toEqual([
       { id: 'failed', tone: 'destructive', text: '3 failed instances', nodeId: 'placement:s1:c1' },
-      { id: 'degraded', tone: 'warning', text: '1 degraded instance', nodeId: 'placement:s1:c1' },
     ]);
+  });
+
+  it('counts a service of which only a part is placed, and selects the missing part', () => {
+    const partly = service('s1', 'wide', {
+      status: 'NO_WORKER_CAPACITY',
+      instance_list: [
+        running('c1'),
+        instance({
+          instance_number: 1,
+          status: 'NO_WORKER_CAPACITY',
+          status_detail: 'no worker with 40 cores',
+        }),
+      ],
+    });
+    expect(topologyProblems([partly], clusters)).toEqual([
+      {
+        id: 'unplaced',
+        tone: 'warning',
+        text: '1 service not fully placed',
+        nodeId: 'placement:s1:none',
+      },
+    ]);
+    const missing = summarizeSelection(
+      resolveTopologyNode('placement:s1:none', [partly], clusters)!,
+    );
+    expect(missing).toMatchObject({ statusLabel: '1 instance not placed', tone: 'warning' });
+    expect(missing.lines).toEqual(['no worker with 40 cores']);
   });
 
   it('lists services that run nowhere and selects the worst', () => {

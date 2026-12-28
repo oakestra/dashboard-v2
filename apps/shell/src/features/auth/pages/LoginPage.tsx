@@ -17,11 +17,10 @@ import { useMutation } from '@tanstack/react-query';
 import { ChevronDownIcon, InfoIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import type { z } from 'zod';
 
 import { useAuthSession, useAuthState } from '../../../core/auth/auth-context';
-import { safeRedirectTarget } from '../../../core/auth/guards';
 import { AuthCard, authLinkClassName } from '../components/AuthCard';
 
 // Static demo only (`vite build --mode demo`). The mode check must stay inline, see
@@ -53,8 +52,6 @@ const LOGOUT_MESSAGES = {
 export function LoginPage() {
   const api = useOakestraApi();
   const auth = useAuthSession();
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const logoutReason = useAuthState((state) => state.lastLogoutReason);
   const [withOrganization, setWithOrganization] = useState(false);
 
@@ -72,11 +69,11 @@ export function LoginPage() {
     mutationFn: (credentials: z.output<typeof loginRequestSchema>) => api.auth.login(credentials),
     // The error is shown in the form; a toast would repeat it.
     meta: { silent: true },
-    onSuccess: async (tokens, credentials) => {
-      auth.login(tokens, credentials.organization_name);
-      await navigate(safeRedirectTarget(searchParams.get('redirectTo')), { replace: true });
-    },
+    // SessionWatcher leaves this page, the same way as after a login in another tab.
+    onSuccess: (tokens, credentials) => auth.login(tokens, credentials.organization_name),
   });
+  // Still busy after the login itself: the next page may have to load first.
+  const busy = login.isPending || login.isSuccess;
 
   const notice =
     logoutReason === 'expired' || logoutReason === 'other-tab'
@@ -175,8 +172,8 @@ export function LoginPage() {
               </Field>
             ) : null}
           </div>
-          <Button type="submit" className="w-full" disabled={login.isPending}>
-            {login.isPending ? 'Logging in...' : 'Log in'}
+          <Button type="submit" className="w-full" disabled={busy}>
+            {busy ? 'Logging in...' : 'Log in'}
           </Button>
           {import.meta.env.DEV && import.meta.env.MODE === 'mock' ? (
             <p className="text-muted-foreground text-center text-xs">

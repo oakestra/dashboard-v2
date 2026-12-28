@@ -71,8 +71,8 @@ An error has two parts, and each does one job:
   "Could not delete the pool". Start with "Could not" and name the thing, never "Error" or
   "Something went wrong".
 - The description says why, in the backend's own words when they are readable: "The name is
-  already taken." or "The server did not answer (504)." Components show the error's `message`
-  for you, so the title is the only part you write. Do not append "Please try again later".
+  already taken." or "The pools backend took too long to answer." Components show the error's
+  `message` for you, so the title is the only part you write. Do not append "Please try again later".
 
 ```tsx
 <QueryState query={pools} errorTitle="Could not load the pools">

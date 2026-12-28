@@ -45,7 +45,7 @@ export const WithSlots: Story = {
       <LinkListItem
         href="/applications/shop"
         leading={<StatusBadge tone="success">Running</StatusBadge>}
-        leadingClassName="w-24"
+        leadingWidth="6rem"
         title="shop"
         description="4 services in 2 clusters"
         trailing={<StatusBadge tone="warning">1 problem</StatusBadge>}
@@ -53,14 +53,14 @@ export const WithSlots: Story = {
       <LinkListItem
         href="/applications/ingest"
         leading={<StatusBadge tone="info">Deploying</StatusBadge>}
-        leadingClassName="w-24"
+        leadingWidth="6rem"
         title="ingest"
         description="A long description that does not fit on one line is cut off at the end"
       />
       <LinkListItem
         href="/applications/archive"
         leading={<StatusBadge tone="neutral">Stopped</StatusBadge>}
-        leadingClassName="w-24"
+        leadingWidth="6rem"
         title="archive"
       />
     </LinkList>

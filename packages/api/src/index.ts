@@ -1,3 +1,4 @@
+export { canOpenApplication } from './access.ts';
 export {
   createOakestraClient,
   type OakestraClient,
@@ -15,6 +16,8 @@ export {
   describeError,
   fieldErrorsFromBody,
   isApiError,
+  isMarkedSessionAlive,
+  markSessionAlive,
   messageFromErrorBody,
   networkErrorMessage,
   type ApiErrorKind,
@@ -24,14 +27,18 @@ export {
 } from './errors.ts';
 export {
   createJsonClient,
+  type EventsOptions,
+  type EventsResumeState,
   type JsonClient,
   type JsonClientFetch,
   type JsonClientMethod,
   type JsonClientOptions,
+  type JsonPath,
   type JsonQuery,
   type JsonRequestOptions,
   type JsonResponse,
   type JsonSchemaOptions,
+  type ServerEvent,
   type StreamOptions,
 } from './json-client.ts';
 export * from './endpoints/index.ts';

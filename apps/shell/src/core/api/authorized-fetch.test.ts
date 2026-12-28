@@ -69,11 +69,31 @@ describe('authorized API client', () => {
       ),
     );
 
-    await expect(api.users.get('Admin')).rejects.toMatchObject({ status: 401 });
+    await expect(api.users.get('Admin')).rejects.toMatchObject({
+      status: 401,
+      sessionAlive: undefined,
+    });
     expect(auth.store.getState()).toMatchObject({
       status: 'anonymous',
       lastLogoutReason: 'expired',
     });
+  });
+
+  it('tells a refused request from an ended session', async () => {
+    const { api, auth } = services();
+    login(auth);
+    mockServer.use(
+      http.put(`${TEST_API_URL}/user/:name`, () =>
+        HttpResponse.json({ message: 'Not allowed for this org' }, { status: 401 }),
+      ),
+    );
+
+    await expect(api.users.update('Admin', { email: 'a@b.c' })).rejects.toMatchObject({
+      status: 401,
+      message: 'Not allowed for this org',
+      sessionAlive: true,
+    });
+    expect(auth.store.getState().status).toBe('authenticated');
   });
 
   it('gives the raw fetch the same treatment', async () => {

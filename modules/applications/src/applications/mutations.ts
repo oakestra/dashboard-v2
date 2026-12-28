@@ -1,5 +1,6 @@
 import type { ApplicationUpdate } from '@oakestra/api';
 import {
+  invalidateAfterDelete,
   platformQueryKeys,
   useCurrentUser,
   useNotify,
@@ -7,7 +8,6 @@ import {
 } from '@oakestra/dashboard-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { invalidateAfterDelete } from '../queries';
 import type { ApplicationFormValues } from './schema';
 
 export function useCreateApplication() {

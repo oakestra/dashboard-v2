@@ -104,8 +104,50 @@ describe('addons-manager endpoints', () => {
     await ok.manager.setStatus('a1', 'disabled');
     expect(ok.seen[0]).toMatchObject({ method: 'PATCH', body: { status: 'disabled' } });
 
-    const bad = setup(() => textJson({ ...installed, status: 'exploded' }));
-    await expect(bad.manager.get('a1')).rejects.toMatchObject({ kind: 'invalid-response' });
+    const bad = setup(() => textJson({ ...installed, _id: undefined }));
+    await expect(bad.manager.get('a1')).rejects.toMatchObject({
+      kind: 'invalid-response',
+      service: 'addons-manager',
+      message: 'The addons service returned data in an unexpected format.',
+    });
+  });
+
+  it('lists an addon with an unknown status, so it can still be removed', async () => {
+    const { manager } = setup(() => textJson([{ ...installed, status: 'updating' }, installed]));
+    const [unknown, known] = await manager.list();
+    expect(unknown).toMatchObject({ _id: 'a1', status: 'unknown', rawStatus: 'updating' });
+    expect(isTransitionalAddonStatus(unknown!.status)).toBe(false);
+    expect(known).not.toHaveProperty('rawStatus');
+  });
+
+  it('does not lose an addon over an odd nested field', async () => {
+    const { manager } = setup(() =>
+      textJson([
+        {
+          ...installed,
+          services: [
+            {
+              service_name: 'ui',
+              image: 'img',
+              command: ['run'],
+              environment: { PORT: 80, DEBUG: true, TOKEN: null },
+              ports: ['80:80'],
+            },
+            { image: 'no name' },
+          ],
+          volumes: 'none',
+          status_details: 'broken',
+          logs: [1, 'x'],
+        },
+      ]),
+    );
+    const [addon] = await manager.list();
+    expect(addon?.services).toHaveLength(1);
+    expect(addon?.services[0]).toMatchObject({
+      environment: { PORT: '80', DEBUG: 'true', TOKEN: '' },
+      ports: {},
+    });
+    expect(addon).toMatchObject({ volumes: [], logs: '1\nx', status_details: undefined });
   });
 
   it('keeps failure details and logs', async () => {
@@ -177,6 +219,8 @@ describe('marketplace endpoints', () => {
 
     await expect(market.register({ ...definition, name: ' ' })).rejects.toMatchObject({
       status: 422,
+      service: 'addons-manager',
+      fieldErrors: { name: ['Name is required'] },
     });
     expect(seen).toHaveLength(1);
   });

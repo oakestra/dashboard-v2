@@ -11,6 +11,7 @@ export default defineConfig({
     // (addonui-<name>); `prefix` must equal the one in prefix(...) in src/addon.css. Without a
     // `port` the dev server gets one derived from the name. Vitest reads this file too: the plugin
     // sets jsdom and the SDK's test setup, so there is no vitest.config.ts.
+    // An addon with its own backend adds `backend: 'http://localhost:8000'`, where it runs locally.
     oakestraAddon({ name: '__NAME__', prefix: '__PREFIX__'__PORT_OPTION__ }),
   ],
 });

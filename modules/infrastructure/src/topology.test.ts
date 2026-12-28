@@ -130,6 +130,25 @@ describe('buildInfrastructureTopology', () => {
     expect(workers[0]).toMatchObject({ label: 'Unknown worker', column: 2, pulse: true });
   });
 
+  it('says how many workers are active when more are drawn than the cluster reports', () => {
+    const describe = (...workerIds: string[]) =>
+      buildInfrastructureTopology(clusters, [
+        service(
+          'api',
+          workerIds.map((worker_id, instance_number) => ({
+            instance_number,
+            status: 'RUNNING',
+            cluster_id: 'a',
+            worker_id,
+          })),
+        ),
+      ]).nodes.find((node) => node.id === 'cluster:a')?.description;
+
+    expect(describe('w1', 'w2')).toBe('2 workers, 1 active');
+    // An instance without a worker id may well run on the worker that is drawn.
+    expect(describe('w1', '')).toBe('1 worker');
+  });
+
   it('leaves out instances a cluster could not give a worker', () => {
     const { nodes } = buildInfrastructureTopology(clusters, [
       service('wideload', [{ instance_number: 0, cluster_id: 'b', status: 'NO_WORKER_CAPACITY' }]),

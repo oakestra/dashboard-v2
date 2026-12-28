@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useNavigate } from 'react-router';
 
+import { assertAppPath } from './app-path';
 import {
   ContributionHostContext,
   HostContext,
@@ -19,6 +20,7 @@ import {
 import type {
   CommandContext,
   DataPointId,
+  DetailAction,
   DetailActionContext,
   DetailActionPointId,
   DetailActionTarget,
@@ -79,6 +81,8 @@ export interface ContributedAction {
   readonly label: string;
   readonly icon?: ComponentType<IconProps>;
   readonly destructive: boolean;
+  /** Show the entry disabled, with this text (`disabledReason` of a `RowMenuItem`). */
+  readonly disabledReason?: string;
   /** Mark the entry with a `SourceTag` when `source.remote` is set, like contributed tabs. */
   readonly source: SlotSource;
   /** The absolute page a `path` action opens; absent for `run` actions. */
@@ -87,15 +91,16 @@ export interface ContributedAction {
   readonly select: () => void;
 }
 
-const ORIGIN = 'http://dashboard.invalid';
-
-// Parsed rather than checked for a leading slash: `//host` and `/\host` are other origins.
-function isAppPath(path: string): boolean {
-  if (!path.startsWith('/')) return false;
+function disabledReasonOf<C extends object>(
+  item: DetailAction<C>,
+  entity: Readonly<C>,
+): string | undefined {
   try {
-    return new URL(path, ORIGIN).origin === ORIGIN;
-  } catch {
-    return false;
+    return item.disabledReason?.(entity);
+  } catch (error) {
+    // The backend checks too, so a broken check leaves the action usable.
+    console.error(`[extensions] disabledReason() of "${item.id}" threw`, error);
+    return undefined;
   }
 }
 
@@ -106,7 +111,14 @@ function isAppPath(path: string): boolean {
  * ```tsx
  * const actions = useContributedActions('application.detail.actions', { applicationId });
  * {actions.map((action) => (
- *   <DropdownMenuItem key={action.key} onSelect={action.select}>{action.label}</DropdownMenuItem>
+ *   <RowMenuItem
+ *     key={action.key}
+ *     disabled={action.disabledReason !== undefined}
+ *     disabledReason={action.disabledReason}
+ *     onSelect={action.select}
+ *   >
+ *     {action.label}
+ *   </RowMenuItem>
  * ))}
  * ```
  */
@@ -114,14 +126,17 @@ export function useContributedActions<P extends DetailActionPointId>(
   point: P,
   target: DetailActionTarget<P>,
 ): readonly ContributedAction[] {
-  const entries = useContributions(point);
+  // Pages pass the target inline. It only holds ids, so its content decides whether it changed.
+  const targetJson = JSON.stringify(target);
+  const entity = useMemo(() => JSON.parse(targetJson) as DetailActionTarget<P>, [targetJson]);
+  const entries = useEntries(useContributionSnapshot(), point, entity);
   const host = useContext(HostContext);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  // `select` runs later than the render that built it; it must see the entity of the moment.
-  const latest = useRef({ target, navigate });
+  // react-router may return a new function on every URL change; `select` should stay the same.
+  const latestNavigate = useRef(navigate);
   useLayoutEffect(() => {
-    latest.current = { target, navigate };
+    latestNavigate.current = navigate;
   });
 
   return useMemo(() => {
@@ -134,11 +149,12 @@ export function useContributedActions<P extends DetailActionPointId>(
         label: item.label,
         icon: item.icon,
         destructive: item.destructive ?? false,
+        disabledReason: disabledReasonOf(item as DetailAction<object>, entity),
         source,
       };
       if (item.path !== undefined) {
         const href = item.path;
-        return { ...base, href, select: () => void latest.current.navigate(href) };
+        return { ...base, href, select: () => void latestNavigate.current(href) };
       }
       const run = item.run as (ctx: DetailActionContext<object>) => void | Promise<void>;
       return {
@@ -151,10 +167,8 @@ export function useContributedActions<P extends DetailActionPointId>(
             queryClient,
             isFeatureEnabled: host.isFeatureEnabled,
             navigate: (path) => {
-              if (!isAppPath(path)) {
-                throw new Error(`navigate() needs an absolute path, got "${path}"`);
-              }
-              void latest.current.navigate(path);
+              assertAppPath(path);
+              void latestNavigate.current(path);
             },
             ...(addon && {
               addon: {
@@ -166,7 +180,7 @@ export function useContributedActions<P extends DetailActionPointId>(
           };
           // The context goes last, so a page can never shadow `navigate` or `api` with an entity
           // field of the same name.
-          const ctx = { ...latest.current.target, ...context };
+          const ctx = { ...entity, ...context };
           Promise.resolve()
             .then(() => run(ctx))
             .catch((error: unknown) => {
@@ -176,5 +190,5 @@ export function useContributedActions<P extends DetailActionPointId>(
         },
       };
     });
-  }, [entries, host, queryClient]);
+  }, [entries, entity, host, queryClient]);
 }

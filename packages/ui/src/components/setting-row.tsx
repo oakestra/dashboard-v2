@@ -17,6 +17,8 @@ interface SettingRowProps extends Omit<React.ComponentProps<'div'>, 'children'> 
   label: React.ReactNode;
   description?: React.ReactNode;
   error?: React.ReactNode;
+  /** Marks the row as invalid when the control shows the message itself. Implied by `error`. */
+  invalid?: boolean;
   /**
    * `end`: the control sits right of the label (below it when the row gets narrow). `below`: the
    * control gets the full width under the label, for textareas and long inputs.
@@ -39,8 +41,8 @@ interface SettingRowProps extends Omit<React.ComponentProps<'div'>, 'children'> 
   readOnlyValue?: React.ReactNode;
   disabled?: boolean;
   /**
-   * One control. An element gets `id`, `aria-describedby` and `aria-invalid` added; use a
-   * function when those belong on an inner part (the trigger of a `Select`).
+   * One control. An element gets `id`, `aria-describedby`, `aria-invalid` and `disabled` added to
+   * its own; use a function when those belong on an inner part (the trigger of a `Select`).
    */
   children: React.ReactElement | ((control: SettingControlProps) => React.ReactNode);
 }
@@ -61,6 +63,7 @@ function SettingRow({
   label,
   description,
   error,
+  invalid: invalidProp = false,
   control = 'end',
   controlWidth = 'auto',
   meta,
@@ -75,20 +78,22 @@ function SettingRow({
   ...props
 }: SettingRowProps) {
   const generatedId = useId();
-  const id = idProp ?? generatedId;
+  const own = isValidElement<Partial<SettingControlProps>>(children) ? children.props : undefined;
+  const id = own?.id ?? idProp ?? generatedId;
   const descriptionId = `${id}-description`;
   const errorId = `${id}-error`;
-  const invalid = Boolean(error);
+  const invalid = invalidProp || Boolean(error);
   useFieldStatus(id, { invalid });
 
   const describedBy =
-    [description ? descriptionId : null, error ? errorId : null].filter(Boolean).join(' ') ||
-    undefined;
+    [own?.['aria-describedby'], description ? descriptionId : null, error ? errorId : null]
+      .filter(Boolean)
+      .join(' ') || undefined;
   const controlProps: SettingControlProps = {
     id,
     'aria-describedby': describedBy,
-    'aria-invalid': invalid || undefined,
-    disabled: disabled || undefined,
+    'aria-invalid': invalid || own?.['aria-invalid'] || undefined,
+    disabled: disabled || own?.disabled || undefined,
   };
 
   const readOnly = readOnlyValue !== undefined;
@@ -96,8 +101,8 @@ function SettingRow({
     <span className="text-sm">{readOnlyValue}</span>
   ) : typeof children === 'function' ? (
     children(controlProps)
-  ) : isValidElement(children) ? (
-    cloneElement(children as React.ReactElement<Partial<SettingControlProps>>, controlProps)
+  ) : isValidElement<Partial<SettingControlProps>>(children) ? (
+    cloneElement(children, controlProps)
   ) : (
     children
   );

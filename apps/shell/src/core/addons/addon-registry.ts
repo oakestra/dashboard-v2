@@ -5,15 +5,25 @@ import type { ResolvedAddon } from './ui-addons';
 
 export type AddonState = 'loading' | 'loaded' | 'failed' | 'incompatible';
 
+/**
+ * Why an addon failed. `unreachable` and `timeout` can go away on their own and are retried.
+ * `invalid` (manifest or definition) and `crashed` (its code threw) need another build.
+ */
+export type AddonFailureReason = 'unreachable' | 'timeout' | 'invalid' | 'crashed';
+
 export type AddonEntry =
   | (ResolvedAddon & { state: 'loading' })
   | (ResolvedAddon & {
       state: 'loaded';
       definition: AddonDefinition;
-      /** Set when /ui-addons reports a newer version than the one running in this page. */
-      availableVersion?: string;
     })
-  | (ResolvedAddon & { state: 'failed'; error: string })
+  | (ResolvedAddon & {
+      state: 'failed';
+      reason: AddonFailureReason;
+      error: string;
+      /** This page cannot run the addon's code (again), only a reloaded one can. */
+      reloadRequired?: boolean;
+    })
   | (ResolvedAddon & { state: 'incompatible'; error: string });
 
 /**
@@ -46,6 +56,17 @@ export function createAddonRegistry(): AddonRegistry {
     removed: {},
     availability: 'pending',
   }));
+}
+
+/**
+ * The entry of one addon. The name can come from the URL, and `entries.constructor` would be a
+ * function of Object.prototype rather than undefined.
+ */
+export function getEntry(
+  { entries }: Pick<AddonRegistryState, 'entries'>,
+  name: string,
+): AddonEntry | undefined {
+  return Object.hasOwn(entries, name) ? entries[name] : undefined;
 }
 
 export function setEntry(registry: AddonRegistry, entry: AddonEntry): void {

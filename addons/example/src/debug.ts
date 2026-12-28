@@ -1,3 +1,5 @@
+// The e2e suite compares this function with the shell's to check that both use one copy of the SDK.
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports
 import { useHostContext } from '@oakestra/dashboard-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';

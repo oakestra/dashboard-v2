@@ -1,24 +1,29 @@
 import { SDK_VERSION } from '@oakestra/dashboard-sdk';
+import { toast } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 
 import { useAuthState } from '../auth/auth-context';
 import { useAppConfig } from '../config/config-context';
 import { usePreset } from '../config/preset-context';
 import { useContributionRegistry } from '../extensions/registry-context';
 import { notifyReloadRequired } from '../notify/notify';
+import type { RetryAddon } from './addon-retry-context';
 import { useAddonRegistry } from './addon-registry-context';
 import { getDevOverrides, resolveAddons } from './dev-override';
 import { federationRuntime } from './federation-runtime';
 import { createAddonLoader } from './loader';
+import { fetchAddonManifest } from './manifest';
 import { resolvePresetAddons } from './preset-addons';
 import { fetchUiAddons, uiAddonsQueryKey, type UiAddon } from './ui-addons';
 
+const upgradeToastId = (name: string) => `addon-upgrade-${name}`;
+
 /**
  * Polls /ui-addons and keeps the addon and contribution registries in sync with it, the preset's
- * addons and the dev overrides.
+ * addons and the dev overrides. Returns the loader's `retry`.
  */
-export function useAddonSync(): void {
+export function useAddonSync(): RetryAddon {
   const config = useAppConfig();
   const preset = usePreset();
   const addons = useAddonRegistry();
@@ -29,16 +34,19 @@ export function useAddonSync(): void {
       createAddonLoader({
         sdkVersion: SDK_VERSION,
         runtime: federationRuntime,
+        fetchManifest: fetchAddonManifest,
+        retryDelayMs: config.addonsPollIntervalMs,
         addons,
         contributions,
-        onUpgradeAvailable: (current, next) =>
+        onUpgradeAvailable: (runningVersion, next) =>
           notifyReloadRequired(
-            `addon-upgrade-${next.name}`,
+            upgradeToastId(next.name),
             `A new version of ${next.name} is available`,
-            `Reload the page to switch from ${current.version} to ${next.version}.`,
+            `Reload the page to switch from ${runningVersion} to ${next.version}.`,
           ),
+        onUpgradeSettled: (name) => toast.dismiss(upgradeToastId(name)),
       }),
-    [addons, contributions],
+    [addons, contributions, config.addonsPollIntervalMs],
   );
 
   // Read once per page load: overrides only change through the URL, which reloads the page anyway.
@@ -68,27 +76,34 @@ export function useAddonSync(): void {
     meta: { silent: true },
   });
 
-  // Depends on dataUpdatedAt rather than data alone: structural sharing keeps `data` identical
-  // when the list did not change, but failed addons still need a retry on every poll.
-  const { data, dataUpdatedAt, isError, errorUpdatedAt } = query;
-
-  useEffect(() => {
-    if (!data) return;
-    // With discovery off a missing addon isn't an outage, and pages word the two differently.
-    addons.setState({ availability: discovery ? 'available' : 'disabled' });
-    void loader.sync(resolveAddons(data, overrides, { preset: presetAddons }));
-  }, [data, dataUpdatedAt, discovery, loader, overrides, presetAddons, addons]);
+  const { data, isError, dataUpdatedAt, errorUpdatedAt } = query;
 
   useEffect(() => {
     if (!authenticated) return;
     if (isError) addons.setState({ availability: 'unavailable' });
-    // Preset addons and overrides do not need the addons manager, so they load as soon as there is
-    // a session, also while /ui-addons is pending or down (overrides without a manager are the
-    // usual local dev setup). Once a list was received, the effect above owns the sync and an
-    // outage keeps the last known state (see AddonsAvailability). Every failed poll syncs again,
-    // which retries failed loads like a successful poll does. With discovery off the query
-    // resolves right away, so the effect above handles it.
-    if (!discovery || data || localAddons.length === 0) return;
-    void loader.sync(localAddons);
-  }, [authenticated, discovery, isError, errorUpdatedAt, data, loader, localAddons, addons]);
+    // With discovery off a missing addon isn't an outage, and pages word the two differently.
+    else if (data) addons.setState({ availability: discovery ? 'available' : 'disabled' });
+
+    // Without a list yet (pending, or no manager at all, the usual local dev setup) preset addons
+    // and overrides load on their own. During a later outage `data` is the last list received, so
+    // nothing disappears.
+    if (!data && localAddons.length === 0) return;
+    void loader.sync(data ? resolveAddons(data, overrides, { preset: presetAddons }) : localAddons);
+    // The timestamps make every poll sync, answered or failed: structural sharing keeps `data`
+    // identical while the list does not change, but failed addons still have to be retried.
+  }, [
+    authenticated,
+    data,
+    dataUpdatedAt,
+    isError,
+    errorUpdatedAt,
+    discovery,
+    loader,
+    localAddons,
+    overrides,
+    presetAddons,
+    addons,
+  ]);
+
+  return useCallback((name) => void loader.retry(name), [loader]);
 }

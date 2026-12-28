@@ -1,10 +1,10 @@
 import { AddonContext } from '@oakestra/dashboard-sdk';
+import { ErrorBoundary } from '@oakestra/dashboard-sdk/host';
 import { Button, Skeleton, cn } from '@oakestra/ui';
 import { TriangleAlertIcon } from 'lucide-react';
 import { Suspense, type ReactNode } from 'react';
 
 import { isChunkLoadError } from './chunk-load-error';
-import { ErrorBoundary } from './ErrorBoundary';
 import type { ContributionSource } from './registry';
 
 interface ContributionBoundaryProps {

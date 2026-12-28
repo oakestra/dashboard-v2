@@ -1,6 +1,6 @@
+import { useSearchParam } from '@oakestra/dashboard-sdk';
 import { Button } from '@oakestra/ui';
 import { FormDialog, PasswordField, useSchemaForm } from '@oakestra/ui/form';
-import { useState } from 'react';
 import { z } from 'zod';
 
 import { useChangePassword } from '../api/mutations';
@@ -24,23 +24,24 @@ type FormValues = z.input<typeof schema>;
 const EMPTY: FormValues = { oldPassword: '', newPassword: '', confirm: '' };
 
 export function ChangePasswordDialog({ username }: { username: string }) {
-  const [open, setOpen] = useState(false);
+  // In the URL so the command palette can open it.
+  const [open, setOpen] = useSearchParam('password');
   const change = useChangePassword(username);
   const form = useSchemaForm({
     schema,
     defaultValues: EMPTY,
     onSubmit: ({ oldPassword, newPassword }) => change.mutateAsync({ oldPassword, newPassword }),
-    onSaved: () => setOpen(false),
+    onSaved: () => setOpen(''),
   });
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" onClick={() => setOpen('1')}>
         Change password
       </Button>
       <FormDialog
-        open={open}
-        onOpenChange={setOpen}
+        open={open === '1'}
+        onOpenChange={(next) => setOpen(next ? '1' : '')}
         form={form}
         title="Change password"
         description="You stay logged in on this device."

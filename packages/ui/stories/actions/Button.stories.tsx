@@ -17,7 +17,7 @@ const meta = {
       options: ['default', 'xs', 'sm', 'lg', 'icon', 'icon-xs', 'icon-sm', 'icon-lg'],
     },
     asChild: { control: false },
-    loading: { control: 'boolean' },
+    pending: { control: 'boolean' },
   },
 } satisfies Meta<typeof Button>;
 
@@ -104,8 +104,8 @@ export const IconOnly: Story = {
   ),
 };
 
-export const Loading: Story = {
-  args: { loading: true },
+export const Pending: Story = {
+  args: { pending: true },
   render: (args) => (
     <div className="flex flex-wrap items-center gap-3">
       <Button {...args}>

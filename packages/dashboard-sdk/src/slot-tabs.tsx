@@ -1,17 +1,9 @@
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  type ComponentType,
-  type ReactNode,
-} from 'react';
-import { useSearchParams } from 'react-router';
+import { useCallback, useContext, useEffect, type ComponentType, type ReactNode } from 'react';
 
 import { ContributionHostContext, type ContributionEntry } from './context';
 import { useContributionSnapshot, useEntries } from './contributions';
 import type { SlotContext, TabPointId } from './extension-points';
+import { useUrlParams } from './url-params';
 
 /** One of the page's own tabs. */
 export interface SlotTabsItem {
@@ -105,7 +97,7 @@ export function SlotTabs<P extends TabPointId>({
   const entries = useEntries(snapshot, point, context);
   const contributed = entries.map((entry) => ({ entry, value: contributedTabValue(entry) }));
 
-  const [params, setParams] = useSearchParams();
+  const { params, update } = useUrlParams();
   const fallback = tabs[0]?.id ?? contributed[0]?.value ?? '';
   const requested = params.get(param);
   const exists =
@@ -114,25 +106,14 @@ export function SlotTabs<P extends TabPointId>({
       contributed.some((tab) => tab.value === requested));
   const active = exists ? requested : fallback;
 
-  // react-router hands out a new setter with every URL change; the effect and the tab list
-  // should not re-run or re-render for that.
-  const latestSetParams = useRef(setParams);
-  useLayoutEffect(() => {
-    latestSetParams.current = setParams;
-  });
   const writeTab = useCallback(
     (value: string | null) =>
-      latestSetParams.current(
-        (previous) => {
-          const next = new URLSearchParams(previous);
-          if (value === null) next.delete(param);
-          else next.set(param, value);
-          for (const key of tabParams) next.delete(key);
-          return next;
-        },
-        { replace: true },
-      ),
-    [param, tabParams],
+      update((next) => {
+        if (value === null) next.delete(param);
+        else next.set(param, value);
+        for (const key of tabParams) next.delete(key);
+      }),
+    [update, param, tabParams],
   );
   const selectTab = (value: string) => writeTab(value === fallback ? null : value);
 

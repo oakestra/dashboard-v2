@@ -1,10 +1,16 @@
-import { ROOT_ORGANIZATION_NAME, type Organization, type OrganizationMember } from '@oakestra/api';
+import {
+  ROOT_ORGANIZATION_NAME,
+  adminCount,
+  lastAdminBlock,
+  type Organization,
+  type OrganizationMember,
+} from '@oakestra/api';
 import {
   organizationsQuery,
   roleLabel,
   useAddonPath,
   useCurrentUser,
-  useNotify,
+  useListParams,
   useOakestraApi,
   usersQuery,
 } from '@oakestra/dashboard-sdk';
@@ -40,14 +46,10 @@ import { PencilIcon, PlusIcon, Trash2Icon, UsersIcon } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
-import {
-  useDeleteOrganization,
-  useRenameOrganization,
-  useSetOrganizationMembers,
-} from '../api/mutations';
+import { useDeleteOrganization, useRenameOrganization, useUpdateMembers } from '../api/mutations';
 import { MemberDialog } from '../components/MemberDialog';
 import { OrganizationNameDialog } from '../components/OrganizationNameDialog';
-import { adminCount, removalBlock, rolesBlock } from '../members';
+import { deletionBlock, removalBlock } from '../members';
 
 interface MemberRow extends OrganizationMember {
   name: string | null;
@@ -57,7 +59,7 @@ const searchValue = (row: MemberRow) =>
   [row.name ?? row.user_id, ...row.roles.map(roleLabel)].join(' ');
 
 const SORT_OPTIONS: readonly DataListSortOption<MemberRow>[] = [
-  { id: 'name', label: 'Name', value: (row) => row.name ?? row.user_id },
+  { value: 'name', label: 'Name', sortValue: (row) => row.name ?? row.user_id },
 ];
 
 function MemberItem({
@@ -70,7 +72,7 @@ function MemberItem({
   menu: ReactNode;
 }) {
   return (
-    <Item className="rounded-none py-3">
+    <Item className="rounded-none py-3 @3xl/members:flex-nowrap">
       <ItemMedia>
         <Avatar aria-hidden>
           <AvatarFallback className="text-xs font-medium">
@@ -93,8 +95,8 @@ function MemberItem({
           </ItemTitle>
         </ItemContent>
       )}
-      {/* Below `sm` the roles take a line of their own, lined up with the name. */}
-      <div className="flex flex-wrap items-center gap-1 max-sm:order-last max-sm:basis-full max-sm:pl-12 sm:justify-end">
+      {/* In a narrow list the roles take a line of their own, lined up with the name. */}
+      <div className="order-last flex basis-full flex-wrap items-center gap-1 pl-12 @3xl/members:order-none @3xl/members:basis-auto @3xl/members:justify-end @3xl/members:pl-0">
         {member.roles.length === 0 ? (
           <span className="text-muted-foreground text-sm">No roles</span>
         ) : (
@@ -118,18 +120,20 @@ export function OrganizationDetailPage() {
   const users = useQuery(usersQuery(api));
   const organization = organizations.data?.find((candidate) => candidate._id === orgId);
 
-  if (organizations.isSuccess && organization) {
+  // Data, not success: a failed refetch keeps both lists, and with them the open dialogs.
+  if (organization) {
     return (
       <Members
         organization={organization}
+        others={organizations.data?.filter((candidate) => candidate !== organization) ?? []}
         users={users.data ?? []}
-        usersFailed={users.isError}
+        usersFailed={users.isError && users.data === undefined}
         usersLoading={users.isPending}
       />
     );
   }
   return (
-    <Page title={undefined} fallbackTitle="Organization" pending={organizations.isPending}>
+    <Page title={undefined} fallbackTitle="Organization" loading={organizations.isPending}>
       <QueryState
         query={organizations}
         errorTitle="Could not load the organization"
@@ -150,16 +154,17 @@ export function OrganizationDetailPage() {
 
 interface MembersProps {
   organization: Organization;
+  others: readonly Organization[];
   users: readonly { _id: string; name: string }[];
   usersFailed: boolean;
   usersLoading: boolean;
 }
 
-function Members({ organization, users, usersFailed, usersLoading }: MembersProps) {
-  const setMembers = useSetOrganizationMembers(organization);
+function Members({ organization, others, users, usersFailed, usersLoading }: MembersProps) {
+  const updateMembers = useUpdateMembers(organization);
   const rename = useRenameOrganization(organization);
   const me = useCurrentUser();
-  const notify = useNotify();
+  const list = useListParams();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<MemberRow | null>(null);
   const [removing, setRemoving] = useState<MemberRow | null>(null);
@@ -184,11 +189,9 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
     return users.filter((user) => !taken.has(user._id)).map((u) => ({ id: u._id, name: u.name }));
   }, [organization.member, users]);
 
-  // Forms stay open after a failure so the input is not lost; the confirm dialog always closes.
-  const send = (member: OrganizationMember[], done: () => void, closeOnFailure = false) =>
-    setMembers.mutate(member, closeOnFailure ? { onSettled: done } : { onSuccess: done });
   const selfName = me?.username;
   const isSelf = (row: MemberRow) => row.name !== null && row.name === selfName;
+  const deleteBlock = deletionBlock(organization, me?.organization);
   const addBlock = usersFailed
     ? 'The user list could not be loaded'
     : usersLoading
@@ -230,10 +233,15 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
                 Rename
               </Button>
               <RowMenu label="More actions" size="icon">
-                <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+                <RowMenuItem
+                  variant="destructive"
+                  disabled={deleteBlock !== null}
+                  disabledReason={deleteBlock ?? undefined}
+                  onSelect={() => setDeleting(true)}
+                >
                   <Trash2Icon aria-hidden />
                   Delete organization
-                </DropdownMenuItem>
+                </RowMenuItem>
               </RowMenu>
             </>
           )}
@@ -248,57 +256,61 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
         </Alert>
       ) : null}
 
-      <DataList
-        label="Members"
-        noun="member"
-        data={rows}
-        getRowId={(row) => row.user_id}
-        loading={usersLoading}
-        searchValue={searchValue}
-        sortOptions={SORT_OPTIONS}
-        searchPlaceholder="Search members"
-        renderItem={(row) => {
-          const removeBlock = removalBlock(organization, row, isSelf(row));
-          return (
-            <MemberItem
-              member={row}
-              isSelf={isSelf(row)}
-              menu={
-                <RowMenu label={`Actions for ${row.name ?? row.user_id}`}>
-                  <DropdownMenuItem onSelect={() => setEditing(row)}>
-                    <PencilIcon aria-hidden />
-                    Edit roles
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <RowMenuItem
-                    variant="destructive"
-                    disabled={removeBlock !== null}
-                    disabledReason={removeBlock ?? undefined}
-                    onSelect={() => setRemoving(row)}
-                  >
-                    <Trash2Icon aria-hidden />
-                    Remove member
-                  </RowMenuItem>
-                </RowMenu>
-              }
+      <div className="@container/members">
+        <DataList
+          label="Members"
+          noun="member"
+          data={rows}
+          getRowId={(row) => row.user_id}
+          loading={usersLoading}
+          searchValue={searchValue}
+          sortOptions={SORT_OPTIONS}
+          searchPlaceholder="Search members"
+          {...list.dataList}
+          renderItem={(row) => {
+            const removeBlock = removalBlock(organization, row, isSelf(row));
+            return (
+              <MemberItem
+                member={row}
+                isSelf={isSelf(row)}
+                menu={
+                  <RowMenu label={`Actions for ${row.name ?? row.user_id}`}>
+                    <DropdownMenuItem onSelect={() => setEditing(row)}>
+                      <PencilIcon aria-hidden />
+                      Edit roles
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <RowMenuItem
+                      variant="destructive"
+                      disabled={removeBlock !== null}
+                      disabledReason={removeBlock ?? undefined}
+                      onSelect={() => setRemoving(row)}
+                    >
+                      <Trash2Icon aria-hidden />
+                      Remove member
+                    </RowMenuItem>
+                  </RowMenu>
+                }
+              />
+            );
+          }}
+          emptyState={
+            <EmptyState
+              icon={<UsersIcon />}
+              title="No members yet"
+              description="Add users to give them roles in this organization."
+              actions={addButton}
             />
-          );
-        }}
-        emptyState={
-          <EmptyState
-            icon={<UsersIcon />}
-            title="No members yet"
-            description="Add users to give them roles in this organization."
-            actions={addButton}
-          />
-        }
-      />
+          }
+        />
+      </div>
 
       {renaming ? (
         <OrganizationNameDialog
           title="Rename organization"
           description="Members keep their roles. Users log in with the organization name, so tell them about the new one."
           initialName={organization.name}
+          others={others}
           submitLabel="Rename organization"
           pendingLabel="Saving..."
           mutation={rename}
@@ -311,11 +323,14 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
           description={`Roles apply only inside ${organization.name}.`}
           submitLabel="Add member"
           candidates={candidates}
-          pending={setMembers.isPending}
+          pending={updateMembers.isPending}
           onClose={() => setAdding(false)}
           onSubmit={({ userId, roles }) => {
             if (userId === null) return;
-            send([...organization.member, { user_id: userId, roles }], () => setAdding(false));
+            updateMembers.mutate(
+              { kind: 'add', userId, roles },
+              { onSuccess: () => setAdding(false) },
+            );
           }}
         />
       ) : null}
@@ -326,22 +341,15 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
           description={`Roles apply only inside ${organization.name}.`}
           submitLabel="Save roles"
           initialRoles={editing.roles}
-          pending={setMembers.isPending}
-          validateRoles={(roles) => rolesBlock(organization, editing, roles)}
+          pending={updateMembers.isPending}
+          validateRoles={(roles) => lastAdminBlock(organization, editing.user_id, roles)}
           onClose={() => setEditing(null)}
-          onSubmit={({ roles }) => {
-            const blocked = rolesBlock(organization, editing, roles);
-            if (blocked) {
-              notify.error(blocked);
-              return;
-            }
-            send(
-              organization.member.map((member) =>
-                member.user_id === editing.user_id ? { user_id: member.user_id, roles } : member,
-              ),
-              () => setEditing(null),
-            );
-          }}
+          onSubmit={({ roles }) =>
+            updateMembers.mutate(
+              { kind: 'set-roles', userId: editing.user_id, roles },
+              { onSuccess: () => setEditing(null) },
+            )
+          }
         />
       ) : null}
       <ConfirmDialog
@@ -369,19 +377,12 @@ function Members({ organization, users, usersFailed, usersLoading }: MembersProp
         description="The user loses their roles in this organization. The account stays."
         confirmLabel="Remove member"
         destructive
-        pending={setMembers.isPending}
+        pending={updateMembers.isPending}
         onConfirm={() => {
           if (!removing) return;
-          const blocked = removalBlock(organization, removing, isSelf(removing));
-          if (blocked) {
-            notify.error(blocked);
-            setRemoving(null);
-            return;
-          }
-          send(
-            organization.member.filter((member) => member.user_id !== removing.user_id),
-            () => setRemoving(null),
-            true,
+          updateMembers.mutate(
+            { kind: 'remove', userId: removing.user_id },
+            { onSettled: () => setRemoving(null) },
           );
         }}
       />

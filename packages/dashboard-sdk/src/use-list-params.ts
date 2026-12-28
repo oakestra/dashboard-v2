@@ -1,5 +1,6 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useCallback, useMemo } from 'react';
+
+import { setOrDelete, useUrlParams } from './url-params';
 
 /** Page index (0-based) and size, the shape `DataList` and `DataTable` use. */
 export interface ListPagination {
@@ -50,11 +51,6 @@ export interface ListParams<F extends string> {
 
 const NO_FILTERS: readonly never[] = [];
 
-function setOrDelete(params: URLSearchParams, key: string, value: string, fallback: string) {
-  if (value === fallback) params.delete(key);
-  else params.set(key, value);
-}
-
 function positiveInt(value: string | null, fallback: number): number {
   const parsed = value === null ? NaN : Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
@@ -64,8 +60,8 @@ function positiveInt(value: string | null, fallback: number): number {
  * The state of a collection page, each part in its own URL search param so a reload, a shared
  * link and the back button keep it: search text, named filters, sort and page. A part at its
  * default is removed from the URL, and every change replaces the history entry instead of adding
- * one. Changing the search or a filter goes back to the first page, so the results never shrink
- * under a page that no longer exists.
+ * one. Changing the search, a filter or the sort goes back to the first page: the rows on a later
+ * one would be others, or none.
  *
  * ```tsx
  * const list = useListParams({ filters: ['status'], defaultSort: 'name' });
@@ -82,32 +78,7 @@ export function useListParams<const F extends string = never>(
   const pageKey = params.page ?? 'page';
   const sizeKey = params.size ?? 'size';
 
-  const location = useLocation();
-  const navigate = useNavigate();
-  const current = useMemo(() => new URLSearchParams(location.search), [location.search]);
-
-  // react-router reads the params of the last render when it applies a functional update, so two
-  // writes in one event (DataList sets the search and then the page) would drop the first. Writes
-  // build on the params this hook last sent until the router renders the URL they produced.
-  const latest = useRef({ location, navigate });
-  const pending = useRef<{ from: string; params: URLSearchParams } | null>(null);
-  useLayoutEffect(() => {
-    latest.current = { location, navigate };
-  });
-
-  const update = useCallback((change: (params: URLSearchParams) => void) => {
-    const {
-      location: { search, hash },
-      navigate: go,
-    } = latest.current;
-    const base =
-      pending.current?.from === search ? pending.current.params : new URLSearchParams(search);
-    const next = new URLSearchParams(base);
-    change(next);
-    pending.current = { from: search, params: next };
-    const query = next.toString();
-    void go({ search: query ? `?${query}` : '', hash }, { replace: true });
-  }, []);
+  const { params: current, update } = useUrlParams();
 
   const setSearch = useCallback(
     (value: string) =>
@@ -146,7 +117,11 @@ export function useListParams<const F extends string = never>(
       globalFilter: search,
       onGlobalFilterChange: setSearch,
       sort,
-      onSortChange: (value) => update((next) => setOrDelete(next, sortKey, value, defaultSort)),
+      onSortChange: (value) =>
+        update((next) => {
+          setOrDelete(next, sortKey, value, defaultSort);
+          next.delete(pageKey);
+        }),
       pagination: { pageIndex, pageSize },
       onPaginationChange: (value) =>
         update((next) => {

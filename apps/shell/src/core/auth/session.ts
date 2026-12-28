@@ -2,7 +2,6 @@ import {
   decodeTokenClaims,
   isApiError,
   ROOT_ORGANIZATION_NAME,
-  type AccessTokenClaims,
   type TokenPair,
 } from '@oakestra/api';
 import type { CurrentUser } from '@oakestra/dashboard-sdk';
@@ -50,7 +49,11 @@ export interface AuthSession {
    * already did, and ends the session if the refresh token is rejected too.
    */
   refreshAfterUnauthorized(rejectedToken: string): Promise<string | null>;
-  /** For route guards: true if there is a session or the stored refresh token can restore one. */
+  /**
+   * For route guards: true if there is a session or the stored refresh token can restore one. Only
+   * restoring waits for the backend. A running session is not refreshed here, because a navigation
+   * must neither wait for that nor fail when the backend is unreachable; requests refresh.
+   */
   ensureSession(): Promise<boolean>;
   /** Follows logins and logouts in other tabs. Returns the unsubscribe function. */
   watchOtherTabs(target: Pick<Window, 'addEventListener' | 'removeEventListener'>): () => void;
@@ -58,7 +61,11 @@ export interface AuthSession {
 
 interface AccessToken {
   raw: string;
-  claims: AccessTokenClaims;
+  /**
+   * On this browser's clock. Comparing the server's `exp` with it directly would make a fresh token
+   * look expired wherever the clock runs ahead, and refresh on every request.
+   */
+  expiresAt: number;
 }
 
 /** Answers that mean "this refresh token is no good", as opposed to "the backend is unreachable". */
@@ -66,11 +73,15 @@ function isRejection(error: unknown): boolean {
   return isApiError(error) && [401, 403, 404, 422].includes(error.status);
 }
 
+/** What a user may see depends on both: the same person can log in to another organization. */
+export function sameIdentity(a: CurrentUser, b: CurrentUser): boolean {
+  return a.username === b.username && a.organization === b.organization;
+}
+
 function sameUser(a: CurrentUser | null, b: CurrentUser): boolean {
   return (
     a !== null &&
-    a.username === b.username &&
-    a.organization === b.organization &&
+    sameIdentity(a, b) &&
     a.organizationName === b.organizationName &&
     a.roles.length === b.roles.length &&
     a.roles.every((role, index) => role === b.roles[index])
@@ -111,10 +122,10 @@ export function createAuthSession(deps: AuthSessionDeps): AuthSession {
     }
   }
 
-  function setAccessToken(raw: string): AccessToken {
-    const token = { raw, claims: decodeTokenClaims(raw) };
-    access = token;
-    const { sub, roles, organization } = token.claims;
+  function setAccessToken(raw: string): void {
+    const { sub, roles, organization, exp, iat } = decodeTokenClaims(raw);
+    const expiresAt = iat === undefined ? exp * 1000 : now() + (exp - iat) * 1000;
+    access = { raw, expiresAt };
     const user: CurrentUser = {
       username: sub,
       roles,
@@ -128,7 +139,6 @@ export function createAuthSession(deps: AuthSessionDeps): AuthSession {
       user: sameUser(current, user) ? current : user,
       lastLogoutReason: null,
     });
-    return token;
   }
 
   function endSession(reason: LogoutReason, clearStorage: boolean): void {
@@ -154,7 +164,15 @@ export function createAuthSession(deps: AuthSessionDeps): AuthSession {
 
     refreshing = deps
       .refresh(token)
-      .then((raw) => (started === generation ? setAccessToken(raw).raw : null))
+      .then((raw) => {
+        if (started !== generation) return null;
+        const before = store.getState().user;
+        setAccessToken(raw);
+        const after = store.getState().user;
+        // Another tab logged in as someone else. The requests waiting here come from the previous
+        // user's page and must not run in the new user's name.
+        return before && after && !sameIdentity(before, after) ? null : raw;
+      })
       .catch((error: unknown) => {
         if (started !== generation) return null;
         if (isRejection(error)) {
@@ -171,7 +189,7 @@ export function createAuthSession(deps: AuthSessionDeps): AuthSession {
   }
 
   function expiresSoon(token: AccessToken): boolean {
-    return token.claims.exp * 1000 - now() < REFRESH_MARGIN_MS;
+    return token.expiresAt - now() < REFRESH_MARGIN_MS;
   }
 
   return {
@@ -202,7 +220,7 @@ export function createAuthSession(deps: AuthSessionDeps): AuthSession {
     },
 
     async ensureSession() {
-      if (access && !expiresSoon(access)) return true;
+      if (store.getState().status === 'authenticated') return true;
       return (await refresh()) !== null;
     },
 
@@ -218,8 +236,10 @@ export function createAuthSession(deps: AuthSessionDeps): AuthSession {
           return;
         }
         if (stored === refreshToken) return;
-        // Another tab logged in, possibly as someone else. Drop what this tab knows and let the
-        // next request pick up that session.
+        // Another tab logged in, possibly as someone else: with a delayed event the logout before it
+        // may already be over. The state keeps its user until the new token says who it is, so
+        // that the same user logging in again does not lose the page; SessionWatcher handles a
+        // different one.
         generation += 1;
         access = null;
         refreshing = null;

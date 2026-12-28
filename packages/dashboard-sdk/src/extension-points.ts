@@ -42,6 +42,11 @@ export interface NavItem extends ContributionBase {
    */
   badge?: ComponentType;
   /**
+   * Extra visibility check on top of `roles`. Called on every render of the sidebar, so keep it
+   * cheap.
+   */
+  visible?: (user: CurrentUser | null) => boolean;
+  /**
    * Sub-items shown nested under this item. The sidebar has one level of nesting only, so a
    * sub-item has no children, icon or group of its own.
    */
@@ -54,6 +59,8 @@ export interface NavSubItem extends ContributionBase {
   path: string;
   /** Like `NavItem.badge`. Hidden with the sub-items when the parent is collapsed. */
   badge?: ComponentType;
+  /** Like `NavItem.visible`. */
+  visible?: (user: CurrentUser | null) => boolean;
 }
 
 interface RenderableContribution<C extends object> extends ContributionBase {
@@ -269,6 +276,14 @@ export type DetailAction<C extends object> = ContributionBase & {
   label: string;
   icon?: ComponentType<IconProps>;
   destructive?: boolean;
+  /** Extra visibility check on top of `roles`, evaluated with the entity of the page. */
+  visible?: (context: Readonly<C>, user: CurrentUser | null) => boolean;
+  /**
+   * Why the action cannot be used on this entity right now. A text shows the entry disabled with
+   * that text below it; `undefined` leaves it enabled. Use `visible` when the action makes no
+   * sense for the entity at all.
+   */
+  disabledReason?: (context: Readonly<C>) => string | undefined;
 } & (
     | { path: string; run?: never }
     | { run: (ctx: DetailActionContext<C>) => void | Promise<void>; path?: never }

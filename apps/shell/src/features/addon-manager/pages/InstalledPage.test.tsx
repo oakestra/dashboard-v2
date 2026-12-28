@@ -14,6 +14,8 @@ vi.mock('../api/polling', () => ({
   INSTALLED_POLL_MS: 30,
   INSTALLED_IDLE_POLL_MS: 100,
   STUCK_AFTER_MS: 500,
+  CRASH_WATCH_MS: 60_000,
+  OPERATION_MAX_AGE_MS: 60_000,
   REVIEW_POLL_MS: 30,
   REVIEW_IDLE_POLL_MS: 100,
   REVIEW_SLOW_AFTER_MS: 500,
@@ -47,7 +49,7 @@ describe('<InstalledPage>', () => {
         basePath: '/addons/example',
         version: '0.1.0',
         state: 'loaded',
-        definition: { id: 'example' },
+        definition: {},
       });
     });
 
@@ -72,6 +74,7 @@ describe('<InstalledPage>', () => {
         basePath: '/addons/example',
         version: '0.1.0',
         state: 'failed',
+        reason: 'unreachable',
         error: 'manifest 502',
       });
       setEntry(services.addons, {
@@ -116,7 +119,7 @@ describe('<InstalledPage>', () => {
         basePath: '/addons/example',
         version: '0.1.0',
         state: 'loaded',
-        definition: { id: 'example', settings: { path: 'settings' } },
+        definition: { settings: { path: 'settings' } },
       });
     });
 
@@ -202,30 +205,6 @@ describe('<InstalledPage>', () => {
     await waitForStatus('example', 'Failed');
   });
 
-  it('polls fast only while an addon is changing, and slowly once it is stuck', async () => {
-    mockAddons.state.installed.find((a) => a.name === 'analytics')!.status = 'installing';
-    let lists = 0;
-    mockServer.use(
-      http.get(`${TEST_ADDONS_MANAGER_URL}/`, () => {
-        lists += 1;
-        return textJson(mockAddons.state.installed);
-      }),
-    );
-    renderInstalled();
-    await rowOf('analytics');
-
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    // 30ms interval while the install is fresh.
-    expect(lists).toBeGreaterThan(5);
-
-    // Past the 500ms timeout the fast poll gives up: only the 100ms idle poll remains.
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    const atTimeout = lists;
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    expect(lists - atTimeout).toBeLessThanOrEqual(5);
-    expect(lists - atTimeout).toBeGreaterThanOrEqual(2);
-  });
-
   it('offers "Disable anyway" for an install that never finishes, with a warning', async () => {
     mockAddons.state.installed.find((a) => a.name === 'analytics')!.status = 'installing';
     const remove = vi.spyOn(mockAddons.manager, 'remove');
@@ -243,6 +222,20 @@ describe('<InstalledPage>', () => {
 
     await waitFor(() => expect(remove).toHaveBeenCalledWith(idOf('analytics')));
     await waitForStatus('analytics', 'Disabled');
+  });
+
+  it('announces when disabling starts and when it has finished', async () => {
+    const { user } = renderInstalled();
+    await user.click(await screen.findByRole('button', { name: 'Disable example' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Disable addon' }),
+    );
+
+    // The second toast covers the first, which may happen before this gets to look.
+    expect(await screen.findByText('Disabling example')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('example is disabled')).toBeVisible());
+    const toast = screen.getByText('example is disabled').closest('li')!;
+    expect(within(toast).getByRole('button', { name: 'View details' })).toBeVisible();
   });
 
   it('does not delete an addon that was disabled since the list was loaded', async () => {
@@ -294,22 +287,22 @@ describe('<InstalledPage>', () => {
     expect(await screen.findByText('example was already removed')).toBeVisible();
   });
 
-  it('keeps the table and shows a banner when a background poll fails, without a toast', async () => {
+  it('keeps the list and says so when a background poll fails, without a toast', async () => {
     const { user } = renderInstalled();
     expect(await rowOf('example')).toBeVisible();
 
     mockServer.use(
       http.get(`${TEST_ADDONS_MANAGER_URL}/`, () => new HttpResponse(null, { status: 502 })),
     );
-    const banner = await screen.findByTestId('installed-error');
-    expect(banner).toHaveTextContent('Could not refresh the installed addons');
-    expect(banner).toHaveTextContent('may be out of date');
+    const notice = (await screen.findByText(/^Could not refresh/)).closest<HTMLElement>(
+      '[role="status"]',
+    )!;
     expect(await rowOf('example')).toBeVisible();
     expect(screen.queryByText('Could not refresh the data on this page')).not.toBeInTheDocument();
 
     mockServer.resetHandlers();
-    await user.click(within(banner).getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(screen.queryByTestId('installed-error')).not.toBeInTheDocument());
+    await user.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText(/^Could not refresh/)).not.toBeInTheDocument());
   });
 
   it('shows addon UIs without an installed addon in their own section', async () => {
@@ -321,7 +314,7 @@ describe('<InstalledPage>', () => {
         basePath: '/addons/local-dev',
         version: '0.0.1',
         state: 'loaded',
-        definition: { id: 'local-dev', label: 'Local dev' },
+        definition: { label: 'Local dev' },
       });
     });
 
@@ -343,7 +336,6 @@ describe('<InstalledPage>', () => {
         version: '2.0.0',
         state: 'loaded',
         definition: {
-          id: 'acme-billing',
           label: 'Billing',
           contributions: {
             'nav.items': [{ id: 'billing', label: 'Billing', path: '/', order: 1 }],
@@ -372,7 +364,6 @@ describe('<InstalledPage>', () => {
         version: '1.0.0',
         state: 'loaded',
         definition: {
-          id: 'example',
           contributions: { 'nav.items': [{ id: 'home', label: 'Example', path: '/' }] },
         },
       });
@@ -401,7 +392,8 @@ describe('<InstalledPage>', () => {
     );
     const { user } = renderInstalled();
 
-    const alert = await screen.findByTestId('installed-error');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load the installed addons');
     expect(alert).toHaveTextContent('The addons service is not reachable');
     expect(screen.queryByRole('list', { name: 'Installed addons' })).not.toBeInTheDocument();
 

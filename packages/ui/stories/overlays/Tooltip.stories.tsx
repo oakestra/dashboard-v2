@@ -10,7 +10,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Needs a `TooltipProvider` above it; the shell mounts one at the app root (here: the global decorator).',
+          'Opens after 300 ms. The shell mounts a `TooltipProvider` at the app root (here: the global decorator), so the next tooltip opens at once; without one each `Tooltip` brings its own.',
       },
     },
   },

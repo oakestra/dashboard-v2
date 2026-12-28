@@ -244,6 +244,14 @@ describe('buildBoard Unplaced', () => {
     expect(row.attention).toBeNull();
   });
 
+  it('does not take the status an undeployed service was left with for its state', () => {
+    for (const status of ['RUNNING', 'NODE_SCHEDULED']) {
+      expect(rowOf(service('s', { status, instance_list: [] })).unplaced).toEqual([
+        expect.objectContaining({ tone: 'neutral', label: 'Not deployed', pulse: false }),
+      ]);
+    }
+  });
+
   it('shows an undeployed service quietly', () => {
     const { rows, summary } = boardOf([
       entry('app', [service('s', { status: undefined, instance_list: [] })]),
@@ -278,10 +286,18 @@ describe('buildBoard silent clusters', () => {
       clusters,
     );
 
-    expect(rows[0]!.services[0]!.placements.get('off')![0]!.stale).toBe(true);
-    expect(rows[0]!.services[0]!.placements.get('new')![0]!.stale).toBe(true);
-    expect(rows[0]!.services[0]!.placements.get('a')![0]!.stale).toBe(false);
+    expect(rows[0]!.services[0]!.placements.get('off')![0]!.status.stale).toBe(true);
+    expect(rows[0]!.services[0]!.placements.get('new')![0]!.status.stale).toBe(true);
+    expect(rows[0]!.services[0]!.placements.get('a')![0]!.status.stale).toBe(false);
     expect(summary).toMatchObject({ running: 1, runningClusters: 1 });
+  });
+
+  it('does not count a finished one-shot instance as running', () => {
+    const { summary } = boardOf([
+      entry('app', [service('s', { instance_list: [instance({ status: 'COMPLETED' })] })]),
+    ]);
+
+    expect(summary.running).toBe(0);
   });
 
   it('counts what is still on the way as not running', () => {

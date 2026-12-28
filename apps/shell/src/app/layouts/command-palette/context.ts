@@ -4,24 +4,10 @@ import {
   type CurrentUser,
   type HostContextValue,
 } from '@oakestra/dashboard-sdk';
+import { assertAppPath } from '@oakestra/dashboard-sdk/host';
 import type { QueryClient } from '@tanstack/react-query';
 
 import type { ContributionSource } from '../../../core/extensions/registry';
-
-const ORIGIN = 'http://dashboard.invalid';
-
-/**
- * Whether `path` is a page of this dashboard. Parsed instead of looking for a leading slash,
- * because `//host`, `/\host` and paths with a tab in them are other origins to the URL parser.
- */
-export function isAppPath(path: string): boolean {
-  if (!path.startsWith('/')) return false;
-  try {
-    return new URL(path, ORIGIN).origin === ORIGIN;
-  } catch {
-    return false;
-  }
-}
 
 export interface CommandHost {
   host: Pick<HostContextValue, 'api' | 'notify' | 'isFeatureEnabled'>;
@@ -42,7 +28,7 @@ export function commandContextFor(
     user,
     queryClient,
     navigate: (path) => {
-      if (!isAppPath(path)) throw new Error(`navigate() needs an absolute path, got "${path}"`);
+      assertAppPath(path);
       navigate(path);
     },
   };

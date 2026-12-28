@@ -1,5 +1,6 @@
 /**
- * Finds class selectors in an addon stylesheet that do not carry the addon's Tailwind prefix.
+ * Finds rules in an addon stylesheet that would style the shell: class selectors without the
+ * addon's Tailwind prefix, and rules without any class (`body`, `*`, `:root`).
  *
  * The addon stylesheet loads after the shell's, in the same cascade layer, so an unprefixed
  * utility in it (`.hidden`, `.md\:flex`) beats the shell's own classes on shell markup and can
@@ -21,49 +22,69 @@ export function assertValidPrefix(prefix: unknown): asserts prefix is string {
   }
 }
 
+interface StyleRule {
+  /** The selector list, split at top-level commas. */
+  selectors: string[];
+  /** Names of the properties declared in the rule itself, not in nested rules. */
+  properties: string[];
+  /** The rule this one is nested in, looking through at-rules. */
+  parent: StyleRule | undefined;
+}
+
 /**
- * Selectors of all style rules, nested ones included, split at top-level commas. Comments are
- * dropped (Tailwind's license banner contains `tailwindcss.com`), at-rule preludes are skipped
- * (`@media (min-width:40rem)`), declarations are never looked at. Works on minified and
- * unminified CSS; it is a tokenizer for strings, escapes and blocks, not a full CSS parser, which
- * is enough for the rule boundaries that matter here.
+ * All style rules, nested ones included. Comments are dropped (Tailwind's license banner contains
+ * `tailwindcss.com`), at-rule preludes are skipped (`@media (min-width:40rem)`), and so are the
+ * steps of `@keyframes`, which are no selectors. Works on minified and unminified CSS. Only a
+ * tokenizer for strings, escapes and blocks, which is enough to find the rule boundaries.
  */
-export function collectSelectors(css: string): string[] {
-  const selectors: string[] = [];
+function collectRules(css: string): StyleRule[] {
+  const rules: StyleRule[] = [];
+  const blocks: { rule: StyleRule | undefined; keyframes: boolean }[] = [];
   let prelude = '';
+  const endDeclaration = () => {
+    const colon = prelude.indexOf(':');
+    if (colon !== -1) blocks.at(-1)?.rule?.properties.push(prelude.slice(0, colon).trim());
+    prelude = '';
+  };
   for (let i = 0; i < css.length; i++) {
     const char = css[i]!;
     if (char === '/' && css[i + 1] === '*') {
       const end = css.indexOf('*/', i + 2);
       i = end === -1 ? css.length : end + 1;
-      continue;
-    }
-    if (char === '"' || char === "'") {
+    } else if (char === '"' || char === "'") {
       let end = i + 1;
       while (end < css.length && css[end] !== char) end += css[end] === '\\' ? 2 : 1;
       prelude += css.slice(i, end + 1);
       i = end;
-      continue;
-    }
-    if (char === '\\') {
+    } else if (char === '\\') {
       prelude += css.slice(i, i + 2);
       i++;
-      continue;
-    }
-    if (char === '{') {
+    } else if (char === '{') {
       const text = prelude.trim();
-      if (text !== '' && !text.startsWith('@')) selectors.push(...splitSelectorList(text));
       prelude = '';
-      continue;
-    }
-    // A declaration ends with `;`, a block with `}`; neither belongs to the next prelude.
-    if (char === ';' || char === '}') {
-      prelude = '';
-      continue;
-    }
-    prelude += char;
+      const parent = blocks.at(-1)?.rule;
+      const keyframes =
+        (blocks.at(-1)?.keyframes ?? false) || /^@(?:-[a-z]+-)?keyframes\b/i.test(text);
+      if (text === '' || text.startsWith('@') || keyframes) {
+        blocks.push({ rule: parent, keyframes });
+      } else {
+        const rule: StyleRule = { selectors: splitSelectorList(text), properties: [], parent };
+        rules.push(rule);
+        blocks.push({ rule, keyframes });
+      }
+    } else if (char === ';') {
+      endDeclaration();
+    } else if (char === '}') {
+      endDeclaration();
+      blocks.pop();
+    } else prelude += char;
   }
-  return selectors;
+  return rules;
+}
+
+/** Selectors of all style rules, see `collectRules`. */
+export function collectSelectors(css: string): string[] {
+  return collectRules(css).flatMap((rule) => rule.selectors);
 }
 
 function splitSelectorList(list: string): string[] {
@@ -88,71 +109,230 @@ function splitSelectorList(list: string): string[] {
   return parts.filter((part) => part !== '');
 }
 
-/** Quoted attribute values (`[href$=".pdf"]`) are no class selectors. */
-const withoutStrings = (selector: string) =>
-  selector.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
-
 /**
- * A class selector is a `.` that does not belong to a name or an escape (`.ex\:w-1\.5`). It must
- * be followed by the prefix and Tailwind's `\:` (`\3a ` is the same character in hex). The bare
- * `.dark` is allowed: it is the shell's theme class that the `dark:` variant refers to
- * (`.ex\:dark\:x:is(.dark *)`), while `.dark\:hidden` is an unprefixed class. The same rule as
- * the e2e test in e2e/tests/addon-runtime.spec.ts, which checks the stylesheet the browser parsed.
+ * Class names of a selector, unescaped (`.ex\:md\:hidden` is `ex:md:hidden`, `\3a ` is `:`),
+ * including those inside `:is()` and `:where()`.
  */
-const unprefixedClass = (prefix: string) =>
-  new RegExp(String.raw`(?:^|[^\w\\-])\.(?!${prefix}(?:\\:|\\3[aA]))(?!dark(?![\w\\-]))`);
+function readClassNames(selector: string): string[] {
+  const names: string[] = [];
+  for (let i = 0; i < selector.length; i++) {
+    const char = selector[i];
+    // An escaped quote can be part of a class name
+    // (`.ex\:\[\&_svg\:not\(\[class\*\=\'size-\'\]\)\]\:size-4`), only unescaped ones open a string.
+    if (char === '\\') {
+      i++;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      let end = i + 1;
+      while (end < selector.length && selector[end] !== char) end += selector[end] === '\\' ? 2 : 1;
+      i = end;
+      continue;
+    }
+    if (char !== '.') continue;
+    let name = '';
+    let j = i + 1;
+    while (j < selector.length) {
+      const next = selector[j]!;
+      if (next === '\\') {
+        const hex = /^[0-9a-fA-F]{1,6} ?/.exec(selector.slice(j + 1, j + 8));
+        if (hex !== null) {
+          name += String.fromCodePoint(parseInt(hex[0].trim(), 16));
+          j += 1 + hex[0].length;
+        } else {
+          name += selector[j + 1] ?? '';
+          j += 2;
+        }
+      } else if (/[\w-]/.test(next) || next.charCodeAt(0) > 0x7f) {
+        name += next;
+        j++;
+      } else break;
+    }
+    if (name !== '') names.push(name);
+    i = j - 1;
+  }
+  return names;
+}
 
-const prefixedClass = (prefix: string) =>
-  new RegExp(String.raw`(?:^|[^\w\\-])\.${prefix}(?:\\:|\\3[aA])`);
+interface Compound {
+  /** What joins it to the one before, a space for a descendant. */
+  combinator: string;
+  /** With the arguments of its pseudo-classes (`li:not(.a)`). */
+  text: string;
+  /** Without them (`li:not()`). */
+  outer: string;
+  /** The arguments of its `:is()` and `:where()`. */
+  alternatives: string[];
+}
 
-/** Class names of a selector, escapes kept as written. Only used to word the messages. */
-const classNames = (selector: string) =>
-  [...withoutStrings(selector).matchAll(/(?:^|[^\w\\-])\.((?:[^\s.#:[\]()>+~,*\\]|\\.)*)/g)].map(
-    (match) => match[1]!,
-  );
+/** The compounds of a selector outside parentheses: `.a.b > li` has `.a.b` and `li`. */
+function splitCompounds(selector: string): Compound[] {
+  const start = (combinator: string): Compound => ({
+    combinator,
+    text: '',
+    outer: '',
+    alternatives: [],
+  });
+  let current = start(' ');
+  const parts = [current];
+  let depth = 0;
+  let open = 0;
+  // Escapes and strings are one token each, so what they contain never splits.
+  for (const [token] of selector.matchAll(
+    /\\[0-9a-f]{1,6} ?|\\.|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^]/gi,
+  )) {
+    if (depth === 0 && /^[\s>+~]$/.test(token)) {
+      if (current.text !== '') parts.push((current = start(' ')));
+      if (token.trim() !== '') current.combinator = token;
+      continue;
+    }
+    if (token === ')' && --depth === 0 && /:(?:is|where)\($/i.test(current.outer)) {
+      current.alternatives.push(current.text.slice(open));
+    }
+    if (depth === 0) current.outer += token;
+    current.text += token;
+    if (token === '(' && depth++ === 0) open = current.text.length;
+  }
+  return parts;
+}
 
 export interface PrefixCheckResult {
-  /** Selectors with at least one class that lacks the prefix, in order, without duplicates. */
+  /** Selectors with a class that is not the addon's, in order, without duplicates. */
   unprefixed: string[];
+  /** Selectors without any class (`body`, `*`) that set more than the addon's own variables. */
+  global: string[];
   /** Number of selectors with a prefixed class and no unprefixed one. */
   prefixed: number;
 }
 
-export function checkClassPrefix(css: string, prefix: string): PrefixCheckResult {
-  const isUnprefixed = unprefixedClass(prefix);
-  const isPrefixed = prefixedClass(prefix);
+/**
+ * Sorts the selectors of a stylesheet by whom they can hit. An element is the addon's own when it
+ * has a class with the prefix or one of `allowed` (the classes of a library the addon ships), and
+ * so is everything inside it (`.ex\:x .title`), but not its siblings. Any other compound with a
+ * class may hit the shell's markup. The bare `.dark` is no such class: it is the shell's theme
+ * class that the `dark:` variant refers to (`.ex\:dark\:x:is(.dark *)`), while `.dark\:hidden` is
+ * an unprefixed class. e2e/tests/addon-runtime.spec.ts checks the example's stylesheet in the
+ * browser and is stricter: every class there needs the prefix.
+ *
+ * Rules that name no class at all apply to the whole page. Tailwind emits some itself, which only
+ * define variables (`*,:before{--tw-...}`, `:root,:host{--ex-...}`), so those are fine.
+ */
+export function checkClassPrefix(
+  css: string,
+  prefix: string,
+  allowed: readonly (string | RegExp)[] = [],
+): PrefixCheckResult {
+  const isPrefixed = (name: string) => name.startsWith(`${prefix}:`);
+  const isOwn = (name: string) =>
+    isPrefixed(name) ||
+    // `search` instead of `test`, which keeps state between calls for a pattern with the g flag.
+    allowed.some((entry) => (typeof entry === 'string' ? entry === name : name.search(entry) >= 0));
+  const isOwnVariable = (property: string) =>
+    property.startsWith('--tw-') || property.startsWith(`--${prefix}-`);
+  /**
+   * `owned`: the selector only matches elements of the addon. `foreign`: a compound outside of them
+   * names somebody else's class. `nested` says that the enclosing rule is owned, and with it `&`.
+   */
+  const inspect = (selector: string, nested: boolean): { owned: boolean; foreign: boolean } => {
+    let inside = false;
+    let owned = nested && !/(?<!\\)&/.test(selector);
+    let foreign = false;
+    for (const { combinator, text, outer, alternatives } of splitCompounds(selector)) {
+      inside ||= owned && (combinator === ' ' || combinator === '>');
+      if (inside) return { owned: true, foreign };
+      owned =
+        readClassNames(outer).some(isOwn) ||
+        (nested && /(?<!\\)&/.test(outer)) ||
+        alternatives.some((list) =>
+          splitSelectorList(list).every((part) => inspect(part, false).owned),
+        );
+      foreign ||= !owned && readClassNames(text).some((name) => name !== 'dark');
+    }
+    return { owned, foreign };
+  };
+  const isOwned = (rule: StyleRule | undefined): boolean =>
+    rule !== undefined &&
+    rule.selectors.every((selector) => inspect(selector, isOwned(rule.parent)).owned);
+
   const unprefixed = new Set<string>();
+  const global = new Set<string>();
   let prefixed = 0;
-  for (const selector of collectSelectors(css)) {
-    const text = withoutStrings(selector);
-    if (isUnprefixed.test(text)) unprefixed.add(selector);
-    else if (isPrefixed.test(text)) prefixed++;
+  for (const rule of collectRules(css)) {
+    const nested = isOwned(rule.parent);
+    for (const selector of rule.selectors) {
+      const classes = readClassNames(selector);
+      if (inspect(selector, nested).foreign) {
+        unprefixed.add(selector);
+      } else if (classes.some(isOwn)) {
+        if (classes.some(isPrefixed)) prefixed++;
+      } else if (!nested && !rule.properties.every(isOwnVariable)) {
+        global.add(selector);
+      }
+    }
   }
-  return { unprefixed: [...unprefixed], prefixed };
+  return { unprefixed: [...unprefixed], global: [...global], prefixed };
 }
 
 const LISTED_SELECTORS = 20;
 
-/**
- * The message for one stylesheet, or undefined when it is fine. When no class has the prefix,
- * listing hundreds of selectors would hide the actual mistake: a prefix in addon.css that differs
- * from the configured one, or none at all.
- */
+const listSelectors = (selectors: readonly string[]): string[] => {
+  const listed = selectors.slice(0, LISTED_SELECTORS).map((selector) => `  ${selector}`);
+  if (selectors.length > LISTED_SELECTORS) {
+    listed.push(`  ... and ${selectors.length - LISTED_SELECTORS} more`);
+  }
+  return listed;
+};
+
+/** The message for one stylesheet, or undefined when it is fine. */
 export function describePrefixProblem(
   file: string,
   prefix: string,
   result: PrefixCheckResult,
 ): string | undefined {
-  const { unprefixed, prefixed } = result;
+  const problems = [
+    describeUnprefixed(file, prefix, result),
+    describeGlobal(file, prefix, result),
+  ].filter((problem) => problem !== undefined);
+  return problems.length === 0 ? undefined : problems.join('\n\n');
+}
+
+function describeGlobal(
+  file: string,
+  prefix: string,
+  { global }: PrefixCheckResult,
+): string | undefined {
+  if (global.length === 0) return undefined;
+  return [
+    `${file}: ${global.length} selector${global.length === 1 ? '' : 's'} without any class:`,
+    ...listSelectors(global),
+    `These rules apply to every page of the dashboard, not only to the addon. They usually come ` +
+      `from Tailwind's reset (import only the three stylesheets of the addon template, not ` +
+      `'tailwindcss') or from a library's base styles. Put them below a class of the addon. ` +
+      `Global rules may only set the variables --${prefix}-* and --tw-*.`,
+  ].join('\n');
+}
+
+/**
+ * When no class has the prefix, listing hundreds of selectors would hide the actual mistake: a
+ * prefix in addon.css that differs from the configured one, or none at all.
+ */
+function describeUnprefixed(
+  file: string,
+  prefix: string,
+  { unprefixed, prefixed }: PrefixCheckResult,
+): string | undefined {
   if (unprefixed.length === 0) return undefined;
 
+  const library =
+    `For a library that brings its own class names, list them in oakestraAddon({ allowedClasses: ` +
+    `['xterm', /^cm-/] }).`;
   const examples = (count: number) => unprefixed.slice(0, count).join(', ');
   if (prefixed === 0) {
     const otherPrefixes = new Set(
       unprefixed
-        .flatMap(classNames)
+        .flatMap(readClassNames)
         .filter((name) => name !== 'dark')
-        .map((name) => /^([a-z]+)\\(?::|3[aA])/.exec(name)?.[1]),
+        .map((name) => /^([a-z]+):/.exec(name)?.[1]),
     );
     const [other] = otherPrefixes;
     // `dark` is the `dark:` variant of an addon without any prefix, not a prefix of its own.
@@ -171,24 +351,19 @@ export function describePrefixProblem(
       `with the prefix, @import '@oakestra/ui/addon-theme.css' layer(theme) prefix(${prefix});, and ` +
       `that every class in your code starts with "${prefix}:". Without the prefix Tailwind ` +
       `generates plain utilities, also for class-like words in comments, and they override the ` +
-      `shell's own classes.`
+      `shell's own classes. ${library}`
     );
   }
 
-  const listed = unprefixed.slice(0, LISTED_SELECTORS).map((selector) => `  ${selector}`);
-  if (unprefixed.length > LISTED_SELECTORS) {
-    listed.push(`  ... and ${unprefixed.length - LISTED_SELECTORS} more`);
-  }
   return [
     `${file}: ${unprefixed.length} class selector${unprefixed.length === 1 ? '' : 's'} without ` +
       `the addon prefix "${prefix}:":`,
-    ...listed,
+    ...listSelectors(unprefixed),
     `The addon stylesheet loads after the shell's in the same cascade layer, so these rules ` +
       `also apply to the shell's markup and can override its classes, for example hide the ` +
       `sidebar. Tailwind prefixes the utilities of your code; these come from CSS written by ` +
-      `hand or imported. Define custom classes with @utility in addon.css (used as ` +
-      `"${prefix}:<name>", Tailwind prefixes them too), and do not import stylesheets with ` +
-      `global class names.`,
+      `hand or imported. Put them below a class of the addon, or define custom classes with @utility in addon.css (used as ` +
+      `"${prefix}:<name>", Tailwind prefixes them too). ${library}`,
   ].join('\n');
 }
 
@@ -584,52 +759,11 @@ export function findClassIssues(source: string, prefix: string, file: string): C
 }
 
 /**
- * Class names of all selectors, unescaped (`.ex\:md\:hidden` is `ex:md:hidden`, `\3a ` is `:`),
- * including those inside `:is()`/`:where()`, so `ex:group` counts as used when a `group-*`
- * variant refers to it.
+ * Class names of all selectors, including those inside `:is()`/`:where()`, so `ex:group` counts as
+ * used when a `group-*` variant refers to it.
  */
 export function collectClassNames(css: string): Set<string> {
-  const names = new Set<string>();
-  for (const selector of collectSelectors(css)) {
-    // Not `withoutStrings`: a class can contain an escaped quote
-    // (`.ex\:\[\&_svg\:not\(\[class\*\=\'size-\'\]\)\]\:size-4`), only unescaped ones open a string.
-    const text = selector;
-    for (let i = 0; i < text.length; i++) {
-      const char = text[i];
-      if (char === '\\') {
-        i++;
-        continue;
-      }
-      if (char === '"' || char === "'") {
-        let end = i + 1;
-        while (end < text.length && text[end] !== char) end += text[end] === '\\' ? 2 : 1;
-        i = end;
-        continue;
-      }
-      if (char !== '.') continue;
-      let name = '';
-      let j = i + 1;
-      while (j < text.length) {
-        const char = text[j]!;
-        if (char === '\\') {
-          const hex = /^[0-9a-fA-F]{1,6} ?/.exec(text.slice(j + 1, j + 8));
-          if (hex !== null) {
-            name += String.fromCodePoint(parseInt(hex[0].trim(), 16));
-            j += 1 + hex[0].length;
-          } else {
-            name += text[j + 1] ?? '';
-            j += 2;
-          }
-        } else if (/[\w-]/.test(char) || char.charCodeAt(0) > 0x7f) {
-          name += char;
-          j++;
-        } else break;
-      }
-      if (name !== '') names.add(name);
-      i = j - 1;
-    }
-  }
-  return names;
+  return new Set(collectSelectors(css).flatMap(readClassNames));
 }
 
 /**
@@ -670,7 +804,7 @@ export function formatClassIssues(issues: readonly ClassIssue[], strict: boolean
   const header = strict
     ? `${count}:`
     : `${count} (warnings for now; oakestraAddon({ strict: true }) makes them errors, the ` +
-      `default in the next release):`;
+      `default in a later release):`;
   const lines = sorted.map(
     ({ file, line, candidate, rule, message, suggestion }) =>
       `  ${file}:${line}  ${candidate}  [${rule}]\n    ${message}` +

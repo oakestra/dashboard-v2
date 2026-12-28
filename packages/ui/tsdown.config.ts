@@ -7,8 +7,10 @@ export default defineConfig({
   entry: [
     'src/index.ts',
     'src/chart.ts',
+    'src/chart-primitives.ts',
     'src/data-table.ts',
     'src/command.ts',
+    'src/combobox.ts',
     'src/map.ts',
     'src/location-map.ts',
     'src/flow.ts',
@@ -28,8 +30,9 @@ export default defineConfig({
     // (and its one MapLibre copy) serves it. Resolved through the package's own exports, tsdown
     // would turn it into a relative `./map.js` and a tarball-built host would load a second map.
     // The form subpath does the same with the root: its contexts (section registry, leave guard)
-    // must be the host's shared copy.
-    neverBundle: ['@oakestra/ui/map', '@oakestra/ui'],
+    // must be the host's shared copy. It takes the combobox by name too, like the field of an
+    // addon would.
+    neverBundle: ['@oakestra/ui/map', '@oakestra/ui/combobox', '@oakestra/ui'],
   },
   // Kept at `dist/styles/` so the relative `@source '../components'` in styles.css points at the
   // built components, just as it points at the sources in the monorepo.

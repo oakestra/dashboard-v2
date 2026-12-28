@@ -5,9 +5,14 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   cn,
 } from '@oakestra/ui';
-import { ChevronLeftIcon } from 'lucide-react';
+import { ChevronLeftIcon, EllipsisIcon } from 'lucide-react';
 import { Fragment } from 'react';
 import { Link, useMatches } from 'react-router';
 
@@ -29,13 +34,16 @@ export function Breadcrumbs() {
   });
   if (crumbs.length === 0) return null;
   const parent = crumbs.at(-2);
+  // Both forms of a long trail are rendered and the width of the header picks one: a menu for
+  // everything between the first crumb and the current page, or the crumbs themselves.
+  const collapsible = crumbs.length > 3 ? crumbs.slice(1, -1) : [];
 
   return (
     <Breadcrumb data-testid="breadcrumbs" className="min-w-0">
       <BreadcrumbList className="flex-nowrap sm:gap-2">
-        {/* Phones show only the current page, so this is their way back up the trail. */}
+        {/* A narrow header only has room for the current page, so this is the way back up. */}
         {parent ? (
-          <BreadcrumbItem className="md:hidden">
+          <BreadcrumbItem className="@2xl/header:hidden">
             <BreadcrumbLink asChild>
               <Link to={parent.to} aria-label="Back one level" className="-ml-1 p-1">
                 <ChevronLeftIcon aria-hidden className="size-4" />
@@ -45,17 +53,25 @@ export function Breadcrumbs() {
         ) : null}
         {crumbs.map((crumb, index) => {
           const current = index === crumbs.length - 1;
-          // Phones only have room for the current page; the trail starts at md.
-          const trail = current ? '' : 'hidden md:inline-flex';
+          const shown = collapsible.includes(crumb)
+            ? 'hidden @4xl/header:inline-flex'
+            : 'hidden @2xl/header:inline-flex';
           // Truncated crumbs keep their full text in a tooltip. Addon crumbs that render an element
           // name themselves and get none.
           const title = typeof crumb.label === 'string' ? crumb.label : undefined;
           return (
             <Fragment key={crumb.id}>
-              {index > 0 ? <BreadcrumbSeparator className="hidden md:inline-flex" /> : null}
-              <BreadcrumbItem className={cn('min-w-0', trail)}>
+              {index === 1 && collapsible.length > 0 ? (
+                <CollapsedCrumbs crumbs={collapsible} />
+              ) : null}
+              {index > 0 ? <BreadcrumbSeparator className={shown} /> : null}
+              {/* When space runs out, the other crumbs shrink before the current page. */}
+              <BreadcrumbItem className={cn('min-w-0', current ? '@2xl/header:shrink-0' : shown)}>
                 {current ? (
-                  <BreadcrumbPage className="truncate font-medium" title={title}>
+                  <BreadcrumbPage
+                    className="truncate font-medium @2xl/header:max-w-56 @4xl/header:max-w-80"
+                    title={title}
+                  >
                     {crumb.label}
                   </BreadcrumbPage>
                 ) : (
@@ -71,5 +87,30 @@ export function Breadcrumbs() {
         })}
       </BreadcrumbList>
     </Breadcrumb>
+  );
+}
+
+function CollapsedCrumbs({ crumbs }: { crumbs: readonly Crumb[] }) {
+  const shown = 'hidden @2xl/header:inline-flex @4xl/header:hidden';
+  return (
+    <>
+      <BreadcrumbSeparator className={shown} />
+      <BreadcrumbItem className={shown}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-xs" aria-label="Show the levels in between">
+              <EllipsisIcon aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {crumbs.map((crumb) => (
+              <DropdownMenuItem key={crumb.id} asChild>
+                <Link to={crumb.to}>{crumb.label}</Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </BreadcrumbItem>
+    </>
   );
 }

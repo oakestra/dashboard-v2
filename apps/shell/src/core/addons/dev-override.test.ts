@@ -85,7 +85,8 @@ describe('resolveAddons', () => {
       {
         name: 'a',
         version: '1',
-        sdk: '^0.1.0',
+        // Not the installed build's range, which says nothing about the one being developed.
+        sdk: undefined,
         entry: manifest,
         origin: 'dev',
         basePath: '/addons/a',
@@ -93,7 +94,6 @@ describe('resolveAddons', () => {
       {
         name: 'b',
         version: '0.0.0-dev',
-        sdk: '*',
         entry: manifest,
         origin: 'dev',
         basePath: '/addons/b',
@@ -118,7 +118,7 @@ describe('resolveAddons', () => {
 
   it('keeps the mount of a preset addon that a dev override points elsewhere', () => {
     expect(resolveAddons([], { a: manifest }, { preset: [pinned], entryUrl })).toEqual([
-      { ...pinned, entry: manifest, origin: 'dev' },
+      { ...pinned, sdk: undefined, entry: manifest, origin: 'dev' },
     ]);
   });
 });

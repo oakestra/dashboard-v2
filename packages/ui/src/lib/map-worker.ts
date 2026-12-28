@@ -8,7 +8,7 @@ const WORKER_URL_KEY = Symbol.for('oakestra.ui.mapWorkerUrl');
 type WorkerUrlHolder = { [WORKER_URL_KEY]?: string };
 
 /**
- * Tells the map components where MapLibre's worker script is served from.
+ * Host only. Tells the map components where MapLibre's worker script is served from.
  *
  * The host app imports the worker as an asset (`maplibre-gl/dist/maplibre-gl-worker.mjs?url`) and
  * calls this once at startup. The import cannot live in this package: in dev, Vite pre-bundles

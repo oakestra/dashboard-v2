@@ -1,8 +1,9 @@
 import { useCurrentUser, type ExtensionPointId } from '@oakestra/dashboard-sdk';
+import { selectContributions } from '@oakestra/dashboard-sdk/host';
 import { useMemo } from 'react';
 import { useStore } from 'zustand';
 
-import { selectContributions, type ResolvedContribution } from './registry';
+import type { ResolvedContribution } from './registry';
 import { useContributionRegistry } from './registry-context';
 
 export function useContributions<P extends ExtensionPointId>(

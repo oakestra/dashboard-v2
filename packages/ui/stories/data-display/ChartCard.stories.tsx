@@ -14,7 +14,7 @@ const meta = {
   args: {
     title: 'CPU usage',
     description: 'Mean over all workers.',
-    children: <TimeSeriesChart title="CPU usage" unit="percent" data={points} />,
+    children: <TimeSeriesChart label="CPU usage" unit="percent" data={points} />,
   },
   argTypes: { actions: { control: false }, children: { control: false } },
   decorators: [

@@ -1,4 +1,4 @@
-import { useAddonPath } from '@oakestra/dashboard-sdk';
+import { useAddonContext, useAddonPath } from '@oakestra/dashboard-sdk';
 import {
   EmptyState,
   Item,
@@ -30,7 +30,8 @@ const searchValue = (project: FlProject) =>
   `${project.name} ${project.model} ${project.learners.map((learner) => learner.cluster).join(' ')}`;
 
 export function ProjectsPage() {
-  const projects = useQuery(projectsQuery());
+  const { addonId } = useAddonContext();
+  const projects = useQuery(projectsQuery(addonId));
   const addonPath = useAddonPath();
 
   return (

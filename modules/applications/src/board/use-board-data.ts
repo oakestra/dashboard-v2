@@ -6,7 +6,12 @@ import {
   useOakestraApi,
   type OakestraApi,
 } from '@oakestra/dashboard-sdk';
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { useMyApplications } from '../use-my-applications';
@@ -97,13 +102,17 @@ export function useBoardData(): BoardData {
     staleTime: 0,
     // Each list was already shared in its own cache entry.
     structuralSharing: false,
+    // The key changes with every new or deleted application: without the last round the whole board
+    // would turn into a skeleton for it.
+    placeholderData: keepPreviousData,
   });
 
   const entries = useMemo<readonly BoardEntry[]>(() => {
     const results = new Map(services.data?.map((result) => [result.applicationId, result]));
     return list.map((application) => {
-      const found = results.get(application._id)?.services;
-      return { application, services: found ?? [], servicesUnavailable: !found };
+      const result = results.get(application._id);
+      if (result?.services) return { application, services: result.services };
+      return { application, services: [], missing: result ? 'failed' : 'loading' };
     });
   }, [list, services.data]);
 

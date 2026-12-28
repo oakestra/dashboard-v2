@@ -38,8 +38,11 @@ import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { newestFirst } from '../../queries';
+import { LIST_REFRESH_MS, type ClusterLookup } from '../../services/status';
+import { useClusters } from '../../use-clusters';
 import { useMyApplications } from '../../use-my-applications';
 import { ApplicationFormDialog } from '../components/ApplicationFormDialog';
+import { HealthBadge } from '../components/HealthBadge';
 import { applicationHealth, describeServiceCounts } from '../health';
 import { DeleteApplicationDialog } from '../components/DeleteApplicationDialog';
 
@@ -56,31 +59,42 @@ const searchValue = (application: Application) =>
   ].join(' ');
 
 const SORT_OPTIONS: readonly DataListSortOption<Application>[] = [
-  { id: 'newest', label: 'Newest first', value: () => 0 },
-  { id: 'name', label: 'Name', value: (application) => application.application_name },
+  { value: 'newest', label: 'Newest first', sortValue: () => 0 },
+  { value: 'name', label: 'Name', sortValue: (application) => application.application_name },
   {
-    id: 'services',
+    value: 'services',
     label: 'Most services',
-    value: (application) => application.microservices.length,
+    sortValue: (application) => application.microservices.length,
     desc: true,
   },
 ];
 
 function ApplicationCard({
   application,
+  clusters,
   href,
   menu,
 }: {
   application: Application;
+  clusters: ClusterLookup;
   href: string;
   menu: ReactNode;
 }) {
   const api = useOakestraApi();
-  const { data: health } = useQuery({
+  const { data: services, isError } = useQuery({
     ...servicesByApplicationQuery(api, application._id),
-    select: applicationHealth,
+    refetchInterval: LIST_REFRESH_MS,
+    // One failed round would toast once per card.
+    meta: { silent: true },
   });
-  const { running = 0, total = 0 } = health?.instances ?? {};
+  const health = useMemo(
+    () => (services ? applicationHealth(services, clusters) : undefined),
+    [services, clusters],
+  );
+  // The card keeps its last figures when a poll fails, and says that they are not current.
+  const outdated = isError && health !== undefined;
+  const { running = 0, total = 0, completed = 0 } = health?.services ?? {};
+  const expected = total - completed;
   return (
     <Card className={cn('h-full gap-3', rowHoverClassName)}>
       <CardHeader>
@@ -99,19 +113,21 @@ function ApplicationCard({
       </p>
       <Stack gap="sm" className="mt-auto px-5">
         <Progress
-          aria-label={`Running instances of ${application.application_name}`}
-          value={total > 0 ? (running / total) * 100 : 0}
+          aria-label={`Running services of ${application.application_name}`}
+          value={expected > 0 ? (running / expected) * 100 : 0}
           className="h-1"
         />
-        <div className="flex items-center justify-between gap-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
           {health ? (
-            <StatusBadge tone={health.tone}>{health.label}</StatusBadge>
+            <HealthBadge health={outdated ? { ...health, stale: true } : health} />
+          ) : isError ? (
+            <StatusBadge tone="neutral">Services not loaded</StatusBadge>
           ) : (
             <Skeleton className="h-5 w-20" />
           )}
-          <span className="truncate text-muted-foreground tabular-nums">
+          <span className="text-muted-foreground tabular-nums">
             {health
-              ? describeServiceCounts(health)
+              ? `${describeServiceCounts(health)}${outdated ? ', last known' : ''}`
               : plural(application.microservices.length, 'service')}
           </span>
         </div>
@@ -131,8 +147,9 @@ function ApplicationList({
 }) {
   const addonPath = useAddonPath();
   // `q` is shared with the board view, so a search survives switching between the two.
-  const list = useListParams({ defaultSort: SORT_OPTIONS[0]?.id, defaultPageSize: 12 });
+  const list = useListParams({ defaultSort: SORT_OPTIONS[0]?.value, defaultPageSize: 12 });
   const { profile, applications } = useMyApplications();
+  const clusters = useClusters();
 
   // A new application is on top.
   const rows = useMemo(() => newestFirst(applications.data ?? []), [applications.data]);
@@ -157,6 +174,7 @@ function ApplicationList({
           renderItem={(application) => (
             <ApplicationCard
               application={application}
+              clusters={clusters}
               href={addonPath(application._id)}
               menu={
                 <RowMenu label={`Actions for ${application.application_name}`}>
@@ -243,9 +261,8 @@ export function ApplicationsPage() {
       <ApplicationFormDialog
         open={creating}
         onOpenChange={setCreating}
-        onSaved={(created) => {
-          if (created) void navigate(addonPath(created._id));
-        }}
+        // Replaces the `?new=1` entry, so Back does not open the dialog again.
+        onCreated={(created) => void navigate(addonPath(created._id), { replace: true })}
       />
       <ApplicationFormDialog
         open={editing !== null}

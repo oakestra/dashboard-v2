@@ -101,7 +101,7 @@ function Loaded({ data, onCreate }: { data: BoardData; onCreate: () => void }) {
               label="applications and services"
               placeholder="Filter applications and services"
               value={query}
-              onChange={setQuery}
+              onValueChange={setQuery}
             />
             <div className="flex items-center gap-2">
               <Switch

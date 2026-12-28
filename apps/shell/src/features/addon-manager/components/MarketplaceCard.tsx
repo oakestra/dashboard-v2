@@ -81,12 +81,12 @@ export function MarketplaceCard({
       <p className="text-muted-foreground line-clamp-2 min-h-10 px-5 text-sm">
         {addon.description || 'No description'}
       </p>
-      <div className="mt-auto flex items-center justify-between gap-3 px-5">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {installed ? <AddonStatusBadge status={installed.status} /> : null}
           {addon.ui ? <Badge variant="secondary">Dashboard UI</Badge> : null}
         </div>
-        <div className="relative z-10 shrink-0">
+        <div className="relative z-10 ml-auto shrink-0">
           {installed ? (
             <Button size="sm" variant="outline" asChild>
               <Link to={installedAddonLink(installed._id)} aria-label={`Manage ${addon.name}`}>

@@ -2,6 +2,7 @@ import { useAddonBasePath, type NavItem } from '@oakestra/dashboard-sdk';
 import { Page as UiPage } from '@oakestra/ui';
 import { useQuery } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
+import { Link } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { setEntry, type AddonRegistry } from '../../core/addons/addon-registry';
@@ -68,6 +69,17 @@ const nestedModules: CoreModule[] = [
         { id: 'other', label: 'Other', path: '/other', group: 'main' },
       ],
     },
+  },
+];
+
+const linkModules: CoreModule[] = [
+  {
+    id: 'links',
+    label: 'Links',
+    routes: [
+      { path: 'list', element: <Link to="/detail">Open it</Link> },
+      { path: 'detail', element: <UiPage title="Detail" /> },
+    ],
   },
 ];
 
@@ -151,6 +163,91 @@ describe('<AppLayout>', () => {
     await waitFor(() => expect(panel.scrollTop).toBe(300));
   });
 
+  const panelOf = () => document.querySelector<HTMLElement>('[data-slot="sidebar-inset"]')!;
+
+  it('returns to the offset after a search param changed without scrolling', async () => {
+    const { router } = renderApp({ modules, route: '/infra' });
+    await screen.findByTestId('breadcrumbs');
+    const panel = panelOf();
+    panel.scrollTop = 300;
+    panel.dispatchEvent(new Event('scroll'));
+    // Selecting a node of a topology does this.
+    await act(() => router.navigate('/infra?node=x', { replace: true }));
+    await act(() => router.navigate('/notes'));
+    expect(panel.scrollTop).toBe(0);
+    await act(() => router.navigate(-1));
+    expect(panel.scrollTop).toBe(300);
+  });
+
+  it('waits for a page that is still loading before it restores the offset', async () => {
+    const observers = new Set<() => void>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: () => void) {}
+        observe = () => observers.add(this.callback);
+        unobserve = () => {};
+        disconnect = () => observers.delete(this.callback);
+      },
+    );
+    const { router } = renderApp({ modules, route: '/infra' });
+    await screen.findByTestId('breadcrumbs');
+    const panel = panelOf();
+    let offset = 0;
+    let longest = 1000;
+    Object.defineProperty(panel, 'scrollTop', {
+      get: () => offset,
+      set: (value: number) => {
+        offset = Math.min(value, longest);
+      },
+    });
+    panel.scrollTop = 300;
+    panel.dispatchEvent(new Event('scroll'));
+    await act(() => router.navigate('/notes'));
+
+    longest = 50;
+    await act(() => router.navigate(-1));
+    // The clamped offset arrives as a scroll event, and the page writes a param of its own.
+    panel.dispatchEvent(new Event('scroll'));
+    await act(() => router.navigate('/infra?view=map', { replace: true }));
+    expect(panel.scrollTop).toBe(50);
+
+    longest = 1000;
+    observers.forEach((resized) => resized());
+    expect(panel.scrollTop).toBe(300);
+    vi.unstubAllGlobals();
+  });
+
+  it('reads out the new page and leaves the focus in the sidebar', async () => {
+    const { user } = renderApp({ modules: nestedModules, route: '/other' });
+    const link = await screen.findByTestId('nav-tools-tools');
+    const announcer = screen.getByTestId('route-announcer');
+    expect(announcer).toHaveTextContent('');
+    await user.click(link);
+
+    await waitFor(() => expect(announcer).toHaveTextContent('Oakestra'));
+    expect(link).toHaveFocus();
+  });
+
+  it('moves the focus into the page when the element that had it is gone', async () => {
+    const { router } = renderApp({ modules: linkModules, route: '/list' });
+    const link = await screen.findByRole('link', { name: 'Open it' });
+    link.focus();
+    await act(() => router.navigate('/detail'));
+    expect(screen.getByTestId('page-content')).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByTestId('route-announcer')).toHaveTextContent('Detail - Oakestra'),
+    );
+  });
+
+  it('marks the sidebar as navigation', async () => {
+    renderApp({ modules, route: '/infra' });
+    const main = await screen.findByRole('navigation', { name: 'Main' });
+    expect(within(main).getByTestId('nav-demo-apps')).toBeVisible();
+    const secondary = screen.getByRole('navigation', { name: 'Secondary' });
+    expect(within(secondary).getByTestId('nav-demo-support')).toBeVisible();
+  });
+
   it('shows breadcrumbs, the user menu and configured external links', async () => {
     renderApp({
       modules,
@@ -179,6 +276,14 @@ describe('<AppLayout>', () => {
 
     await act(() => router.navigate('/notes'));
     expect(await page('Notes')).toHaveAttribute('data-page-width', 'readable');
+  });
+
+  it('lets the column shrink to the panel around a fill page', async () => {
+    renderApp({ modules, route: '/infra' });
+    // Classes only, the e2e suite measures the layout.
+    expect(await screen.findByTestId('page-content')).toHaveClass(
+      'md:has-data-[page-fill]:min-h-0',
+    );
   });
 
   describe('nested nav items', () => {
@@ -332,7 +437,6 @@ describe('<AppLayout>', () => {
           basePath: '/addons/flops',
           state: 'loaded',
           definition: {
-            id: 'flops',
             label: 'FLOps',
             routes: [
               { index: true, Component: () => <Page name="FLOps home" /> },
@@ -373,6 +477,17 @@ describe('<AppLayout>', () => {
         'href',
         '/addons/flops/jobs',
       );
+
+      // jsdom applies no container query, so the short form of the trail is there as well.
+      await user.click(
+        within(breadcrumbs).getByRole('button', { name: 'Show the levels in between' }),
+      );
+      const levels = await screen.findAllByRole('menuitem');
+      expect(levels.map((level) => level.getAttribute('href'))).toEqual([
+        '/addons/flops',
+        '/addons/flops/jobs',
+      ]);
+      await user.keyboard('{Escape}');
 
       await user.click(within(breadcrumbs).getByRole('link', { name: 'Jobs' }));
       expect(await screen.findByRole('heading', { name: 'All jobs' })).toBeVisible();
@@ -529,7 +644,13 @@ describe('<AppLayout>', () => {
       };
       act(() => setEntry(services.addons, { ...loading, state: 'loading' }));
       act(() =>
-        setEntry(services.addons, { ...loading, name: 'broken', state: 'failed', error: 'x' }),
+        setEntry(services.addons, {
+          ...loading,
+          name: 'broken',
+          state: 'failed',
+          reason: 'unreachable',
+          error: 'x',
+        }),
       );
 
       const placeholder = await screen.findByTestId('nav-loading-mapper');
@@ -538,9 +659,7 @@ describe('<AppLayout>', () => {
       const rows = within(addonGroup()).getAllByRole('listitem');
       expect(rows.map((row) => row.textContent)).toEqual(['FLOps', 'Loading mapper', 'Zebra']);
 
-      act(() =>
-        setEntry(services.addons, { ...loading, state: 'loaded', definition: { id: 'mapper' } }),
-      );
+      act(() => setEntry(services.addons, { ...loading, state: 'loaded', definition: {} }));
       registerRemote(services, 'mapper', 'Mapper');
       expect(await screen.findByTestId('nav-mapper-main')).toBeVisible();
       expect(screen.queryByTestId('nav-loading-mapper')).not.toBeInTheDocument();

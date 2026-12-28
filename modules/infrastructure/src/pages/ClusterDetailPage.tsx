@@ -23,8 +23,8 @@ import {
   CopyButton,
   Fact,
   FactList,
-  DropdownMenuItem,
   RowMenu,
+  RowMenuItem,
   formatBytes,
   formatMegabytes,
   formatPercent,
@@ -44,6 +44,7 @@ import { useMemo } from 'react';
 import { useParams } from 'react-router';
 
 import { clusterQuery } from '../queries';
+import { ClusterInstances } from '../components/ClusterInstances';
 import { ClusterMap } from '../components/ClusterMap';
 import { ClusterStatusBadge } from '../components/ClusterStatusBadge';
 import { clusterPresentation, clusterUsage } from '../lib';
@@ -62,29 +63,33 @@ export function ClusterDetailPage() {
     <Page
       title={found?.cluster_name}
       fallbackTitle="Cluster"
-      pending={cluster.isPending}
+      loading={cluster.isPending}
       meta={found ? clusterMeta(found) : null}
       actions={
         // The page has no actions of its own, so the menu only exists for contributed ones.
         found && contributedActions.length > 0 ? (
           <RowMenu label="More actions" size="icon">
-            {contributedActions.map(({ key, label, icon: Icon, destructive, source, select }) => (
-              <DropdownMenuItem
-                key={key}
-                variant={destructive ? 'destructive' : 'default'}
-                onSelect={select}
-              >
-                {Icon ? <Icon /> : null}
-                {label}
-                {source.remote ? (
-                  <SourceTag
-                    className="ml-auto"
-                    name={source.displayName ?? source.id}
-                    version={source.version}
-                  />
-                ) : null}
-              </DropdownMenuItem>
-            ))}
+            {contributedActions.map(
+              ({ key, label, icon: Icon, destructive, disabledReason, source, select }) => (
+                <RowMenuItem
+                  key={key}
+                  disabled={disabledReason !== undefined}
+                  disabledReason={disabledReason}
+                  variant={destructive ? 'destructive' : 'default'}
+                  onSelect={select}
+                >
+                  {Icon ? <Icon /> : null}
+                  {label}
+                  {source.remote ? (
+                    <SourceTag
+                      className="ml-auto"
+                      name={source.displayName ?? source.id}
+                      version={source.version}
+                    />
+                  ) : null}
+                </RowMenuItem>
+              ),
+            )}
           </RowMenu>
         ) : null
       }
@@ -242,7 +247,9 @@ function ClusterDetail({ cluster }: { cluster: Cluster }) {
         </CardGrid>
       ) : null}
 
-      <CardGrid>
+      <ClusterInstances cluster={cluster} />
+
+      <CardGrid className="items-start">
         <SectionCard title="Capabilities">
           {reported.length === 0 ? (
             <p className="text-muted-foreground text-sm">
@@ -279,7 +286,7 @@ function ClusterDetail({ cluster }: { cluster: Cluster }) {
             }
             flush
           >
-            <ClusterMap clusters={[cluster]} className="h-56 w-full" ariaLabel="Cluster location" />
+            <ClusterMap clusters={[cluster]} className="h-56 w-full" label="Cluster location" />
           </SectionCard>
         ) : null}
       </CardGrid>
@@ -342,7 +349,7 @@ function HistoryCard({
       }
     >
       {latest ? (
-        <TimeSeriesChart title={title} unit="percent" data={data} color={color} />
+        <TimeSeriesChart label={title} unit="percent" data={data} color={color} />
       ) : (
         <EmptyState
           className="h-56 py-0"

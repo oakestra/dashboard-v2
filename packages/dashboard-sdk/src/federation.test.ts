@@ -14,6 +14,8 @@ describe('sharedDeps', () => {
         '@oakestra/dashboard-sdk',
         '@oakestra/ui',
         '@oakestra/ui/chart',
+        '@oakestra/ui/chart-primitives',
+        '@oakestra/ui/combobox',
         '@oakestra/ui/command',
         '@oakestra/ui/data-table',
         '@hookform/resolvers',
@@ -102,7 +104,7 @@ describe('@oakestra/ui range', () => {
     const uiEntries = Object.entries(sharedDeps).filter(([name]) =>
       name.startsWith('@oakestra/ui'),
     );
-    expect(uiEntries).toHaveLength(8);
+    expect(uiEntries).toHaveLength(10);
     for (const [, config] of uiEntries) {
       expect(config.requiredVersion).toBe(`^${uiPkg.version}`);
     }

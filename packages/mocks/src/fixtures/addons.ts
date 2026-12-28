@@ -5,7 +5,7 @@
  *
  * | name              | status              | ui block           | installed in the seed | install ends |
  * | ----------------- | ------------------- | ------------------ | --------------------- | ------------ |
- * | example           | approved            | example-ui, ^0.1.0 | active                | active       |
+ * | example           | approved            | example-ui, *      | active                | active       |
  * | analytics         | approved            | none               | partially_active      | active       |
  * | legacy-exporter   | approved            | none               | failed (with logs)    | active       |
  * | flops             | approved            | none               | no                    | active       |
@@ -120,7 +120,7 @@ export function marketplaceFixtures(): MockMarketplaceAddon[] {
       volumes: [{ name: 'example-data', driver: 'local' }],
       networks: [{ name: 'oakestra-net', driver: 'bridge', enable_ipv6: false }],
       status: 'approved',
-      ui: { service: 'example-ui', sdk: '^0.1.0' },
+      ui: { service: 'example-ui', sdk: '*' },
     },
     {
       _id: marketplaceId(2),

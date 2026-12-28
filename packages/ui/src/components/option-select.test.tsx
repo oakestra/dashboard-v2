@@ -15,7 +15,7 @@ describe('OptionSelect', () => {
     render(
       <OptionSelect
         id="pick"
-        aria-label="Letter"
+        label="Letter"
         options={OPTIONS}
         value="b"
         onValueChange={() => {}}
@@ -54,6 +54,23 @@ describe('OptionSelect', () => {
     await user.click(screen.getByRole('combobox'));
     await user.click(await screen.findByRole('option', { name: 'Any letter' }));
     expect(onValueChange).toHaveBeenCalledWith('');
+  });
+
+  it('describes an option in the list and shows only its label when closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <OptionSelect
+        aria-label="Letter"
+        options={[{ value: 'a', label: 'Alpha', description: 'The first one' }]}
+        value="a"
+        onValueChange={() => {}}
+      />,
+    );
+    expect(screen.getByRole('combobox')).toHaveTextContent(/^Alpha$/);
+    await user.click(screen.getByRole('combobox'));
+    expect(await screen.findByRole('option', { name: 'Alpha' })).toHaveAccessibleDescription(
+      'The first one',
+    );
   });
 
   it('displays the empty option for an empty value', () => {

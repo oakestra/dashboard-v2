@@ -1,12 +1,17 @@
 /**
  * Vitest setup for addon tests: list it in `test.setupFiles` as
  * `@oakestra/dashboard-sdk/testing/setup`. It registers the jest-dom matchers, unmounts after
- * every test and fills the gaps of jsdom that the dashboard's components fall into, so addons do
- * not each collect their own list of polyfills.
+ * every test, gives async queries more time and polyfills what the dashboard's components need and
+ * jsdom lacks.
  */
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
+
+// Pages are lazy, so the first `findBy` of a file also waits for their modules. On a busy CI machine
+// that takes longer than the default second and fails tests that are fine. Call `configure` in a
+// setup file or test of your own to change it.
+configure({ asyncUtilTimeout: 10_000 });
 
 // Without `globals: true` Testing Library cannot register its own cleanup.
 afterEach(cleanup);

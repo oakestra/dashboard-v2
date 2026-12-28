@@ -7,7 +7,7 @@ import { TabNav, TabNavLink } from './tab-nav';
 describe('TabCount', () => {
   it('shows the count as part of the tab name', () => {
     render(
-      <TabNav aria-label="Sections">
+      <TabNav label="Sections">
         <TabNavLink href="/a">
           Installed
           <TabCount count={3} />

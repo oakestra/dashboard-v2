@@ -8,7 +8,7 @@ import {
 } from '../models/application.ts';
 import { lenientArray } from '../models/common.ts';
 import type { SlaV2 } from '../models/sla.ts';
-import { body, parse, send, type RequestOptions } from './request.ts';
+import { IGNORE_BODY, body, parse, send, type RequestOptions } from './request.ts';
 
 const applicationList = lenientArray(applicationSchema, 'applications');
 
@@ -66,12 +66,16 @@ export function createApplicationEndpoints(client: OakestraClient): ApplicationE
         client.PUT('/application/{appid}', {
           params: { path: { appid: applicationId } },
           body: body(update),
+          ...IGNORE_BODY,
         }),
       );
     },
     async delete(applicationId) {
       await send({ method: 'DELETE', path: `/application/${applicationId}` }, () =>
-        client.DELETE('/application/{appid}', { params: { path: { appid: applicationId } } }),
+        client.DELETE('/application/{appid}', {
+          params: { path: { appid: applicationId } },
+          ...IGNORE_BODY,
+        }),
       );
     },
   };

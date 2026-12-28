@@ -1,7 +1,6 @@
 import { createFakeBackend, json, renderInHost } from '@oakestra/dashboard-sdk/testing';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ADDON_ID } from 'virtual:oakestra-addon';
 import { describe, expect, it } from 'vitest';
 
 import type { Settings } from '../queries';
@@ -14,7 +13,6 @@ const saved: Settings = { refreshSeconds: 30, highlightInactive: false, contact:
 function setup(backend = createFakeBackend({ 'GET /settings': () => json(saved) })) {
   const events = userEvent.setup();
   const host = renderInHost(<SettingsPage />, {
-    addon: { addonId: ADDON_ID },
     user: { username: 'admin', roles: ['Admin'] },
     backend,
   });
@@ -27,9 +25,11 @@ describe('SettingsPage', () => {
       'GET /settings': () => json(saved),
       'PUT /settings': ({ body }) => json(body),
     });
-    const { events, notify } = setup(backend);
+    const { events, notify, leaveGuard } = setup(backend);
 
     await events.click(await screen.findByRole('radio', { name: '1 min' }));
+    // The dashboard would now ask before leaving the page.
+    expect(leaveGuard.active).toBe(true);
     await events.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
@@ -40,6 +40,7 @@ describe('SettingsPage', () => {
       path: '/settings',
       body: { ...saved, refreshSeconds: 60 },
     });
+    expect(leaveGuard.active).toBe(false);
   });
 
   it('checks the values before anything is sent', async () => {
@@ -60,9 +61,7 @@ describe('SettingsPage', () => {
       'PUT /settings': () =>
         json(
           { message: 'Invalid settings', fieldErrors: { contact: 'Not a valid contact.' } },
-          {
-            status: 422,
-          },
+          { status: 422 },
         ),
     });
     await events.type(await screen.findByLabelText('Operator contact'), 'ops');

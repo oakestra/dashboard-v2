@@ -1,6 +1,8 @@
+import { SDK_VERSION } from '@oakestra/dashboard-sdk';
 import { http, HttpResponse } from '@oakestra/mocks';
+import { Toaster } from '@oakestra/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
 
@@ -15,21 +17,32 @@ import { createContributionRegistry } from '../extensions/registry';
 import { ContributionRegistryContext } from '../extensions/registry-context';
 import { createAddonRegistry } from './addon-registry';
 import { AddonRegistryContext } from './addon-registry-context';
+import { AddonLoadError } from './manifest';
+import type * as Manifest from './manifest';
 import { uiAddonsQueryKey, type UiAddon } from './ui-addons';
 import { useAddonSync } from './use-addon-sync';
 
 const runtime = vi.hoisted(() => ({
   register: vi.fn(),
-  load: vi.fn((name: string) => Promise.resolve({ default: { id: name, label: `${name} UI` } })),
+  load: vi.fn((name: string) => Promise.resolve({ default: { label: `${name} UI` } })),
 }));
+const fetchAddonManifest = vi.hoisted(() =>
+  vi.fn((url: string) => Promise.resolve({ codeUrl: url, build: { contract: 1, sdk: '*' } })),
+);
 vi.mock('./federation-runtime', () => ({ federationRuntime: runtime }));
+vi.mock('./manifest', async (original) => ({
+  ...(await original<typeof Manifest>()),
+  fetchAddonManifest,
+}));
 
+// The hook checks against the real version, so a fixed range would break with the next release.
+const SDK_RANGE = `^${SDK_VERSION}`;
 const UI_ADDONS_URL = 'http://api.test/ui-addons';
 
 const pinned = {
   name: 'acme',
   version: '2.0.0',
-  sdk: '^0.1.0',
+  sdk: SDK_RANGE,
   entry: '/bundled-addons/acme/mf-manifest.json',
   mount: '/acme',
 };
@@ -56,6 +69,7 @@ function setup(preset: PresetInput, { loggedIn = true, pollIntervalMs = 60_000 }
             <ContributionRegistryContext.Provider value={createContributionRegistry()}>
               <AddonRegistryContext.Provider value={addons}>
                 <Sync />
+                <Toaster />
               </AddonRegistryContext.Provider>
             </ContributionRegistryContext.Provider>
           </QueryClientProvider>
@@ -97,13 +111,13 @@ describe('useAddonSync with a preset', () => {
 
   it('retries a failed preset addon on the poll interval while discovery is off', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    runtime.load.mockRejectedValueOnce(new Error('server down'));
+    fetchAddonManifest.mockRejectedValueOnce(new AddonLoadError('unreachable', 'server down'));
     const requests = serveUiAddons(() => []);
     const { entry } = setup({ addonDiscovery: false, addons: [pinned] }, { pollIntervalMs: 1000 });
 
     await waitFor(() => expect(entry('acme')?.state).toBe('failed'));
     await waitFor(() => expect(entry('acme')?.state).toBe('loaded'), { timeout: 3000 });
-    expect(runtime.load).toHaveBeenCalledTimes(2);
+    expect(fetchAddonManifest).toHaveBeenCalledTimes(2);
     expect(requests).not.toHaveBeenCalled();
   });
 
@@ -118,8 +132,8 @@ describe('useAddonSync with a preset', () => {
   it('pins preset addons over /ui-addons entries and keeps them when the list drops them', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     let list: UiAddon[] = [
-      { name: 'acme', version: '9.9.9', sdk: '^0.1.0' },
-      { name: 'other', version: '1.0.0', sdk: '^0.1.0' },
+      { name: 'acme', version: '9.9.9', sdk: SDK_RANGE },
+      { name: 'other', version: '1.0.0', sdk: SDK_RANGE },
     ];
     serveUiAddons(() => list);
     const { queryClient, entry } = setup({ addons: [pinned] });
@@ -131,6 +145,38 @@ describe('useAddonSync with a preset', () => {
     await queryClient.refetchQueries({ queryKey: uiAddonsQueryKey });
     await waitFor(() => expect(entry('other')).toBeUndefined());
     expect(entry('acme')?.state).toBe('loaded');
+  });
+
+  it('retries a failed preset addon while /ui-addons is down after it answered once', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    fetchAddonManifest.mockRejectedValueOnce(new AddonLoadError('unreachable', 'server down'));
+    let down = false;
+    serveUiAddons(() => (down ? new HttpResponse(null, { status: 502 }) : []));
+    const { addons, queryClient, entry } = setup({ addons: [pinned] }, { pollIntervalMs: 60_000 });
+    await waitFor(() => expect(entry('acme')?.state).toBe('failed'));
+
+    down = true;
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + 60_000);
+    await queryClient.refetchQueries({ queryKey: uiAddonsQueryKey });
+    await waitFor(() => expect(entry('acme')?.state).toBe('loaded'));
+    expect(addons.getState().availability).toBe('unavailable');
+  });
+
+  it('takes the reload toast back once the addon is removed', async () => {
+    let list: UiAddon[] = [{ name: 'other', version: '1.0.0', sdk: SDK_RANGE }];
+    serveUiAddons(() => list);
+    const { queryClient, entry } = setup({});
+    await waitFor(() => expect(entry('other')?.state).toBe('loaded'));
+
+    list = [{ name: 'other', version: '2.0.0', sdk: SDK_RANGE }];
+    await queryClient.refetchQueries({ queryKey: uiAddonsQueryKey });
+    const message = 'A new version of other is available';
+    expect(await screen.findByText(message)).toBeInTheDocument();
+
+    list = [];
+    await queryClient.refetchQueries({ queryKey: uiAddonsQueryKey });
+    await waitFor(() => expect(screen.queryByText(message)).not.toBeInTheDocument());
   });
 
   it('loads nothing before login', async () => {

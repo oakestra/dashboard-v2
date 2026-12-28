@@ -7,6 +7,21 @@ together on a page is in [How a page is built](design.md), how a form saves is i
 The exact props of every export are in the Storybook of the dashboard (`pnpm storybook`) and in the
 API reports under `packages/ui/api-report/`.
 
+## Prop names
+
+The same thing has the same name on every component:
+
+- A controlled value is `value` with `onValueChange`. `open`, `checked` and `pressed` keep the
+  Radix handlers, and `DataTable` and `DataList` keep the TanStack names (`sorting`, `pagination`,
+  `globalFilter`).
+- `label` is the accessible name of a widget without a visible label.
+- `loading` means the data is not there yet, `pending` means an action is running.
+- Sizes are CSS lengths (`maxHeight="32rem"`), not class names.
+- A status colour is `tone`, a `StatusTone`.
+- A list of choices is a list of `Option`s.
+
+The primitives taken from shadcn keep their upstream names.
+
 Use what is here before you write your own. Addons built from the dashboard's components look like
 part of it, inherit its accessibility and keep working when the theme changes.
 
@@ -16,16 +31,18 @@ Import from the package root, `@oakestra/ui`, unless the entry says otherwise. A
 large libraries, so they live in their own entries. Every entry is shared with the dashboard at
 runtime, so using it costs your addon nothing extra:
 
-| Entry                       | Holds                                                                         |
-| --------------------------- | ----------------------------------------------------------------------------- |
-| `@oakestra/ui`              | Everything not listed below.                                                  |
-| `@oakestra/ui/form`         | The React Hook Form layer: `useSchemaForm`, `SettingsForm`, `FormDialog`, ... |
-| `@oakestra/ui/data-table`   | `DataList` and `DataTable` (TanStack Table).                                  |
-| `@oakestra/ui/chart`        | Charts (Recharts).                                                            |
-| `@oakestra/ui/map`          | The map building blocks (MapLibre GL).                                        |
-| `@oakestra/ui/location-map` | `LocationMap`, a ready-made map of places.                                    |
-| `@oakestra/ui/flow`         | `FlowGraph`, a graph of nodes and edges (React Flow).                         |
-| `@oakestra/ui/command`      | The command menu building blocks (cmdk).                                      |
+| Entry                           | Holds                                                                            |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| `@oakestra/ui`                  | Everything not listed below.                                                     |
+| `@oakestra/ui/form`             | The React Hook Form layer: `useSchemaForm`, `SettingsForm`, `FormDialog`, ...    |
+| `@oakestra/ui/data-table`       | `DataList` and `DataTable` (TanStack Table).                                     |
+| `@oakestra/ui/chart`            | `TimeSeriesChart` and `ChartCard`; the chart library loads with the first chart. |
+| `@oakestra/ui/chart-primitives` | The parts for charts of your own design (Recharts).                              |
+| `@oakestra/ui/combobox`         | `Combobox`, a drop-down with a search.                                           |
+| `@oakestra/ui/map`              | The map building blocks (MapLibre GL).                                           |
+| `@oakestra/ui/location-map`     | `LocationMap`, a ready-made map of places.                                       |
+| `@oakestra/ui/flow`             | `FlowGraph`, a graph of nodes and edges (React Flow).                            |
+| `@oakestra/ui/command`          | The command menu building blocks (cmdk).                                         |
 
 Never import a file below these entries (`@oakestra/ui/components/button`): the dashboard would
 not share it and the component would lose its context.
@@ -63,9 +80,8 @@ Every page starts with `Page`. See [The page frame](design.md#the-page-frame) an
 - `TabCount`: the count after a tab label, in `TabNavLink` and `TabsTrigger` alike, with
   `tone="warning"` for a marker that something behind the tab needs attention.
 - `PageLink`: a link that navigates inside the dashboard without a page load.
-- `PageChromeProvider`, `UnsavedChangesGuard`, `useDocumentTitle`: how a host lends its router, tab
-  title and "leave without saving" prompt to the components. The dashboard provides them; you only
-  need them in a custom test setup or Storybook.
+- `useDocumentTitle`: names the browser tab. `Page` does it for you.
+- `UnsavedChangesGuard`: asks before the page is left while `when` is true. The forms do it for you.
 
 ## Sections and layout
 
@@ -108,6 +124,10 @@ See [Collections](design.md#collections).
 - `FilterChips`: one exclusive filter, such as a status, with "All" as the way back. See
   [Filtering by a category](design.md#filtering-by-a-category).
 - `OptionSelect`: a drop-down built from a list of options, with an optional "none" choice.
+- `Combobox` (from `@oakestra/ui/combobox`): a drop-down with a search, for one of many: a user, a
+  service, a cluster. Pass `options`, or `loadOptions(query, signal)` to search in your backend.
+  A value without an option stays selected and is shown as it is, or as `valueLabel`. For "none"
+  add an option with an empty value.
 - `LinkList`, `LinkListItem`: rows that are links, for "go to" lists, with an optional status or
   icon before the text, a second line and a status after it. `flush` drops the list's frame inside
   a `SectionCard` with `flush`.
@@ -145,6 +165,9 @@ See [Facts and numbers](design.md#facts-and-numbers).
 - `RelativeTime`: "5 minutes ago", kept fresh, with the exact time as its title.
 - `CodeBlock`: several lines of code or output, with a copy button.
 - `InlineCode`: an identifier or a short value inside a sentence.
+- `LogViewer`: the text output of a process, with follow, wrap, copy and download. Pass the whole
+  text on every refresh. It follows the end until the reader scrolls up, and then keeps the lines
+  in view where they are. Only the last 5,000 lines are drawn (`maxLines`).
 - `JsonViewer`: a collapsible, copyable view of a JSON document.
 - `CopyButton`: copies a value and says so.
 - `Kbd`: a key cap, for shortcut hints.
@@ -159,6 +182,7 @@ See [Facts and numbers](design.md#facts-and-numbers).
 - `plural`: "1 service", "2 services".
 - `initials`: the initials of a name, for an avatar.
 - `downloadJson`, `downloadText`: save data as a file.
+- `copyText`: puts text on the clipboard, also over plain HTTP, and returns whether it worked.
 
 ## Forms
 
@@ -188,7 +212,7 @@ Layout parts, from `@oakestra/ui`:
 - `Input`, `Textarea`: the text controls.
 - `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectGroup`, `SelectLabel`,
   `SelectItem`, `SelectSeparator`, `SelectScrollUpButton`, `SelectScrollDownButton`: a drop-down of
-  plain options. `OptionSelect` is shorter when you have a list.
+  plain options. `OptionSelect` is shorter when you have a list, `Combobox` better for a long one.
 - `Checkbox`, `CheckboxGroup`: a yes or no, and a list of independent flags.
 - `RadioGroup`, `RadioGroupItem`: one of a few options.
 - `Switch`: an on and off setting.
@@ -196,13 +220,13 @@ Layout parts, from `@oakestra/ui`:
 - `StepSlider`: a slider over a fixed list of values, evenly spaced, with a label under each.
 - `Toggle`, `toggleVariants`, `ToggleGroup`, `ToggleGroupItem`: a pressed state, and a set of
   exclusive or combinable choices as buttons.
-- `Button`, `buttonVariants`: every button and button-like link. `loading` shows a spinner and
+- `Button`, `buttonVariants`: every button and button-like link. `pending` shows a spinner and
   disables the button while its action runs.
 
 Bound parts, from `@oakestra/ui/form`:
 
 - `useSchemaForm`: React Hook Form set up the dashboard's way: validation by schema, saved values
-  as the starting point, server errors on their fields.
+  as the starting point, a question before saving where one is needed, server errors on their fields.
 - `Form`: the form element of a `useSchemaForm` form.
 - `SettingsForm`: a settings page body with its sections, outline, failure alert and save bar.
 - `FormDialog`: a create or edit form in a dialog.
@@ -211,23 +235,29 @@ Bound parts, from `@oakestra/ui/form`:
 - `TextField`, `TextareaField`, `NumberField`: text and numbers.
 - `SelectField`, `ChoiceField`, `SegmentedField`: one of several options, as a drop-down, as radio
   buttons with descriptions, or as a short segmented switch.
+- `ComboboxField`: one of many options with a search, with the props of `Combobox`.
 - `SwitchField`, `CheckboxField`, `CheckboxGroupField`: on or off, a yes, and several of a few
   options.
 - `SliderField`: a number in a range, or with `steps` one of a fixed list of values.
 - `PresetField`: a number with a few usual values as segments and "Custom" for any other.
 - `ListField`: a list of strings with one input each.
-- `SecretField`, `PasswordField`: secrets and the user's own password.
+- `SecretField`, `PasswordField`: secrets and the user's own password. `secretChangeSchema` is the
+  schema of a `SecretField` with `stored`.
 - `countDirty`, `countErrors`, `focusFirstInvalid`: the helpers behind the save bar, for a form
   you assemble from the parts.
 
 Every bound field takes `optional`, which adds a muted "(optional)" after its label. Set it by
 hand, it is not read from the schema.
 
+Controls that are built from a list (`OptionSelect`, `Combobox`, `CheckboxGroup`, `FilterChips` and
+their bound fields) take the same `Option` type from `@oakestra/ui`: `value`, `label` and, where the
+control has room for them, `description` and `disabled`.
+
 ## Feedback and overlays
 
 See [Errors](wording.md#errors) and [Buttons](wording.md#buttons) for the words.
 
-- `QueryErrorAlert`: the inline error of one failed query, with a "Try again" button (`retrying`
+- `QueryErrorAlert`: the inline error of one failed query, with a "Try again" button (`pending`
   shows it busy).
 - `EmptyState`: what a list or section shows when it has nothing to show, with an action to start.
   `framed` draws a dashed frame where the list would be, `size="sm"` fits it into a card or chart.
@@ -248,14 +278,13 @@ See [Errors](wording.md#errors) and [Buttons](wording.md#buttons) for the words.
   for a confirmation with a layout of its own.
 - `Popover`, `PopoverTrigger`, `PopoverContent`, `PopoverAnchor`: a small floating panel.
 - `Tooltip`, `TooltipTrigger`, `TooltipContent`, `TooltipProvider`: a short hint on hover and
-  focus. The dashboard already provides `TooltipProvider`.
+  focus. It needs no `TooltipProvider`, the dashboard has one and in tests `Tooltip` brings its own.
 - `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`,
   `DropdownMenuCheckboxItem`, `DropdownMenuRadioGroup`, `DropdownMenuRadioItem`,
   `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuShortcut`, `DropdownMenuGroup`,
   `DropdownMenuSub`, `DropdownMenuSubTrigger`, `DropdownMenuSubContent`, `DropdownMenuPortal`: a
   menu of actions.
-- `toast`, `Toaster`: the dashboard's toasts. In an addon use `useNotify()` from the SDK instead,
-  and `Toaster` belongs to the dashboard.
+- `toast`: shows a toast. In an addon use `useNotify()` from the SDK instead.
 - `Command`, `CommandDialog`, `CommandInput`, `CommandList`, `CommandEmpty`, `CommandGroup`,
   `CommandItem`, `CommandSeparator`, `CommandShortcut` (from `@oakestra/ui/command`): a searchable
   list of choices. The dashboard's own command menu is built from it; contribute to that with
@@ -266,18 +295,22 @@ See [Errors](wording.md#errors) and [Buttons](wording.md#buttons) for the words.
 
 ## Charts
 
-See [Charts](design.md#charts). These come from `@oakestra/ui/chart`.
+See [Charts](design.md#charts). These come from `@oakestra/ui/chart`:
 
 - `TimeSeriesChart`: a line or area chart of values over time, with units and an accessible title.
+  Its drawing is loaded on first use, so in a test wait for what is inside the chart.
 - `ChartCard`: a card around a chart with one height for loaded, loading and empty.
+- `seriesColor`, `assignSeriesColors`, `CHART_COLOR_COUNT`: the color of a series by position or
+  by name; `assignSeriesColors` gives the same name the same color whatever the data order.
+- `useChartColors`: the series colors as plain strings, for drawing on a canvas.
+
+And these from `@oakestra/ui/chart-primitives`, for a chart that `TimeSeriesChart` does not cover:
+
 - `ChartContainer`, `ChartStyle`: the frame of a custom chart, which supplies the colors.
 - `ChartTooltip`, `ChartTooltipContent`, `ChartLegend`, `ChartLegendContent`: the tooltip and
   legend of a custom chart.
 - `LineChart`, `Line`, `AreaChart`, `Area`, `BarChart`, `Bar`, `CartesianGrid`, `XAxis`, `YAxis`,
   `ReferenceLine`: the Recharts parts, re-exported so you never import Recharts yourself.
-- `seriesColor`, `assignSeriesColors`, `CHART_COLOR_COUNT`: the color of a series by position or
-  by name; `assignSeriesColors` gives the same name the same color whatever the data order.
-- `useChartColors`: the series colors as plain strings, for drawing on a canvas.
 
 ## Maps and graphs
 
@@ -320,8 +353,8 @@ classes that the dashboard's stylesheet already contains, so they work in an add
 
 ## Dashboard shell parts
 
-These exist for the dashboard's own layout. An addon almost never needs them, and they are listed
-so that the catalogue is complete.
+These are host only: the dashboard renders or configures them once, and an addon runs inside that
+page.
 
 - `Sidebar`, `SidebarProvider`, `SidebarInset`, `SidebarTrigger`, `SidebarRail`, `SidebarHeader`,
   `SidebarContent`, `SidebarFooter`, `SidebarSeparator`, `SidebarInput`, `SidebarGroup`,
@@ -329,5 +362,8 @@ so that the catalogue is complete.
   `SidebarMenuItem`, `SidebarMenuButton`, `SidebarMenuAction`, `SidebarMenuBadge`,
   `SidebarMenuSkeleton`, `SidebarMenuSub`, `SidebarMenuSubItem`, `SidebarMenuSubButton`,
   `useSidebar`: the sidebar. Your navigation entries come from `nav.items`, not from these.
+- `Toaster`: draws the toasts. The dashboard has one, a second would show every toast twice.
+- `PageChromeProvider`: gives the components the host's router, tab title and "leave without saving"
+  prompt. In tests `renderInHost` and `renderAddon` provide it.
 - `setMapWorkerUrl`, `setMapStyles`, `DEFAULT_MAP_STYLES`: map configuration, set once by the
   dashboard at startup.

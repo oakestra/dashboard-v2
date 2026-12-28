@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fitViewport, MIN_READABLE_ZOOM } from './flow-viewport';
+import { fitViewport, hiddenSides, MIN_READABLE_ZOOM } from './flow-viewport';
 
 const bounds = { minHeight: 160, maxHeight: 600 };
 
@@ -67,5 +67,24 @@ describe('fitViewport bottomInset', () => {
     expect(fit.height).toBe(252 + 44);
     expect(fit.y).toBe(24);
     expect(fit.y + 204 * fit.zoom).toBeLessThanOrEqual(fit.height - 44);
+  });
+});
+
+describe('hiddenSides', () => {
+  const size = { width: 1000, height: 200 };
+  const frame = { width: 600, height: 300 };
+
+  it('returns the sides where the graph is cut off', () => {
+    expect(hiddenSides(size, { x: 20, y: 20, zoom: 0.8 }, frame)).toEqual(['right']);
+    expect(hiddenSides(size, { x: -100, y: -40, zoom: 0.8 }, frame)).toEqual([
+      'left',
+      'right',
+      'top',
+    ]);
+    expect(hiddenSides(size, { x: 20, y: 20, zoom: 0.5 }, frame)).toEqual([]);
+  });
+
+  it('returns no sides before the frame is measured', () => {
+    expect(hiddenSides(size, { x: 0, y: 0, zoom: 1 }, { width: 0, height: 300 })).toEqual([]);
   });
 });

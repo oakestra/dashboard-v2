@@ -1,7 +1,4 @@
-import type { OakestraApi } from '@oakestra/dashboard-sdk';
-
-// @oakestra/api is not a dependency of addons, so the type comes through the SDK's client.
-export type Cluster = Awaited<ReturnType<OakestraApi['clusters']['list']>>[number];
+import type { Cluster } from '@oakestra/dashboard-sdk';
 
 // Everything here is invented for the demo. It is deterministic: the same cluster always gets the
 // same numbers (seeded from its id), and only the 24 h window moves with the clock.
