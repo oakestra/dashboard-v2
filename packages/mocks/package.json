@@ -17,11 +17,11 @@
   },
   "dependencies": {
     "@oakestra/api": "workspace:*",
-    "msw": "^3.0.8"
+    "msw": "^3.0.13"
   },
   "devDependencies": {
     "@oakestra/tsconfig": "workspace:*",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }
